@@ -15,9 +15,24 @@
       "nl": "Terugbelnotitie: {asset} is {value} sinds {time} (bevestigd door {by}). Eerder meegedeeld: {old}.",
       "fr": "Note de rappel : {asset} est {value} depuis {time} (confirmé par {by}). Communiqué précédemment : {old}.",
       "en": "Call-back note: {asset} is {value} since {time} (confirmed by {by}). Told earlier: {old}."
+    },
+    "external_mismatch": {
+      "nl": "Correctie: {asset} is {value} (bevestigd door {by} om {time}), niet {old}. Kunnen jullie dit aanpassen?",
+      "fr": "Correction : {asset} est {value} (confirmé par {by} à {time}), et non {old}. Pouvez-vous rectifier ?",
+      "en": "Correction: {asset} is {value} (confirmed by {by} at {time}), not {old}. Could you correct this?"
+    },
+    "update_needed": {
+      "nl": "Update {time}: {asset} is nu {value}. Ons eerdere bericht ({old}) is niet meer actueel.",
+      "fr": "Mise à jour {time} : {asset} est maintenant {value}. Notre message précédent ({old}) n'est plus d'actualité.",
+      "en": "Update {time}: {asset} is now {value}. Our earlier message ({old}) is no longer current."
     }
   },
   "values": {
+    "load_shedding": {
+      "prepared": {"nl": "alleen voorbereid", "fr": "seulement préparé", "en": "prepared only"},
+      "activated": {"nl": "geactiveerd", "fr": "activé", "en": "activated"},
+      "released": {"nl": "vrijgegeven (niet meer voorbereid)", "fr": "levé (plus en préparation)", "en": "released (no longer prepared)"}
+    },
     "status": {
       "in_service": {"nl": "terug in dienst", "fr": "remis en service", "en": "back in service"},
       "out": {"nl": "uit dienst", "fr": "hors service", "en": "out of service"},

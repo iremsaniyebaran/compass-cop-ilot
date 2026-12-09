@@ -13,12 +13,13 @@ from functools import lru_cache
 from pathlib import Path
 
 from align.approvals import apply, latest_by_draft
+from align.catchup import catchup
 from align.snapshot import ScenarioData, snapshot
 from core.assets import Grid
 from core.assets import load as load_grid
 from core.context import Context
 from core.ledger import Ledger
-from core.schema import Snapshot
+from core.schema import CatchUp, Snapshot
 from ingest import roster
 from ingest.common import data_root, scenario_dir
 from sim.heartbeats import simulate
@@ -107,3 +108,7 @@ class Service:
         with self._lock:
             self._snapshots[key] = snap
         return snap
+
+    def catchup(self, scenario: str, at: datetime | None = None) -> CatchUp:
+        """'I just walked in' at `at` (default: scenario end), from the same cached snapshot as the Wall."""
+        return catchup(self.data(scenario), self.snapshot(scenario, at))

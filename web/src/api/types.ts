@@ -117,6 +117,24 @@ export type Message = {
   outbound: boolean
 }
 
+export type CatchUpLine = {
+  text: string
+  message_ids: string[]
+  at: string | null
+  owner: string | null
+  flag: string | null
+}
+
+export type CatchUp = {
+  scenario: string
+  as_of: string
+  situation: CatchUpLine[]
+  turning_points: CatchUpLine[]
+  decisions_at_risk: CatchUpLine[]
+  still_open: CatchUpLine[]
+  said_outside: CatchUpLine[]
+}
+
 export type ScenarioInfo = { id: string; label: string; date: string; start: string; end: string }
 
 export type GeoFeature = {
@@ -141,6 +159,8 @@ export interface DataSource {
   replay?(scenario: string, from: string, speed: number, onSnapshot: (s: Snapshot) => void, onEnd: (error?: string) => void): () => void
   /** A message typed in during the demo (stored and read like any other; nothing is sent). */
   live?(scenario: string, msg: LiveMessage): Promise<Message>
+  /** 'I just walked in' at a moment (feature 13). */
+  catchup(scenario: string, at: string | null): Promise<CatchUp>
 }
 
 export type LiveMessage = { sender: string; sender_cell: string | null; text: string; at: string }

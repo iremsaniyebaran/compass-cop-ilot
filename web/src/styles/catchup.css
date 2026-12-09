@@ -1,0 +1,46 @@
+/* 'I just walked in' (feature 13). Tokens only; shares .panel, .chip, .banner, .drawer with wall.css. */
+
+.catchup { min-height: 100vh; padding: 0 var(--sp-4) var(--sp-2); box-sizing: border-box; display: grid;
+  grid-template-rows: auto auto 1fr; gap: var(--sp-2); }
+.cu-top { display: flex; align-items: center; gap: var(--sp-6); min-height: 56px; border-bottom: 1px solid var(--line);
+  flex-wrap: wrap; }
+.cu-top .brand { color: var(--text); text-decoration: none; }
+.cu-title { font-size: var(--fs-l); font-weight: 600; margin: 0; }
+.cu-top select {
+  background: var(--surface); color: var(--text); border: 1px solid var(--line); border-radius: var(--radius);
+  font: inherit; font-size: var(--fs-s); height: 36px; padding: 0 var(--sp-2);
+}
+.cu-asof { display: flex; align-items: baseline; gap: var(--sp-2); }
+.cu-asof .clock { font-size: var(--fs-xl); }
+.cu-slider { display: grid; gap: 2px; flex: 1; min-width: 220px; font-size: var(--fs-xs); }
+.cu-slider input { accent-color: var(--c-blue); width: 100%; }
+.catchup .banner { margin: 0; }
+
+.cu-grid { display: grid; gap: var(--sp-3); grid-template-columns: 1fr 1fr; align-items: start; }
+.cu-col { display: grid; gap: var(--sp-3); align-content: start; }
+.cu-section { padding: var(--sp-3) var(--sp-4); overflow: visible; }
+.cu-situation .cu-text { font-size: var(--fs-m); }
+
+.cu-lines { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-2); }
+.cu-line {
+  display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--sp-1) var(--sp-2); font-size: var(--fs-s);
+  padding-left: var(--sp-2); border-left: 3px solid transparent;
+}
+.cu-line.red { border-left-color: var(--c-red); }
+.cu-line.amber { border-left-color: var(--c-amber); }
+.cu-flag { font-family: var(--mono); font-size: var(--fs-xs); }
+.cu-flag.red { color: var(--c-red); }
+.cu-flag.amber { color: var(--c-amber); }
+.cu-flag.note { color: var(--text-dim); border: 1px solid var(--line); border-radius: 999px; padding: 0 6px; }
+.cu-time { font-size: var(--fs-xs); }
+.cu-text { flex: 1 1 240px; }
+.cu-owner { font-size: var(--fs-xs); border: 1px solid var(--line); border-radius: var(--radius); padding: 0 6px; }
+
+@media (max-width: 1023px) {
+  .cu-grid { grid-template-columns: 1fr; }
+}
+@media (max-width: 767px) {
+  .catchup { padding: 0 var(--sp-3) var(--sp-3); }
+  .cu-top { gap: var(--sp-3); }
+  .cu-slider { min-width: 100%; }
+}

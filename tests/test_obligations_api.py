@@ -157,7 +157,11 @@ def test_api_snapshot_message_and_errors(client):
     assert not_ready.status_code == 404 and not_ready.json()["error"] == "scenario_not_ready"
     bad = client.get("/api/snapshot", params={"scenario": "S1", "at": "not a time"})
     assert bad.status_code == 422 and bad.json()["error"] == "invalid"
-    assert client.get("/api/catchup", params={"scenario": "S1"}).status_code == 501
+    page = client.get("/api/catchup", params={"scenario": "S1", "at": "2027-01-19T17:10:00+01:00"})
+    assert page.status_code == 200
+    lines = [x for sec in ("situation", "turning_points", "decisions_at_risk", "still_open", "said_outside")
+             for x in page.json()[sec]]
+    assert lines and all(x["message_ids"] for x in lines)                      # no line without a source
 
 
 def test_api_actions_check_rights_and_record(client):
@@ -233,3 +237,24 @@ def test_internal_cell_that_only_heard_gets_no_card(carl_says, card):
     alerts = snapshot(ScenarioData("S1", ctx, GRID), at(17, 0)).alerts
     # CCC heard "not earthed" in the channel, is not on the 'earthed' notify list and decided nothing on it
     assert any(a.kind == "stale_team" and a.id.endswith(":CCC") for a in alerts) is card
+
+
+
+# ------------------------------------------------------------------ 13: I just walked in
+
+
+def test_catchup_tells_the_e40_story_with_sources_and_owners():
+    from align.catchup import catchup
+
+    data = e40(at(17, 10))
+    page = catchup(data, snapshot(data, at(17, 10)))
+    assert len(page.situation) <= 5 and page.as_of == at(17, 10)
+    e40_line = next(x for x in page.situation if x.text.startswith("380.901"))
+    assert "Line earthed at 16:57" in e40_line.text and "fire" in e40_line.text and e40_line.flag == "red"
+    assert any(x.text == "380.901: Line earthed." and x.at == at(16, 57) for x in page.turning_points)
+    open_ = {x.text: x.owner for x in page.still_open}
+    assert open_.get("fire still waiting: Line earthed") == "CCNO"
+    assert all(x.message_ids and set(x.message_ids) <= set(data.ctx.messages) for sec in
+               (page.situation, page.turning_points, page.still_open, page.said_outside) for x in sec)
+    later = catchup(e40(at(17, 45)), snapshot(e40(at(17, 45)), at(17, 45)))
+    assert not any("fire still waiting" in x.text for x in later.still_open)

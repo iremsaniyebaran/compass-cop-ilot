@@ -93,8 +93,8 @@ Write `ingest/<channel>.py` with a `read(path, scenario, root) -> list[Message]`
 | Channel health from 5-minute heartbeats | ✅ |
 | Obligations + unanswered outside questions, late notifications, channel-down alerts (feature 08) | ✅ |
 | Snapshot API, source messages, map GeoJSON, actions, live messages, WebSocket replay (feature 09) | ✅ |
-| External mismatch + suggested correction | ⬜ |
-| "I just walked in" page | ⬜ |
+| External mismatch + suggested correction, update needed (feature 12) | ✅ |
+| "I just walked in" page (feature 13) | ✅ |
 | Text readers (WhatsApp, Jabber, e-mail, call notes, transcripts) + scenario loader | ✅ |
 | Logging workbook + EECOMM readers (replay-safe: final statuses at their own time) | ✅ |
 | Other readers (press, social, forms, notes) | ✅ |
@@ -103,7 +103,7 @@ Write `ingest/<channel>.py` with a `read(path, scenario, root) -> list[Message]`
 | Scores, conflicts, corrections, stale teams, outgoing-text check (feature 06) | ✅ |
 | Alert cards, who needs to know, drafts in the recipient's language, approvals, send log (feature 07) | ✅ (template drafts; model polish needs API credit) |
 | Wall: Do now, table, map, alert cards, replay, live input (feature 10) | ✅ |
-| External message check, handover | ⬜ |
+| External message check (feature 12) | ✅ |
 | S1 answer key v0.1 (43 items) + evaluator | ✅ |
 | 7-metric scorecard (golden / blind) | ⬜ |
 | Who knows what · decisions at risk · fewest messages · decision-minutes | ⬜ |

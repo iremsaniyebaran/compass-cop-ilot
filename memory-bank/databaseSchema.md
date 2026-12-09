@@ -133,6 +133,23 @@ class Snapshot(BaseModel):
     channels: dict[str, ChannelHealth]
     questions: list[Question]
 ```
+```python
+class CatchUpLine(BaseModel):          # özellik 13: her satır kaynaklı
+    text: str
+    message_ids: list[str]             # en az 1
+    at: datetime | None = None
+    owner: str | None = None
+    flag: str | None = None            # "red" | "amber" | "corrected" | "contradicts the picture" | "update needed"
+
+class CatchUp(BaseModel):
+    scenario: str
+    as_of: datetime
+    situation: list[CatchUpLine]       # ≤ 5
+    turning_points: list[CatchUpLine]
+    decisions_at_risk: list[CatchUpLine]
+    still_open: list[CatchUpLine]
+    said_outside: list[CatchUpLine]
+```
 TypeScript karşılığı `web/src/api/types.ts`'te elle yazılır; ikisi birlikte değişir.
 
 ## Bilinen sınırlar

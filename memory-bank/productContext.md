@@ -41,6 +41,7 @@ Hücre kodları (roster ile aynı): `Main crisis room`, `CCC` (communication roo
 | `outbound_check` | "Outgoing text contradicts the picture" |
 | `decision_at_risk` | "Decision at risk: {decision}" |
 | `channel_down` | "{channel} silent for {n} min" |
+| `update_needed` | "Update needed: what we published on {asset}" |
 | `question` | "Open question: {text}" |
 Severity: `red` (eylem şart), `amber` (kontrol et). Düşük kesinlikli çıkarım asla `red` olmaz.
 
@@ -97,6 +98,9 @@ Tek sütun; sadece kullanıcının ekibine ait varlıklar/olaylar. Üstte "Stage
 
 ### I just walked in (`/catchup`)
 Bölümler sırayla: "Situation now" (≤5 cümle) · "Turning points and corrections" · "Decisions at risk" · "Still open" (sahipleriyle) · "Said outside". Her satır sonunda kaynak çipi. Üstte "As of {time}" ve zaman kaydırıcısı ("What did we know at 16:30?").
+
+- Satır biçimi: işaret ("ACT" kırmızı, "CHECK" amber, ya da gri etiket "corrected", "contradicts the picture", "update needed") · saat · metin · sahip rozeti (mono) · kaynak çipleri (en çok 2, fazlası "+N"). Boş bölüm: "Nothing here." Mock modunda (`/catchup?mock=1`) amber şerit "Mock data – this page is not connected to the API yet." Varsayılan an: senaryo sonu. Bölüm başına en çok 6 satır (durum 5), satırda 1 kaynak çipi + "+N" (tek ekran).
+- Yerleşim: iki sütun (sol: Situation now, Turning points and corrections, Decisions at risk; sağ: Still open, Said outside); 1024 px altında tek sütun, aynı sıra. "COP-ilot" yazısı Duvar'a döner.
 
 ### Karne (`/scorecard`)
 Satırlar: 7 ölçü + "Decision-minutes on wrong information (without tool / with tool)". Sütunlar "S1 (golden)", "S2 (blind)", "S3 (blind)". Kör sütunlar çalıştırılmadıysa "Not run yet".

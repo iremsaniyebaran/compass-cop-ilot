@@ -9,17 +9,17 @@
 | 00 | Kullanıcının hazırlıkları | herkes | [ ] |
 | 01 | İskelet: API + web + CI | C, D | [x] (PR #3) |
 | 02 | Metin okuyucuları (WhatsApp, Jabber, e-posta, çağrı, transkript) | B | [x] (PR #4) |
-| 03 | Excel kayıt defteri + EECOMM okuyucuları | A | [ ] kod hazır (`feat/03-logging-eecomm`), PR'da CI ve birleştirme bekleniyor |
-| 04 | Claude çıkarımı + önbellek | B | [ ] kod hazır (`feat/04-05-extract-ledger`); gerçek çalıştırma API erişimi + maliyet onayı bekliyor |
-| 05 | Kayıt (ledger) + varlık durumu | C | [ ] kod hazır; kontrol sorusu çıkarım çalışınca doğrulanacak |
-| 06 | Etiket, puan, güncellik, çelişki, bayat ekip | C | [ ] kod hazır (`feat/06-07-rules-alerts-drafts`, 04-05'in üstünde); tam S1 çıkarımı bekliyor |
-| 07 | Kim bilmeli, taslak, onay, gönderim kaydı, müşteri hatırlatması | C, B | [ ] kod hazır (aynı dal); taslaklar şablonla (LLM cilası kredi gelince) |
-| 08 | Yetkili talepleri, checkpoint işaretleme, kanal sinyali | C | [ ] kod hazır (`feat/08-09-obligations-api`, 06-07'nin üstünde); PR bekliyor |
-| 09 | Anlık görüntü API'si + replay | C | [ ] kod hazır (aynı dal); PR bekliyor |
-| 10 | Duvar görünümü: tablo + harita + uyarı kartları + replay | D | [ ] kod hazır, API'ye bağlı (`feat/10-11-wall-readers`); PR bekliyor |
-| 11 | Kalan okuyucular (basın, sosyal, form, not) | B | [ ] kod hazır (`feat/10-11-wall-readers`, 08-09'un üstünde); PR bekliyor |
-| 12 | Dış mesaj bekçisi + dış uyumsuzluk | B, C | [ ] |
-| 13 | "I just walked in" sayfası (devir notu) | B, C, D | [ ] |
+| 03 | Excel kayıt defteri + EECOMM okuyucuları | A | [x] (PR #5) |
+| 04 | Claude çıkarımı + önbellek | B | [x] kod (PR #6); gerçek S1 çalıştırması API kredisi bekliyor |
+| 05 | Kayıt (ledger) + varlık durumu | C | [x] (PR #6) |
+| 06 | Etiket, puan, güncellik, çelişki, bayat ekip | C | [x] (PR #7); tam S1 çıkarımında tekrar bakılacak |
+| 07 | Kim bilmeli, taslak, onay, gönderim kaydı, müşteri hatırlatması | C, B | [x] (PR #7); taslaklar şablonla (LLM cilası kredi gelince) |
+| 08 | Yetkili talepleri, checkpoint işaretleme, kanal sinyali | C | [x] (PR #8) |
+| 09 | Anlık görüntü API'si + replay | C | [x] (PR #8) |
+| 10 | Duvar görünümü: tablo + harita + uyarı kartları + replay | D | [ ] kod hazır, API'ye bağlı (PR #9, birleştirme bekliyor) |
+| 11 | Kalan okuyucular (basın, sosyal, form, not) | B | [ ] kod hazır (PR #9, birleştirme bekliyor) |
+| 12 | Dış mesaj bekçisi + dış uyumsuzluk | B, C | [ ] kod hazır (`feat/12-13-outbound-catchup`, #9'un üstünde) |
+| 13 | "I just walked in" sayfası (devir notu) | B, C, D | [ ] kod hazır, API'ye bağlı (`feat/12-13-outbound-catchup`) |
 | 14 | Karne: 7 ölçü + bulgular dosyası | C, A | [ ] |
 | 15 | Rol seçimi, Hücre ve Telefon görünümleri, PWA | D | [ ] |
 | 16 | Cevap anahtarı tamam + 14:21 altın senaryo + not | A | [ ] |
@@ -29,7 +29,7 @@
 | 20 | S2 + S3 kör çalıştırma | A | [ ] |
 | 21 | Teslim paketi: Docker Compose, on-prem notu, README testi | E | [ ] |
 
-**Şu an:** PR #7 (04–07) ve #8 (08+09) birleştirme bekliyor; 10 + 11 kodu hazır (`feat/10-11-wall-readers`; Duvar mock onaylandı, API'ye bağlı). API kredisi gelince tam S1 çıkarımı ve değerlendirme. Önceden bitenler (şema, Teams okuyucu, güncellik, kaynak sınıfı, checkpoint, kanal sinyali, S1 anahtarı + değerlendirici): `changelog.md`.
+**Şu an:** 01–09 `main`'de (PR #3–#8). PR #9 (10 + 11) birleştirme bekliyor; 12 + 13 `feat/12-13-outbound-catchup`'ta (#9'un üstünde), sayfa API'ye bağlı. API kredisi gelince tam S1 çıkarımı ve değerlendirme. Önceden bitenler (şema, Teams okuyucu, güncellik, kaynak sınıfı, checkpoint, kanal sinyali, S1 anahtarı + değerlendirici): `changelog.md`.
 
 ---
 
@@ -132,13 +132,15 @@
 ### 12 Dış mesaj bekçisi + dış uyumsuzluk
 **Logic:** `align/outbound_check.py`: her `outbound` mesajın iddiaları o anki tabloyla karşılaştırılır; çelişen cümle → kırmızı + kaynak; dış tarafın yanlış beyanı → `ExternalMismatch` + düzeltme taslağı; dayandığı iddia sonradan geçersiz olan dış açıklama → "update needed".
 **Bitti sayılır:**
-- [ ] S1: 15:02 EN açıklaması ve 17:00 güncellemesi 2,8 GW yüzünden işaretleniyor; NCCN 18:05 "tranche 7" uyumsuzluğu yakalanıyor.
+- [x] S1: 15:02 EN açıklaması ve 17:00 güncellemesi 2,8 GW yüzünden işaretleniyor (B01, B02; 16:41 tweet'i de: B03); NCCN 18:05 "tranche 7" uyumsuzluğu yakalanıyor (X01, kırmızı, NL/EN düzeltme taslağı, 18:25'te CCC araması ile kapanıyor). Ayrıca FOD 18:15 2,8 GW (X02) ve haber 17:20 83.000 (X03). `sim.evaluate`: dış uyumsuzluk 3/4, dışarı giden metin 3/4, yanlış alarm 0/11. S1'in 18 mesajı daha oturumda elle çıkarıldı (önbellekte `manual`).
+- Yakalanmayanlar: X04 (haberde polisin "tehlike yok" sözü; çıkarımda topraklama iddiası çıkmıyor) ve B04 (19:00 FR basın taslağı; "Arlon-Bastogne bağlantısı" devre grubuna eşlenmeli). Tam çıkarımda tekrar bakılacak.
 
 ### 13 "I just walked in" sayfası
 **UI:** `/catchup` (`productContext.md` → Yeni geldim).
 **Logic:** `align/catchup.py` → `CatchUp`; durum cümleleri `prompts/catchup.md` ile ama sadece kaynaklı iddialardan; her satırda kaynak.
 **Bitti sayılır:**
-- [ ] S1 21:00'de sayfa tek ekranda; her satırın kaynağı açılıyor; açık işler sahipleriyle.
+- [x] S1 21:00'de sayfa tek ekranda (gerçek S1 + API: 1280×800'de 800 px, 1920×1080'de 1080 px; 375×812'de alt alta); her satırın kaynağı açılıyor (23 satırın hepsinde çip, panelde mesaj olduğu gibi); açık işler sahipleriyle (6/6). `/catchup?mock=1` mock'u tutar.
+- Not: cümleler şablonla (kredi yok); `prompts/catchup.md` ile model cilası sonra, yeni bilgi eklemeden. "Decisions at risk" şimdilik sadece uyarıların `decision_at_risk` alanından; tam hali 17.
 
 ### 14 Karne
 **UI:** `/scorecard`: 7 ölçü + karar-dakika, S1 / S2 / S3 sütunları.

@@ -256,17 +256,26 @@ class ExternalMismatch(BaseModel):
     resolved_at: datetime | None = None
 
 
-class CatchUp(BaseModel):
-    """'I just walked in' page. Every line points to sources."""
+class CatchUpLine(BaseModel):
+    """One line of the 'I just walked in' page, always with its sources (rule: no line without a source)."""
 
+    text: str
+    message_ids: list[str] = Field(min_length=1)    # sources, opened by a click
+    at: datetime | None = None                       # when it happened (turning points, said outside)
+    owner: str | None = None                         # who has to act (still open)
+    flag: str | None = None                          # "red", "amber" or a short tag ("corrected", "update needed")
+
+
+class CatchUp(BaseModel):
+    """'I just walked in' page (feature 13): built from sourced facts and alerts only, by rules."""
+
+    scenario: str
     as_of: datetime
-    situation: list[tuple[str, list[str]]]          # (sentence, claim_ids), max ~5
-    turning_points: list[tuple[datetime, str, list[str]]]  # key changes and corrections only
-    decisions_at_risk: list[str]
-    open_questions: list[str]
-    open_obligations: list[str]
-    external_mismatches: list[str]
-    said_outside: list[tuple[datetime, str, str]]   # (time, to whom, message_id)
+    situation: list[CatchUpLine]                     # at most 5 sentences
+    turning_points: list[CatchUpLine]                # corrections and checkpoint steps, in time order
+    decisions_at_risk: list[CatchUpLine]
+    still_open: list[CatchUpLine]                    # questions, requests, untold parties, with owners
+    said_outside: list[CatchUpLine]                  # what others say wrongly, what we said that no longer holds
 
 
 # ---------------------------------------------------------------- roles

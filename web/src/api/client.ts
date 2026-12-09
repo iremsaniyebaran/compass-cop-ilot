@@ -1,6 +1,6 @@
 // The real data source: the COP-ilot API through the Vite proxy (/api, /ws). productContext.md -> API.
 // Errors follow the contract {"error","message"}; the message is shown as it is.
-import type { DataSource, Draft, DraftAction, GeoJson, LiveMessage, Message, Role, ScenarioInfo, Snapshot } from './types.ts'
+import type { CatchUp, DataSource, Draft, DraftAction, GeoJson, LiveMessage, Message, Role, ScenarioInfo, Snapshot } from './types.ts'
 
 const OFFLINE = "Can't reach the COP-ilot server."
 
@@ -51,5 +51,7 @@ export const apiSource: DataSource = {
       ws.close()
     }
   },
+  catchup: (scenario, at) =>
+    call<CatchUp>(`/api/catchup?${new URLSearchParams({ scenario, ...(at ? { at } : {}) })}`),
   live: (scenario: string, msg: LiveMessage) => call<Message>('/api/messages/live', post({ scenario, ...msg })),
 }
