@@ -1,0 +1,155 @@
+"""One moment of a scenario: picture, alerts, incidents, obligations, channels (features 08-09).
+
+ScenarioData holds what does not change during a replay (messages, claims, decisions, questions, grid,
+heartbeats). snapshot(data, at) only looks at what was known at `at`.
+
+Alerts added here on top of align/alerts.py (06-07):
+  late_notification  a checkpoint step passed and a party that must know was not told in time (still open
+                     at `at`); red when the step's notify time is 5 min or less (safety), else amber. It
+                     replaces the stale_team alert for the same party and asset (one card per problem).
+                     Filings and publications (CCB, transparency platform / IIP) have no evidence channel in
+                     the data: they give no alert yet.
+  obligation_due     an outside party asked and is still waiting past its due time (amber; red past 30 min
+                     or for an authority).
+  channel_down       a channel missed two heartbeats: facts from it may be out of date.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from datetime import datetime
+
+from align.alerts import asset_name, build, region_cells
+from align.drafts import make
+from align.incidents import incidents as find_incidents
+from align.language import party_lang
+from align.obligations import obligations as find_obligations
+from align.obligations import red_after
+from core.assets import Grid
+from core.channel_health import status
+from core.checkpoints import lagging_notifications
+from core.conflict import picture, stale
+from core.context import Context
+from core.parties import cells_for, party_kind
+from core.schema import Alert, ChannelHealth, Heartbeat, Question, Severity, Snapshot, SourceClass
+from sim.heartbeats import sources as hb_sources
+
+
+@dataclass
+class ScenarioData:
+    scenario: str
+    ctx: Context
+    grid: Grid | None = None
+    questions: list[Question] = field(default_factory=list)
+    heartbeats: list[Heartbeat] = field(default_factory=list)
+
+    @property
+    def start(self) -> datetime:
+        return min(m.sent_at for m in self.ctx.messages.values())
+
+    @property
+    def end(self) -> datetime:
+        return max(m.sent_at for m in self.ctx.messages.values())
+
+
+def _late_alerts(data: ScenarioData, at: datetime, incs) -> tuple[list[Alert], set[tuple[str, str]]]:
+    """Late-notification alerts, and the (asset, cell) pairs they cover."""
+    ctx, out, covered = data.ctx, [], set()
+    truth = {(s.asset_id, s.attribute): s for s in stale(ctx, at)}
+    for inc in incs:
+        steps = {s.id: s for s in inc.checklist.steps}
+        state = {s.step_id: s for s in inc.steps}
+        for step_id, party, minutes in lagging_notifications(inc, at):
+            told = state[step_id].notified.get(party)
+            if (told is not None and told <= at) or party_kind(party) != "cell":
+                continue                     # told already (late, but closed), or a filing/publication
+            step = steps[step_id]
+            asset = inc.asset_ids[0]
+            ev = state[step_id].evidence_message_ids
+            first_cell = cells_for(party)[0]
+            hit = next((c for c in ctx.claims if c.message_id in ev and c.asset_id == asset), None)
+            draft = None
+            if hit is not None:
+                by = ctx.sender_cell(hit)
+                old = next((s.believes for (a, _), s in truth.items() if a == asset and s.cell == first_cell), None)
+                draft = make("stale_team", first_cell, party_lang(ctx, first_cell), asset_name(data.grid, asset),
+                             hit, by, old)
+            red = (step.notify_deadlines.get(party, step.notify_within_min) or 99) <= 5
+            covered |= {(asset, c) for c in cells_for(party)}
+            party_cells = set(cells_for(party))
+            # evidence: the step, every message repeating the same fact since, and the waiting party's own words
+            ev = list(dict.fromkeys(ev + [
+                c.message_id for c in ctx.known(at)
+                if hit is not None and c.asset_id == asset and c.attribute == hit.attribute
+                and c.recorded_at >= hit.recorded_at
+                and (c.value == hit.value or ctx.sender_cell(c) in party_cells)
+            ] + [
+                m.id for m in ctx.messages.values()
+                if ctx.sender_cell(m.id) in party_cells and state[step_id].passed_at <= m.sent_at <= at
+            ]))
+            out.append(Alert(
+                id=f"late_notification:{inc.id}:{step_id}:{party}", kind="late_notification",
+                severity=Severity.red if red else Severity.amber,
+                title=f"{party} still waiting: {step.label}",
+                what_changed=(f"{asset_name(data.grid, asset)}: '{step.label}' passed at "
+                              f"{state[step_id].passed_at:%H:%M} ({ctx.chip(ev[0])}); {party} not told after "
+                              f"{minutes} min"),
+                who_should_act=inc.owner_cell, draft=draft, evidence_message_ids=ev,
+                created_at=state[step_id].passed_at,
+            ))
+    return out, covered
+
+
+def _obligation_alerts(data: ScenarioData, at: datetime) -> list[Alert]:
+    out = []
+    for due in find_obligations(data.ctx, data.questions, at):
+        ob = due.obligation
+        if due.overdue_since is None:
+            continue
+        waited = int((at - (ob.opened_at if due.kind == "question" else due.overdue_since)).total_seconds() // 60)
+        red = ob.source_class is SourceClass.authority or at - due.overdue_since >= red_after()
+        age = f"{waited} min" if waited < 60 else f"{waited // 60} h {waited % 60} min"
+        out.append(Alert(
+            id=ob.id, kind="obligation_due", severity=Severity.red if red else Severity.amber,
+            title=f"{ob.requester} asked {age} ago",
+            what_changed=f"{ob.request} ({data.ctx.chip(ob.message_id)}); due {ob.due_at:%H:%M}",
+            who_should_act=ob.owner_cell, evidence_message_ids=[ob.message_id], created_at=ob.due_at,
+        ))
+    return out
+
+
+def _channel_alerts(data: ScenarioData, at: datetime, channels: dict[str, ChannelHealth]) -> list[Alert]:
+    out = []
+    for source, health in channels.items():
+        if health is not ChannelHealth.down:
+            continue
+        last = max((h.at for h in data.heartbeats if h.source == source and h.at <= at), default=None)
+        silent = int((at - last).total_seconds() // 60) if last else 0
+        out.append(Alert(
+            id=f"channel_down:{source}", kind="channel_down", severity=Severity.red,
+            title=f"{source.capitalize()} silent for {silent} min",
+            what_changed=(f"No heartbeat from {source} since {last:%H:%M}. Facts from it may be out of date; "
+                          f"use another channel for critical messages." if last else f"No heartbeat from {source}."),
+            evidence_message_ids=[], created_at=last or at,
+        ))
+    return out
+
+
+def snapshot(data: ScenarioData, at: datetime) -> Snapshot:
+    ctx = data.ctx
+    incs = find_incidents(ctx, at, data.grid)
+    channels = status(data.heartbeats, hb_sources(data.heartbeats), at) if data.heartbeats else {}
+    late, covered = _late_alerts(data, at, incs)
+    alerts = [a for a in build(ctx, at, data.grid)
+              if not (a.kind == "stale_team"
+                      and any(a.id.startswith(f"stale_team:{asset}:") and a.id.endswith(f":{cell}")
+                              for asset, cell in covered))]
+    alerts += late + _obligation_alerts(data, at) + _channel_alerts(data, at, channels)
+    alerts.sort(key=lambda a: (a.severity is not Severity.red, a.created_at, a.id))
+    dues = find_obligations(ctx, data.questions, at)
+    answered = {d.obligation.id.removeprefix("obligation:"): d.obligation.answered_at for d in dues}
+    questions = [q.model_copy(update={"closed_at": answered.get(q.id)}) for q in data.questions if q.opened_at <= at]
+    return Snapshot(
+        scenario=data.scenario, at=at, assets=picture(ctx, at, region_cells(data.grid)), alerts=alerts,
+        incidents=incs, obligations=[d.obligation for d in dues], channels=channels, questions=questions,
+    )

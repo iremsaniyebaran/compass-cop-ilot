@@ -1,0 +1,18 @@
+{
+  "_comment": "How an incident of a checkpoint-library type (config/checkpoints.json) is recognised from claims, and which claim passes which step. 'keywords': at least one message with a claim on the asset contains one of them (case-insensitive). Step rule 'attribute:value', '*' = any value. Steps without a rule stay open until a person confirms them. Verify with the Elia mentor.",
+  "detect": {
+    "line_down_on_road": {"asset_kind": "circuit", "attribute": "status", "value": "out",
+                          "keywords": ["E17", "E19", "E25", "E34", "E40", "E403", "E411", "E42", "E313", "E314", "snelweg", "autosnelweg", "rijbaan", "autoroute", "motorway"]},
+    "iced_substation": {"asset_kind": "substation",
+                        "keywords": ["ijzel", "bevroren", "gelé", "gelés", "givre", "givré", "iced", "frozen"]},
+    "customer_outage": {"attribute": "customers_off"},
+    "capacity_loss": {"attribute": "loss_mw"},
+    "cyber_incident": {"keywords": ["ransomware", "phishing", "cyber incident", "cyberattack"]}
+  },
+  "steps": {
+    "line_down_on_road": {"opened": "status:out", "located": "location:*", "earthed": "earthed:yes"},
+    "iced_substation": {"reenergised": "status:in_service"},
+    "customer_outage": {"outage_confirmed": "customers_off:*", "customers_counted": "customers_off:*", "restored": "customers_off:0"},
+    "capacity_loss": {"loss_confirmed": "loss_mw:*", "figure_confirmed": "loss_mw:*"}
+  }
+}

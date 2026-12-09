@@ -80,13 +80,16 @@ def write_findings(scenario: str, messages: list[Message], ledger: Ledger, grid)
     import json
 
     from align.findings import replay
+    from align.snapshot import ScenarioData
     from core.context import Context
     from ingest import roster
     from ingest.common import scenario_dir
+    from sim.heartbeats import simulate
 
     people = roster.load(scenario_dir(scenario) / "roster_crisis_contacts.csv")
     ctx = Context.build(messages, ledger.claims(), people, ledger.decisions())
-    findings = replay(ctx, grid)
+    data = ScenarioData(scenario, ctx, grid, ledger.questions(), simulate(scenario, messages))
+    findings = replay(data)
     path = ROOT / "runs" / scenario / "findings.json"
     path.write_text(json.dumps(findings, ensure_ascii=False, indent=1), encoding="utf-8")
     by_cat: dict[str, int] = {}

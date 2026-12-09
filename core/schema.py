@@ -406,3 +406,21 @@ class Alert(BaseModel):
     draft: Draft | None = None
     evidence_message_ids: list[str]
     created_at: datetime
+
+
+# ---------------------------------------------------------------- snapshot (feature 09)
+
+
+class Snapshot(BaseModel):
+    """The whole picture at one moment, as the API and the replay send it (databaseSchema.md)."""
+
+    scenario: str
+    at: datetime
+    assets: list[AssetState]
+    alerts: list[Alert]                      # red first, then the oldest
+    incidents: list[Incident]
+    beliefs: list[Belief] = Field(default_factory=list)              # feature 18
+    obligations: list[Obligation]
+    mismatches: list[ExternalMismatch] = Field(default_factory=list)  # feature 12
+    channels: dict[str, ChannelHealth]
+    questions: list[Question]

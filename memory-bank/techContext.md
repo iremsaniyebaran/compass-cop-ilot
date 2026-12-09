@@ -31,6 +31,7 @@
 |---|---|---|
 | pytest | 9.2 | test |
 | ruff | 0.17 | Python lint (özellik 01'de eklenir) |
+| httpx | 0.28+ | `fastapi.testclient` için (özellik 09, kullanıcı kararı) |
 | vite | 8.4 | geliştirme sunucusu, build |
 | @vitejs/plugin-react | 6.3 | |
 | typescript | ~7.0.2 | `tsc -b` |
@@ -109,7 +110,7 @@ def extract(msg) -> ExtractionResult | None:
 ```
 Tuzaklar: `budget_tokens` ve `thinking={"type":"disabled"}` Opus 5.5'te 400 verir. `tool_choice` any/tool 400 verir (yapılandırılmış çıktı kullan). Assistant prefill yok. Önbellek isabeti `r.usage.cache_read_input_tokens` ile kontrol edilir; sistem metnine zaman/uuid koyma. Hata yakalama sırası: `RateLimitError` → `APIStatusError` → `APIConnectionError` (SDK zaten 2 kez yeniden dener).
 
-### FastAPI WebSocket replay (`api/replay.py`)
+### FastAPI WebSocket replay (`api/main.py`)
 ```python
 @app.websocket("/ws/replay")
 async def replay(ws: WebSocket, scenario: str, speed: int = 60, start: datetime | None = None):
@@ -167,7 +168,9 @@ CI'da API anahtarı ve Elia verisi yok: model çağıran ve veri seti isteyen te
 Demo: ekip bilgisayarında `uvicorn` + `npm run build && npm run preview -- --host` (jüri aynı Wi-Fi'de QR ile açar). Elia için: `docker compose up` (özellik 21), model katmanı değiştirilebilir, önbellekten internetsiz replay.
 
 ## Bilinen tuzaklar
-- `anthropic` 2.x `httpx` değil `httpx2` kullanıyor; `fastapi.testclient` `httpx` ister ve kurulu değil. 01'deki API testleri TestClient'sız; özellik 09'da `httpx`'i dev bağımlılığına eklemek için önce ekibe sor.
+- `anthropic` 2.x `httpx` değil `httpx2` kullanıyor; `fastapi.testclient` `httpx` ister: 09'da dev bağımlılığına eklendi (`pip install -e ".[dev]"`).
+- Mesaj id'lerinde `#` var (`S1/teams/General#34`): `/api/messages/...` çağrısında `%23` olarak kodlanmalı (`encodeURIComponent` parça parça).
+- Replay testleri `interval=0` ile beklemeden çalışır; gerçek replay 1 sn tik.
 - Windows'ta `zoneinfo.ZoneInfo("Europe/Brussels")` `ZoneInfoNotFoundError` verir (IANA veritabanı yok, `tzdata` paketi bağımlılık değil). Her yerde `ingest.common.BRUSSELS` kullan.
 - `ingest/email.py` stdlib `email` ile aynı adı taşır: paket içinden `from email import ...` mutlak import'tur ve stdlib'i alır; dosyayı doğrudan `python ingest/email.py` diye çalıştırma.
 - react-router 8 Node ≥ 22.22 istiyor; daha eski Node'da `npm install` 7.x'e düşebilir (EBADENGINE). Node 24 kullan.

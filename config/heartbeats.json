@@ -1,0 +1,8 @@
+{
+  "_comment": "The dataset has no heartbeats, so sim/heartbeats.py makes them: every channel that appears in a scenario sends one every 5 minutes, from its first message (minus one interval) to the end of the scenario, except during the outages below. Outages come from the scenario READMEs only (S3: 'between 11:20 and 14:05 Elia's office IT (Teams, SharePoint) is shut down'), never from the answer key.",
+  "interval_minutes": 5,
+  "channels": ["teams", "whatsapp", "jabber", "email", "call", "logging", "eecomm"],
+  "outages": {
+    "S3": {"teams": [["11:20", "14:05"]], "logging": [["11:20", "14:05"]]}
+  }
+}
