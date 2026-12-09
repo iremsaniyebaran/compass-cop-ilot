@@ -18,12 +18,12 @@ from dotenv import load_dotenv
 
 from core.schema import Message, SourceClass
 from core.sources import classify
-from ingest import calls, email, jabber, roster, teams, transcripts, whatsapp
+from ingest import calls, eecomm, email, jabber, logging_xlsx, roster, teams, transcripts, whatsapp
 from ingest.common import BRUSSELS, scenario_dir
 
 Reader = Callable[[Path, str, Path], list[Message]]
 
-# folder glob -> reader. Features 03 and 11 add logging, eecomm, press, social, forms, notes.
+# folder glob -> reader. Feature 11 adds press, social, forms, notes.
 READERS: list[tuple[str, Reader]] = [
     ("teams/*.json", teams.read),
     ("whatsapp/*.txt", whatsapp.read),
@@ -31,6 +31,8 @@ READERS: list[tuple[str, Reader]] = [
     ("email/*.eml", email.read),
     ("calls/*.txt", calls.read),
     ("transcripts/*.txt", transcripts.read),
+    ("logging/*.xlsx", logging_xlsx.read),
+    ("eecomm/*.pdf", eecomm.read),
 ]
 
 

@@ -79,6 +79,7 @@ Bu bölüm eski `CLAUDE.md` 1–18 numaralı kuralların tam halidir.
 
 19. **Outbound (dışarı giden):** gönderen Elia (`source_class=elia`) ve alıcılardan en az biri roster'a göre Elia dışı bir taraf ise `outbound=True` (`ingest/load.py`). Roster'da olmayan alıcılar (oda adı "Main crisis room", bilinmeyen isim) hesaba girmez. WhatsApp/Jabber'da alıcı = aynı grupta yazan diğer kişiler; brifing transkriptinde alıcı = oda.
 20. **Saat:** her `sent_at` Europe/Brussels (`ingest/common.py` → `BRUSSELS`, AB yaz saati kuralı; Windows'ta IANA veritabanı ve `tzdata` paketi olmadığı için kendi tzinfo'muz).
+21. **Replay dürüstlüğü (okuyucularda):** bir dosyanın kriz sonundaki hali (Excel ACTIES durumu, sekme rengi, Feedback sekmesi) geçmiş bir anın mesajına yazılmaz. ACTIES: eylem kendi saatinde, durumu ayrı mesaj olarak yazdığı saatte ("closed 17:41"), saatsizse defterin son saatinde. Feedback ve overview okunmaz (geriye dönük bilgi / zamansız özet).
 
 ### Puan (Yüksek / Orta / Düşük), `core/score.py`
 Başlangıç 0; artılar: kaynak yetkili rolde (o özelliği teyit edebilen hücre, `CheckpointDef.confirmed_by_cells` ya da `config/sources.json`) +2; açık beyan +1; bağımsız ikinci kaynak +1 (her ek kaynak +1, en çok +2); eksiler: çelişen güncel iddia −2; `uncertain` −1; `public` kaynak −1; `inferred` −1. **≥3 High, 1–2 Medium, ≤0 Low.** `score_reasons` her artı/eksiyi bir cümleyle yazar (arayüzde tooltip).

@@ -8,8 +8,8 @@
 |---|---|---|---|
 | 00 | Kullanıcının hazırlıkları | herkes | [ ] |
 | 01 | İskelet: API + web + CI | C, D | [x] (PR #3) |
-| 02 | Metin okuyucuları (WhatsApp, Jabber, e-posta, çağrı, transkript) | B | [ ] kod hazır (`feat/02-text-readers`), PR'da CI ve birleştirme bekleniyor |
-| 03 | Excel kayıt defteri + EECOMM okuyucuları | A | [ ] |
+| 02 | Metin okuyucuları (WhatsApp, Jabber, e-posta, çağrı, transkript) | B | [x] (PR #4) |
+| 03 | Excel kayıt defteri + EECOMM okuyucuları | A | [ ] kod hazır (`feat/03-logging-eecomm`), PR'da CI ve birleştirme bekleniyor |
 | 04 | Claude çıkarımı + önbellek | B | [ ] |
 | 05 | Kayıt (ledger) + varlık durumu | C | [ ] |
 | 06 | Etiket, puan, güncellik, çelişki, bayat ekip | C | [ ] |
@@ -29,7 +29,7 @@
 | 20 | S2 + S3 kör çalıştırma | A | [ ] |
 | 21 | Teslim paketi: Docker Compose, on-prem notu, README testi | E | [ ] |
 
-**Şu an:** 00, 02'nin PR'ı; ardından 03 ve 04 paralel (farklı klasörler). Önceden bitenler (şema, Teams okuyucu, güncellik, kaynak sınıfı, checkpoint, kanal sinyali, S1 anahtarı + değerlendirici): `changelog.md`.
+**Şu an:** 00, 03'ün PR'ı; ardından 04 (Claude çıkarımı), sonra 05. Önceden bitenler (şema, Teams okuyucu, güncellik, kaynak sınıfı, checkpoint, kanal sinyali, S1 anahtarı + değerlendirici): `changelog.md`.
 
 ---
 
@@ -63,8 +63,8 @@
 ### 03 Excel kayıt defteri + EECOMM okuyucuları
 **Logic:** `ingest/logging_xlsx.py` (ACTIES sekmesi → `Message` + `channel=logging`; olay sekmeleri; gizli satırlar okunur ve `conversation` sonuna ` (hidden)` eklenir); `ingest/eecomm.py` (PDF anlık görüntüleri; her hücre bölümünün önceki görüntüye göre **farkı** mesaj olur).
 **Bitti sayılır:**
-- [ ] Testler (kendi küçük xlsx/PDF fixture'larımızla) geçiyor.
-- [ ] S1'de ACTIES satırları mesaj olarak geliyor; aynı EECOMM bölümü değişmediyse yeni mesaj üretilmiyor.
+- [x] Testler (kendi küçük xlsx/PDF fixture'larımızla) geçiyor: `tests/test_logging_eecomm.py`, dosyalar test sırasında üretilir (depoda ikili dosya yok).
+- [x] S1'de ACTIES satırları mesaj olarak geliyor (31 eylem + 16 durum); aynı EECOMM bölümü değişmediyse yeni mesaj üretilmiyor (fixture'da test edildi; S1'de her sürümde her bölüm değişiyor: 26 mesaj).
 
 ### 04 Claude çıkarımı + önbellek
 **Logic:** `core/extract.py` + `prompts/extract_claims.md`; mesaj başına bir çağrı, çıktı `ExtractionResult` (claims + decisions + questions); `evidence_span` mesajda birebir yoksa iddia atılır; önbellek `cache/<scenario>/<message_id_hash>_<prompt_hash>.json`; `python -m core.extract S1` tüm senaryoyu çıkarır (önbellekteyse API'ye gitmez). Kalıp: `techContext.md` → Claude.

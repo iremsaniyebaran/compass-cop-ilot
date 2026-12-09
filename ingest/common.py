@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import os
 import re
-from datetime import UTC, datetime, timedelta, tzinfo
+from datetime import UTC, date, datetime, timedelta, tzinfo
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -88,6 +88,32 @@ def scenario_dir(scenario: str, root: Path | None = None) -> Path:
     if not hits:
         raise FileNotFoundError(f"scenario {scenario} not found under {base}")
     return hits[0]
+
+
+MONTHS = [
+    "January", "February", "March", "April", "May", "June",
+    "July", "August", "September", "October", "November", "December",
+]
+DAY_MONTH_YEAR = re.compile(r"\b(\d{1,2}) (" + "|".join(MONTHS) + r") (\d{4})\b")
+
+
+def scenario_date(sdir: Path) -> date:
+    """Crisis date for sources that only carry a clock time (logging workbook).
+
+    Taken from the scenario README ("... Tuesday 19 January 2027"), else from the first Teams message.
+    """
+    readme = sdir / "README.md"
+    if readme.exists():
+        m = DAY_MONTH_YEAR.search(readme.read_text(encoding="utf-8"))
+        if m:
+            return date(int(m[3]), MONTHS.index(m[2]) + 1, int(m[1]))
+    stamps = sorted(
+        s for f in sdir.glob("teams/*.json")
+        for s in re.findall(r'"createdDateTime":\s*"(\d{4}-\d{2}-\d{2})', f.read_text(encoding="utf-8"))
+    )
+    if stamps:
+        return date.fromisoformat(stamps[0])
+    raise ValueError(f"no crisis date found in {sdir}")
 
 
 def is_label(line: str) -> bool:

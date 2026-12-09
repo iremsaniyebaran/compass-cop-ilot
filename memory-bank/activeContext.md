@@ -2,8 +2,8 @@
 
 ## Durum (2026-12-09 gece)
 - Hackathon 1. gün bitti. Fikir, kapsam planı v2 ve mentor geri bildirimleri işlendi; proje hafızası (bu klasör) kuruldu.
-- Kodda hazır: şema, Teams okuyucu + roster, güncellik (zayıf iddia / dil eş anlamlıları / aynı dakika, PR #2), kaynak sınıfı, checkpoint kütüphanesi (yasal süreler, admin onayı, taraf eşlemesi), kanal sinyali kuralı, S1 cevap anahtarı v0.1 + değerlendirici, 01 iskeleti (PR #3, `main`'de), 02 metin okuyucuları + `ingest/load.py` (`feat/02-text-readers`). 44 test geçiyor.
-- **Sıradaki iş:** 02'nin PR'ında CI yeşil → birleştir. Ardından 03 (Excel + EECOMM) ve 04 (Claude çıkarımı) paralel, sonra 05 (C).
+- Kodda hazır: şema, Teams okuyucu + roster, güncellik (zayıf iddia / dil eş anlamlıları / aynı dakika, PR #2), kaynak sınıfı, checkpoint kütüphanesi (yasal süreler, admin onayı, taraf eşlemesi), kanal sinyali kuralı, S1 cevap anahtarı v0.1 + değerlendirici, 01 iskeleti (PR #3), 02 metin okuyucuları + `ingest/load.py` (PR #4), 03 Excel + EECOMM okuyucuları (`feat/03-logging-eecomm`). 48 test geçiyor.
+- **Sıradaki iş:** 03'ün PR'ında CI yeşil → birleştir. Ardından 04 (Claude çıkarımı: API anahtarı ve harcama limiti gerekir), sonra 05 (C).
 - **Node:** react-router 8 Node ≥ 22.22 istiyor; ekip Node 24 kullanmalı (Node 22.17'de npm uyarı verir).
 - **Kontrol noktası:** Çarşamba 24:00 Dilim 0 (01–05): "S1'i oynatınca 16:57'de 380.141 topraklandı mı?"
 
