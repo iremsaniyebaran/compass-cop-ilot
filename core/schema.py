@@ -22,7 +22,6 @@ from enum import Enum, IntEnum
 
 from pydantic import BaseModel, Field
 
-
 # ---------------------------------------------------------------- messages
 
 
@@ -305,7 +304,9 @@ class CheckpointDef(BaseModel):
     notify_deadlines: dict[str, int] = Field(default_factory=dict)  # per-party override (minutes), e.g. CCB 24 h / 72 h / 1 month
     created_by: Actor = Actor.human
     created_by_level: RoleLevel | None = None
-    approved: bool = True                    # AI-proposed steps start unapproved
+    approved: bool = True                    # AI- and field-proposed steps start unapproved
+    approved_by: str | None = None           # who approved this step (audit trail, AI Act Art. 12)
+    approved_at: datetime | None = None
 
 
 class CheckpointList(BaseModel):

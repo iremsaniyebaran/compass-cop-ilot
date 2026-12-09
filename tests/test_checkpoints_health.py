@@ -4,10 +4,24 @@ import pytest
 
 from core.channel_health import health, status
 from core.checkpoints import (
-    add_step, approve_step, can_confirm, lagging_notifications, library, progress, save_to_library,
+    add_step,
+    approve_step,
+    can_confirm,
+    lagging_notifications,
+    library,
+    progress,
+    save_to_library,
 )
+from core.parties import canonical_cell, elia_cells, known_parties, parties_reached
 from core.schema import (
-    Actor, ChannelHealth, CheckpointDef, Heartbeat, Incident, ListStatus, RoleLevel, StepState,
+    Actor,
+    ChannelHealth,
+    CheckpointDef,
+    Heartbeat,
+    Incident,
+    ListStatus,
+    RoleLevel,
+    StepState,
 )
 
 CET = timezone(timedelta(hours=1))
@@ -62,18 +76,68 @@ def test_ai_can_only_draft_and_drafts_do_not_count():
     assert "refreeze_watch" not in [s.id for s in lst2.steps if s.approved]
     with pytest.raises(ValueError):
         save_to_library(lst2, RoleLevel.admin, "CM")
-    lst3 = approve_step(lst2, "refreeze_watch", RoleLevel.field, "field operator")
-    assert lst3.steps[-1].approved
+    with pytest.raises(PermissionError):
+        approve_step(lst2, "refreeze_watch", RoleLevel.field, "field operator")
+    with pytest.raises(PermissionError):
+        approve_step(lst2, "refreeze_watch", RoleLevel.cell, "CC-Sud lead")
+    lst3 = approve_step(lst2, "refreeze_watch", RoleLevel.admin, "CM", at=at(16, 0))
+    step = lst3.steps[-1]
+    assert step.approved and step.approved_by == "CM" and step.approved_at == at(16, 0)
+    assert all(s.approved_by is None for s in lst3.steps[:-1])       # other steps untouched
 
 
-def test_field_operator_can_add_but_only_admin_saves_library():
+def test_approving_an_unknown_step_fails():
+    with pytest.raises(KeyError):
+        approve_step(library()["iced_substation"], "no_such_step", RoleLevel.admin, "CM")
+
+
+def test_field_step_waits_for_admin_and_admin_step_counts_at_once():
     lst = library()["customer_outage"]
     step = CheckpointDef(id="diesel_check", label="Diesel autonomy of critical customer", confirmed_by_cells=["CCNO"])
     lst2 = add_step(lst, step, Actor.human, RoleLevel.field)
-    assert lst2.steps[-1].approved and lst2.steps[-1].created_by_level is RoleLevel.field
+    assert lst2.steps[-1].approved is False and lst2.steps[-1].created_by_level is RoleLevel.field
+    with pytest.raises(ValueError):
+        save_to_library(lst2, RoleLevel.admin, "CM")                 # draft step cannot enter the library
+    lst3 = approve_step(lst2, "diesel_check", RoleLevel.admin, "CM")
     with pytest.raises(PermissionError):
-        save_to_library(lst2, RoleLevel.cell, "CCNO lead")
-    assert save_to_library(lst2, RoleLevel.admin, "CM").status is ListStatus.library
+        save_to_library(lst3, RoleLevel.cell, "CCNO lead")
+    assert save_to_library(lst3, RoleLevel.admin, "CM").status is ListStatus.library
+    admin_step = CheckpointDef(id="press_line", label="Press line agreed", confirmed_by_cells=["CCC"])
+    assert add_step(lst, admin_step, Actor.human, RoleLevel.admin).steps[-1].approved
+
+
+def test_replay_does_not_see_future_notifications():
+    inc = e40(at(17, 41))
+    assert ("earthed", "fire", 33) in lagging_notifications(inc, now=at(17, 30))    # still waiting at 17:30
+    assert ("earthed", "fire", 44) in lagging_notifications(inc, now=at(18, 0))     # told 17:41, closed at 44
+    assert all(step != "earthed" for step, _, _ in lagging_notifications(inc, now=at(16, 50)))  # not earthed yet
+
+
+def test_progress_at_a_moment_in_replay():
+    assert progress(e40(None), now=at(16, 30)) == (["opened", "located"], "earthed")
+    assert progress(e40(None), now=at(17, 0))[1] == "site_safe"
+
+
+def test_cell_aliases_when_confirming():
+    detected = next(s for s in library()["cyber_incident"].steps if s.id == "detected")
+    assert can_confirm(detected, "Cyber cell")        # roster cell of the CISO role
+    assert can_confirm(detected, "CISO")
+    assert not can_confirm(detected, "CCC")
+
+
+def test_every_notify_party_and_confirming_cell_is_known():
+    for lst in library().values():
+        for step in lst.steps:
+            assert set(step.notify) <= known_parties(), (lst.incident_type, step.id)
+            assert {canonical_cell(c) for c in step.confirmed_by_cells} <= elia_cells(), (lst.incident_type, step.id)
+
+
+def test_messages_to_roster_cells_reach_parties():
+    assert parties_reached("Fire & rescue") == {"fire"}
+    assert "neighbour TSO" in parties_reached(["Neighbouring TSO"])
+    assert "all cells" not in parties_reached(["CCP", "CCI"])
+    assert "all cells" in parties_reached(["Main crisis room", "CCP", "CCI", "CCC", "CCNO", "CC Sud"])
+    assert parties_reached("CCB") == {"CCB early warning", "CCB notification", "CCB final report"}
 
 
 def test_channel_health_from_heartbeats():

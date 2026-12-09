@@ -1,0 +1,27 @@
+{
+  "_comment": "Same fact, other words or language: maps NL/FR/EN wordings to one canonical value per attribute so that 'uit' and 'out' are not a change or a conflict (rule 5). Matching is on the lower-cased, trimmed value. The extractor should already emit canonical values; this is the safety net. Extend freely; verify with the Elia mentor.",
+  "synonyms": {
+    "status": {
+      "in_service": [
+        "in service", "in_service", "in", "back", "back in service", "energised", "re-energised", "available",
+        "in dienst", "terug", "terug in dienst", "onder spanning", "terug onder spanning",
+        "en service", "remis en service", "sous tension", "remis sous tension"
+      ],
+      "out": [
+        "out", "out of service", "out_of_service", "tripped", "de-energised", "dead", "off",
+        "uit", "uit dienst", "buiten dienst", "spanningsloos", "afgeschakeld",
+        "hors service", "déclenché", "hors tension"
+      ]
+    },
+    "earthed": {
+      "yes": ["yes", "true", "earthed", "grounded", "geaard", "mis à la terre", "mise à la terre", "à la terre"],
+      "no": ["no", "false", "not earthed", "not yet earthed", "niet geaard", "nog niet geaard", "pas mis à la terre"]
+    }
+  },
+  "units": {
+    "_comment": "Power figures are compared in MW: 1.9 GW == 1.900 MW == 1900 MW.",
+    "gw": 1000,
+    "mw": 1,
+    "kw": 0.001
+  }
+}
