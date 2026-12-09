@@ -1,0 +1,7 @@
+19/01/2027, 00:00 - Messages and calls are end-to-end encrypted. [TEST FIXTURE - written by the team, not Elia data]
+19/01/2027, 14:00 - Crisis secretary created group "Elia - Fire Test"
+19/01/2027, 14:02 - Kim Fire: Crew on site at substation B. Is it dead?
+19/01/2027, 14:03 - Robin North: Not yet earthed. Keep 30 m away.
+Earthing crew is on its way.
+19/01/2027, 14:20 - Robin North: B earthed at 14:18, you may approach.
+19/01/2027, 14:21 - Kim Fire: Understood, thanks.

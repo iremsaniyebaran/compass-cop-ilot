@@ -77,6 +77,9 @@ Bu bölüm eski `CLAUDE.md` 1–18 numaralı kuralların tam halidir.
 17. **Checkpoint'ler "ekip hangi aşamada?" sorusunu cevaplar.** Kütüphane `config/checkpoints.json`. Seviye 1 kendi olayına adım ekler; Seviye 2 kendi alanındaki adımı teyit eder; Seviye 3 liste oluşturur, sahadan eklenenleri onaylar, kütüphaneye kaydeder (`core/checkpoints.py`). Geçilen bir adımın `notify` tarafları `notify_within_min` (ya da taraf başına `notify_deadlines`, yasal süreler için) içinde bilgilendirilmediyse uyarı.
 18. **Kanal sağlığı:** her okuyucu ve saha cihazı 5 dk'da bir sinyal yollar (`core/channel_health.py`): online ≤5, late 5–10, down >10 dk. Down kanaldan gelen bilgiler `uncertain` olur; ona bağlı ekipler güncellemeyi kaçırmış sayılır; başka kanal önerilir. Veri setinde sinyal yok: `sim/heartbeats.py` simüle eder (S3: Teams 11:20–14:05 kapalı).
 
+19. **Outbound (dışarı giden):** gönderen Elia (`source_class=elia`) ve alıcılardan en az biri roster'a göre Elia dışı bir taraf ise `outbound=True` (`ingest/load.py`). Roster'da olmayan alıcılar (oda adı "Main crisis room", bilinmeyen isim) hesaba girmez. WhatsApp/Jabber'da alıcı = aynı grupta yazan diğer kişiler; brifing transkriptinde alıcı = oda.
+20. **Saat:** her `sent_at` Europe/Brussels (`ingest/common.py` → `BRUSSELS`, AB yaz saati kuralı; Windows'ta IANA veritabanı ve `tzdata` paketi olmadığı için kendi tzinfo'muz).
+
 ### Puan (Yüksek / Orta / Düşük), `core/score.py`
 Başlangıç 0; artılar: kaynak yetkili rolde (o özelliği teyit edebilen hücre, `CheckpointDef.confirmed_by_cells` ya da `config/sources.json`) +2; açık beyan +1; bağımsız ikinci kaynak +1 (her ek kaynak +1, en çok +2); eksiler: çelişen güncel iddia −2; `uncertain` −1; `public` kaynak −1; `inferred` −1. **≥3 High, 1–2 Medium, ≤0 Low.** `score_reasons` her artı/eksiyi bir cümleyle yazar (arayüzde tooltip).
 

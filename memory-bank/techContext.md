@@ -68,6 +68,8 @@ Web tarafında env yok; API adresi Vite proxy ile.
 ## Veri seti ve değerlendirme
 - Yer: `data/1_dataset_for_teams/` (gitignored, sadece katılımcılar). Senaryolar: S1 kış fırtınası 2027-01-19 13:45–21:00 (**altın**: geliştirme ve kendi anahtarımız), S2 380 kV trafo yangını 2027-02-11 07:35–13:00 ve S3 siber + sabotaj 2027-02-25 08:50–16:30 (**kör**: bir kez çalıştırılır, olduğu gibi raporlanır).
 - Kanallar: `eecomm/` PDF, `logging/Crisis_Logging_*.xlsx`, `teams/*.json`, `whatsapp/*.txt`, `jabber/`, `email/*.eml`, `calls/*.txt`, `transcripts/*.txt`, `press/` (docx, html), `social/` (csv), `forms/` (NCCN docx), `notes/`, `roster_crisis_contacts.csv`. Şebeke: `grid/stations.csv`, `grid/circuits.csv`, `grid/Belgium_synthetic_named.geo.json`.
+- Veri seti başka bir klasördeyse kopyalamak yerine bağla: Windows'ta `New-Item -ItemType Junction -Path data\1_dataset_for_teams -Target <zip'in açıldığı klasör>` ya da `.env`'de `COPILOT_DATA_DIR=<yol>`.
+- `python -m ingest.load S1`: S1 298, S2 282, S3 253 metin mesajı (Teams + WhatsApp + Jabber + e-posta + çağrı + transkript); üçünde de gönderenlerin hepsi roster'da.
 - Mesaj id ve `source_file` veri setindeki göreli yolu korur (`teams/General.json`, `calls/1741_call_CCNO_to_Fire_rescue.txt`) ki bulgular anahtarla eşleşsin.
 - Değerlendirme: `sim/answer_keys/S1.json` (43 madde, 7 kategori; resmi anahtar jüride). Her birleştirmeden sonra `python -m sim.evaluate S1 runs/S1/findings.json`; recall düşmemeli. Araçsız S1 karar-dakika tabanı: 689.
 - S1 kanıtları (demo): E40 hattı 16:57 topraklandı, itfaiye 17:41'de öğrendi (44 dk); 38.000 ↔ 83.000 müşteri (16:52 telefonda yanlış duyuldu, 17:20 haber sitesi); açık deniz kaybı 2,8 → 1,9 GW (15:05 düzeltme, dışarıda 20:14'e kadar eski); NCCN 18:05 "tranche 7 activated" (yanlış, 18:32 düzeltme); ORES 19:22'de Arlon–Bastogne'u hâlâ kapalı sanıyor (18:48'den beri açık, 19:41'de bilgilendirildi); FOD Economie 30 dk güncelleme ritmi istiyor.
@@ -164,6 +166,8 @@ Demo: ekip bilgisayarında `uvicorn` + `npm run build && npm run preview -- --ho
 
 ## Bilinen tuzaklar
 - `anthropic` 2.x `httpx` değil `httpx2` kullanıyor; `fastapi.testclient` `httpx` ister ve kurulu değil. 01'deki API testleri TestClient'sız; özellik 09'da `httpx`'i dev bağımlılığına eklemek için önce ekibe sor.
+- Windows'ta `zoneinfo.ZoneInfo("Europe/Brussels")` `ZoneInfoNotFoundError` verir (IANA veritabanı yok, `tzdata` paketi bağımlılık değil). Her yerde `ingest.common.BRUSSELS` kullan.
+- `ingest/email.py` stdlib `email` ile aynı adı taşır: paket içinden `from email import ...` mutlak import'tur ve stdlib'i alır; dosyayı doğrudan `python ingest/email.py` diye çalıştırma.
 - react-router 8 Node ≥ 22.22 istiyor; daha eski Node'da `npm install` 7.x'e düşebilir (EBADENGINE). Node 24 kullan.
 - Windows konsolu cp1254: Python'da `print` ile ok/özel karakter basınca `UnicodeEncodeError` → `python -X utf8` ya da `PYTHONUTF8=1`.
 - Git satır sonu: `.gitattributes` `eol=lf`; uyarılar zararsız.
