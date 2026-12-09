@@ -45,3 +45,7 @@ Anthropic API, model from `COPILOT_MODEL` (default `claude-opus-5-5`). Structure
 
 ## Stack
 Python 3.12, FastAPI + WebSocket, Pydantic, SQLite (append-only). Web: React + Vite + TypeScript + MapLibre. Docker Compose for one-command run.
+
+## Regulations
+
+See `docs/regulations.md` before designing anything that publishes outside Elia, stores personal data, or lets AI influence a decision. Short version: AI only proposes (EU AI Act Art. 14); wrong or stale outage figures sent outside can be a REMIT issue, so external statements must be checked against current facts; legal deadlines (CCB 24 h / 72 h, transparency ≤60 min) belong in checkpoint lists as `notify_within_min`.
