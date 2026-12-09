@@ -25,3 +25,4 @@ web/dist/
 # os
 .DS_Store
 Thumbs.db
+*.egg-info/
