@@ -1,0 +1,31 @@
+{
+  "_comment": "Who a checkpoint 'notify' party is, in roster terms (crisis_cell column of roster_crisis_contacts.csv). Readers fill StepState.notified with these party keys when a message goes to one of the listed cells. 'match': any (default: one of the cells is enough) or all (every listed cell must be told). 'kind': cell (a roster cell), handover (next shift, no roster cell), regulatory (authority filing), publication (public platform such as the transparency platform / IIP). Verify with the Elia mentor.",
+  "parties": {
+    "fire": {"kind": "cell", "cells": ["Fire & rescue"]},
+    "police": {"kind": "cell", "cells": ["Police"]},
+    "DSO": {"kind": "cell", "cells": ["DSO"]},
+    "neighbour TSO": {"kind": "cell", "cells": ["Neighbouring TSO"]},
+    "NCCN liaison": {"kind": "cell", "cells": ["NCCN liaison", "NCCN"]},
+    "FOD Economie": {"kind": "cell", "cells": ["FOD Economie"]},
+    "CCC": {"kind": "cell", "cells": ["CCC"]},
+    "CCP": {"kind": "cell", "cells": ["CCP"]},
+    "CCI": {"kind": "cell", "cells": ["CCI"]},
+    "all cells": {"kind": "cell", "match": "all", "cells": ["Main crisis room", "CCP", "CCI", "CCC", "CCNO", "CC-Sud"]},
+    "night shift": {"kind": "handover", "cells": []},
+    "CCB early warning": {"kind": "regulatory", "cells": ["CCB"]},
+    "CCB notification": {"kind": "regulatory", "cells": ["CCB"]},
+    "CCB final report": {"kind": "regulatory", "cells": ["CCB"]},
+    "Transparency platform / IIP": {"kind": "publication", "cells": []}
+  },
+  "elia_cells": [
+    "Main crisis room", "CCP", "CCI", "CCC", "CCNO", "CC-Sud", "NCC", "SOC", "IT",
+    "Cyber cell", "NCCN liaison", "Field North", "Field South", "Security"
+  ],
+  "cell_aliases": {
+    "CISO": "Cyber cell",
+    "CC Noord": "CCNO",
+    "CC-Noord": "CCNO",
+    "CC Sud": "CC-Sud",
+    "CCSud": "CC-Sud"
+  }
+}
