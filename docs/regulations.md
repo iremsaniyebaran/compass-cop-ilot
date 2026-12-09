@@ -68,7 +68,7 @@ Belçika'da enerji düzenleyicileri dört tane: **CREG** (federal: iletim, Elia,
 
 - Sınırlar arası kapasiteyi **≥100 MW** azaltan iletim altyapısı kesintileri, karar ya da değişiklikten sonra **en geç 1 saat içinde** ENTSO-E Şeffaflık Platformu'nda yayımlanır; açık deniz şebekesinde rüzgâr beslemesini ≥100 MW azaltan değişiklikler de benzer şekilde.
 - ACER: bu veriler REMIT anlamında içeriden bilgidir.
-- **Ürüne etkisi:** checkpoint kütüphanesine "yayın" adımı eklenebilir: ör. `iced_substation` ya da `offshore_trip` listesinde **"Şeffaflık/IIP yayını yapıldı (≤60 dk)"** adımı, `notify_within_min: 60`. Böylece mevcut "geciken bildirim" kuralı bu yasal süreyi de otomatik izler. (Hangi olayların eşiği geçtiğini Elia'nın piyasa ekibi belirler; biz sadece saat tutarız.)
+- **Ürüne etkisi:** ✅ `capacity_loss` listesinde kayıp teyit edildiği anda "Şeffaflık platformu / IIP" için **60 dakikalık** saat başlıyor (`notify_deadlines`); mevcut "geciken bildirim" kuralı bu yasal süreyi otomatik izliyor. (Hangi olayların eşiği geçtiğini Elia'nın piyasa ekibi belirler; biz sadece saat tutarız.)
 
 ## 4. NC ER: Acil durum ve yeniden kurulum şebeke kodu (2017/2196)
 
