@@ -29,6 +29,27 @@ cp .env.example .env            # add your ANTHROPIC_API_KEY
 pytest
 ```
 
+## For the team: working with Claude
+
+Project memory lives in `memory-bank/` and `CLAUDE.md` (Turkish). Open the repo in VS Code, start Claude Code and write:
+
+> activeContext.md'ye göre sıradaki işe başla.
+
+Claude works on a `feat/NN-…` branch, asks before every push, opens a PR; CI must be green and a person merges. Roadmap with owners (A–E): `memory-bank/progress.md`.
+
+### Your to-do (Claude can't do these, feature 00)
+| When | Task |
+|---|---|
+| Start | Add teammates as collaborators (İrem) |
+| Start | Protect `main`: PR required, status check `ci` (if the plan allows it on a private repo; otherwise team rule) |
+| Start | Put your own Anthropic key in `.env` (or `ant auth login`); never paste it anywhere else |
+| Start | Unzip Elia's dataset into `data/` (see `data/README.md`) |
+| Start | Python 3.12, Node 24; `pip install -e ".[dev]"`; after feature 01 `cd web && npm install` |
+| Day 1 | Ask the mentor the questions in `docs/regulations.md` and verify S1-O05 and the checkpoint lists |
+| Feature 21 | Pitch, backup video, two timed rehearsals; someone outside the team tries the README on a clean machine |
+
+**Never** put API keys, the dataset or anything from it (`data/`, `cache/`, `runs/`) in the repo, a chat or a test.
+
 ## Layout
 
 | Folder | What lives there |
@@ -40,6 +61,9 @@ pytest
 | `web/` | wall + phone UI |
 | `config/` | editable rules: `regions.json` (language, DSO, Elia cell per region), `sources.json` (organisation → source class), `freshness.json` (expected update interval per fact type), `checkpoints.json` (checkpoint library per incident type) |
 | `prompts/` | model prompts as files |
+| `api/` | FastAPI REST + WebSocket replay (feature 01, 09) |
+| `docs/` | team-internal documents: project file, scope plan, regulation map |
+| `memory-bank/` | project memory for Claude (Turkish) |
 | `data/` | Elia dataset (gitignored) |
 
 ## Evaluation on Elia's scenarios

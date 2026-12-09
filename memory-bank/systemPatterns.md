@@ -1,0 +1,121 @@
+# systemPatterns: mimari ve kurallar
+
+## Mimari
+```
+data/<senaryo>/ (Elia dışa aktarımları, gitignored)
+   │  ingest/*  (kanal başına okuyucu, sadece ayrıştırma, model yok)
+   ▼
+Message[] ──► core/extract (Claude, şemaya bağlı, cache/)
+                 │  Claim[] · Decision[] · Question[]
+                 ▼
+            core/ledger (SQLite, sadece ekleme: runs/<S>/ledger.sqlite)
+                 │
+   at = t ──►  core/state · score · freshness · conflict · checkpoints · channel_health   (kurallar, deterministik)
+                 │
+                 ▼
+            align/* (kim bilmeli, taslaklar, yükümlülükler, dış bekçi, inançlar, risk, en az mesaj, karne, catchup)
+                 │  Snapshot(t)
+                 ▼
+            api/ (FastAPI REST + WebSocket replay) ──► web/ (React PWA: Duvar, Hücre, Telefon, Yeni geldim, Karne)
+                 ▲
+            POST /api/actions (insan onayı) ──► ledger.approvals
+```
+
+## Klasör yapısı
+```
+api/            FastAPI: main.py (app), routes_*.py, replay.py (WebSocket)
+core/           schema.py (sözleşme), extract.py, ledger.py, state.py, score.py, conflict.py,
+                freshness.py, sources.py, checkpoints.py, channel_health.py, pipeline.py
+ingest/         kanal başına bir dosya + roster.py + load.py
+align/          who_needs.py, drafts.py, obligations.py, incidents.py, outbound_check.py,
+                beliefs.py, decisions.py, minimal.py, metrics.py, catchup.py
+sim/            answer_keys/, evaluate.py, heartbeats.py
+config/         regions.json, sources.json, freshness.json, checkpoints.json (düzenlenebilir kurallar)
+prompts/        extract_claims.md, draft_message.md, catchup.md (model talimatları dosyada)
+web/            Vite + React + TS (src/routes, src/components, src/api, src/styles)
+tests/          pytest; fixtures/ (bizim yazdığımız mini veri)
+docs/           ekip içi belgeler (PDF'ler, regulations.md, on-prem.md, how-we-built.md)
+memory-bank/    proje hafızası
+data/ cache/ runs/   gitignored (veri seti metni içerir)
+```
+
+## Katman sınırları
+| Katman | Çağırabilir | Çağıramaz |
+|---|---|---|
+| `ingest/` | `core/schema`, `core/sources`, `config/` | model, `align/`, `api/` |
+| `core/extract` | Anthropic SDK, `prompts/`, `cache/` | `align/`, `api/` |
+| `core/` (kurallar) | `core/schema`, `config/` | model, `align/`, `api/` |
+| `align/` | `core/*`; model sadece `drafts.py` ve `catchup.py`'de (metin yazımı) | `api/`, karar/durum için model |
+| `api/` | `core/pipeline`, `align/*` | doğrudan model |
+| `web/` | sadece `/api` ve `/ws` | başka her şey |
+Sahiplik: herkes kendi klasöründe çalışır; `core/schema.py` sadece ekip anlaşmasıyla değişir.
+
+## Akışlar
+1. **Hazırlık (çevrimdışı):** `python -m core.pipeline S1` → load → extract (önbellek) → ledger yaz → `runs/S1/findings.json`. API başlarken ledger'ı belleğe yükler.
+2. **Snapshot(t):** ledger'dan `recorded_at ≤ t` olan iddialar → state → score → freshness → conflicts → beliefs → decisions → incidents → obligations → alerts. Sonuç `(scenario, t-dakikaya-yuvarlı)` anahtarıyla bellekte önbelleklenir.
+3. **Onay:** `POST /api/actions` → yetki kontrolü → `approvals` tablosuna satır → ilgili `Draft.status` ve `StepState` sonraki snapshot'ta değişir. Sistem dışarı mesaj **göndermez**.
+4. **Canlı mesaj:** `POST /api/messages/live` → extract (aynı yol) → ledger → sonraki snapshot.
+
+## Kurallar (tek kaynak)
+Bu bölüm eski `CLAUDE.md` 1–18 numaralı kuralların tam halidir.
+1. **`core/schema.py` sözleşmedir.** Her yerde onun modelleri. Alan eklemeden önce ekibe haber ver.
+2. **Model okur, kurallar karar verir.** Claude sadece mesajı `Claim`/`Decision`/`Question` nesnelerine çevirir (şemaya bağlı yapılandırılmış çıktı). Varlık durumu, puan, çelişki, güncellik, karar riski ve karar-dakika `core/` ve `align/` içindeki deterministik kodla hesaplanır.
+3. **Her iddiada `message_id` + `evidence_span`.** `evidence_span` mesaj metninin birebir alt dizgisi; değilse iddia atılır. Kaynak yoksa iddia yok.
+4. **Yanlış alarm kuralı:** `assertion=inferred` ve `certainty=low` iddia asla kırmızı uyarı üretmez; `Question` açar. Kırmızı uyarı açık beyan ya da harekete geçmiş bir ekip ister.
+5. **Aynı bilgi başka dilde çelişki değildir.**
+6. **Ya bitti ya ana dala girmez.** Bitti = kod `main`'de, test geçiyor, arayüzde görünüyor, S1'de doğru, README'de bir satır.
+7. **Şeritler = klasörler** (yukarıdaki tablo).
+8. **Prompt'lar `prompts/` altında dosya**, satır içi metin değil.
+9. **Model çağrıları önbelleklenir** (`cache/`, anahtar: mesaj id + prompt hash); replay internetsiz ve bedava.
+10. **Asla commit edilmez:** `data/`, `.env`, `cache/`, `runs/`, Challenge PDF'i ya da Elia metni.
+11. **Testler** hızlı pytest; fixture'ları biz yazarız; Elia verisi testlere kopyalanmaz.
+12. **Güncellik bir kuraldır:** current / uncertain / expired (`core/freshness.py`, aralıklar `config/freshness.json`). Uncertain bilgide "kim teyit edebilir" gösterilir.
+13. **Herkes Elia değil:** her mesajın `SourceClass`'ı var (`config/sources.json`): `authority` talepleri süreli `Obligation`; `partner` raporları teyit edilir; `world` olayları bağlı kararları yeniden kontrol ettirir; `public` (medya, sosyal) izlenir, tabloyu tek başına değiştirmez. Tablomuzla çelişen dış taraf → `ExternalMismatch` + düzeltme önerisi.
+14. **Cevaplanmamış dış sorular birinci sınıf:** kim sordu, ne zamandan beri, cevabın sahibi kim.
+15. **Yeni gelen her şeyi tek sayfadan anlamalı** (`CatchUp`): ~5 satır durum, dönüm noktaları ve düzeltmeler, risk altındaki kararlar, açık sorular ve yükümlülükler, dışarıya ne söylendi. Her satır kaynaklı.
+16. **Yapay zeka karar verici değildir (AB kuralı).** Yapay zekanın oluşturduğu checkpoint adımı taslaktır (`approved=False`), insan onaylayana kadar sayılmaz. Her onay kişi ve saatle kaydedilir.
+17. **Checkpoint'ler "ekip hangi aşamada?" sorusunu cevaplar.** Kütüphane `config/checkpoints.json`. Seviye 1 kendi olayına adım ekler; Seviye 2 kendi alanındaki adımı teyit eder; Seviye 3 liste oluşturur, sahadan eklenenleri onaylar, kütüphaneye kaydeder (`core/checkpoints.py`). Geçilen bir adımın `notify` tarafları `notify_within_min` (ya da taraf başına `notify_deadlines`, yasal süreler için) içinde bilgilendirilmediyse uyarı.
+18. **Kanal sağlığı:** her okuyucu ve saha cihazı 5 dk'da bir sinyal yollar (`core/channel_health.py`): online ≤5, late 5–10, down >10 dk. Down kanaldan gelen bilgiler `uncertain` olur; ona bağlı ekipler güncellemeyi kaçırmış sayılır; başka kanal önerilir. Veri setinde sinyal yok: `sim/heartbeats.py` simüle eder (S3: Teams 11:20–14:05 kapalı).
+
+### Puan (Yüksek / Orta / Düşük), `core/score.py`
+Başlangıç 0; artılar: kaynak yetkili rolde (o özelliği teyit edebilen hücre, `CheckpointDef.confirmed_by_cells` ya da `config/sources.json`) +2; açık beyan +1; bağımsız ikinci kaynak +1 (her ek kaynak +1, en çok +2); eksiler: çelişen güncel iddia −2; `uncertain` −1; `public` kaynak −1; `inferred` −1. **≥3 High, 1–2 Medium, ≤0 Low.** `score_reasons` her artı/eksiyi bir cümleyle yazar (arayüzde tooltip).
+
+### Yetki (`POST /api/actions`)
+| kind | En düşük seviye | Ek şart |
+|---|---|---|
+| `approve_draft`, `edit_draft`, `reject_draft` (Elia içi alıcı) | 2 | |
+| aynıları, dış alıcı (`source_class` authority/partner/public) | 3 | |
+| `confirm_step` | 2 | `can_confirm(step, cell)` |
+| `add_step` | 1 | |
+| `approve_step` (AI taslağı ya da sahadan) | 3 | |
+Yetkisiz istek → 403 `{"error":"forbidden","message":"Your role can't do this. Ask crisis management."}`.
+
+## Hata sözleşmesi
+| Durum | API | Arayüz metni |
+|---|---|---|
+| Senaryo yok / pipeline çalışmamış | 404 `scenario_not_ready` | "Scenario {id} isn't prepared yet. Run: python -m core.pipeline {id}" |
+| Mesaj id yok | 404 `not_found` | "Source message not found." |
+| Yetki | 403 `forbidden` | yukarıdaki |
+| Doğrulama | 422 (FastAPI) | "Something in this request is invalid." |
+| Sunucuya ulaşılamıyor | — | "Can't reach the COP-ilot server. Showing last picture from {time}." |
+| Model reddi / hatası (çıkarım) | akış durmaz | mesaj atlanır, `runs/<S>/extract_errors.jsonl` |
+Hata gövdesi her zaman `{"error": "<kod>", "message": "<metin>"}`.
+
+## Kod standartları
+- Python: tip ipuçları zorunlu, Pydantic v2 modelleri, `ruff` (varsayılan kurallar + `I` import sırası), satır 110. Modül adları `snake_case`, sınıflar `PascalCase`.
+- Zaman her yerde tz-aware `datetime`, Europe/Brussels; JSON'da ISO 8601 `+01:00`.
+- TypeScript: `strict`; bileşenler `PascalCase.tsx`, tek bileşen tek dosya; API tipleri `web/src/api/types.ts`'te elle, `core/schema.py` ile birlikte değişir (ikisi birlikte güncellenir).
+- Yorum: neden'i anlatır, ne'yi değil. Commit: `feat(NN): …`, `fix(NN): …`, `chore: …`.
+- Test: her kural fonksiyonu için en az bir test; Elia verisi gerektiren testler `@pytest.mark.dataset` ile işaretlenir ve CI'da atlanır (`data/` yoksa skip).
+
+## Değişmez kurallar
+1. Sistem dışarı hiçbir mesaj göndermez; şebekede işlem yapmaz.
+2. Kaynaksız iddia, uyarı ya da CatchUp satırı olmaz.
+3. Durum, puan, çelişki, risk ve karar-dakikayı model değil kurallar hesaplar.
+4. Yapay zekanın önerisi (taslak mesaj, checkpoint adımı) insan onayı olmadan geçerli değildir; onay kişi + saatle kayıtlı.
+5. Ledger'a sadece ekleme yapılır.
+6. Elia verisi ve türevleri (`data/`, `cache/`, `runs/`) depoya girmez; testlere kopyalanmaz.
+7. S2/S3'e bakılarak kod ayarlanmaz.
+8. Düşük kesinlikli çıkarım kırmızı uyarı üretmez.
+9. `core/schema.py` ile `web/src/api/types.ts` birlikte değişir.
+10. `config/*.json` kuralları koda gömülmez; kod okur.

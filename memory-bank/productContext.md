@@ -1,0 +1,109 @@
+# productContext: ekranlar, akışlar, metinler
+
+## Neden var (cevapladığı sorular)
+1. **Is this still up to date?** Her bilgi current / uncertain / expired; kim teyit edebilir.
+2. **Who knows what, and which decisions are now wrong?** Hücre inançları + risk altındaki kararlar.
+3. **Which stage is the team at?** Olay checkpoint'leri.
+4. **What did we say outside, and is it still true?** Dış mesaj bekçisi.
+5. **I just walked in.** Tek sayfada tüm kriz.
+
+Elia'nın 7 ölçüsü (karne): Traceability (→ %100), Conflict detection (→ %100), False alarms (→ 0), Teams up to date (eski bilgiyle kalan ekip → 0), Map coherence (çift pin / eski durum → 0), Handover quality, Time to understand. Bizim ek ölçümüz: **decision-minutes on wrong information**.
+
+## Sözlük (kod ↔ arayüz)
+| Kod | Arayüz (EN) | Anlam |
+|---|---|---|
+| `Claim` | "report" | Bir mesajdan çıkan tek iddia |
+| `AssetState` | satır | Varlık + özellik başına güncel değer |
+| `ClaimKind.confirmed / unconfirmed / question` | "Confirmed" / "Unconfirmed" / "Open question" | Etiket |
+| `Score.high / medium / low` | "High" / "Medium" / "Low" | Geçerlilik puanı |
+| `Freshness.current / uncertain / expired` | "Current" / "Not confirmed for N min" / "Out of date" | Güncellik |
+| `Alert` | kart | Uyarı kartı |
+| `Draft` | "Draft" | Onay bekleyen mesaj taslağı |
+| `Obligation` | "Asked by …" | Yetkili/partner talebi |
+| `ExternalMismatch` | "Said outside" | Dış taraf yanlış ya da eski söylüyor |
+| `Incident` + `StepState` | "Stage" | Olay checkpoint'leri |
+| `ChannelHealth` | kanal şeridi | Online / Late / Down |
+| `CatchUp` | "I just walked in" | Devir sayfası |
+| `RoleLevel.field / cell / admin` | "Field" / "Cell" / "Crisis management" | Rol seviyesi |
+
+Hücre kodları (roster ile aynı): `Main crisis room`, `CCC` (communication room), `CCI` (infrastructure room), `CCP` (planning / dispatch), `CCNO` (CC Noord), `CC-Sud`, `NCC` (national dispatch). Arayüzde kod gösterilir, yanında tam ad tooltip.
+
+`Alert.kind` sabit listesi (ikon + başlık):
+| kind | Başlık kalıbı |
+|---|---|
+| `conflict` | "Conflict: {asset} {attribute}" |
+| `stale_team` | "{cell} is working with old information" |
+| `who_needs_to_know` | "{n} parties need to know: {asset} {value}" |
+| `customer_callback` | "Call back {party}" |
+| `late_notification` | "{party} still waiting: {step}" |
+| `obligation_due` | "{requester} asked {age} ago" |
+| `external_mismatch` | "Said outside: {party}" |
+| `outbound_check` | "Outgoing text contradicts the picture" |
+| `decision_at_risk` | "Decision at risk: {decision}" |
+| `channel_down` | "{channel} silent for {n} min" |
+| `question` | "Open question: {text}" |
+Severity: `red` (eylem şart), `amber` (kontrol et). Düşük kesinlikli çıkarım asla `red` olmaz.
+
+## Ekranlar ve route'lar
+| Route | Ekran | Kim | Özellik |
+|---|---|---|---|
+| `/` | Who are you? | herkes | 15 |
+| `/wall` | Duvar | Main crisis room, Seviye 3 | 10 |
+| `/cell/:cellId` | Hücre | Seviye 2 | 15 |
+| `/phone` | Telefon | Seviye 1 | 15 |
+| `/catchup` | I just walked in | herkes | 13 |
+| `/scorecard` | Karne | jüri, ekip | 14 |
+Yönlendirme: rol seçilmemişse her route `/`'a gider (`/scorecard` ve `/catchup` hariç). Rol seçimi `localStorage["copilot.role"] = {"level":3,"cell":"Main crisis room","name":"…"}`. Seçimden sonra: Seviye 3 → `/wall`, Seviye 2 → `/cell/<cell>`, Seviye 1 → `/phone`.
+
+## API (FastAPI, `api/`)
+| Uç | Döner | Not |
+|---|---|---|
+| `GET /api/health` | `{"status":"ok"}` | |
+| `GET /api/scenarios` | `[{"id":"S1","label":"Winter storm","date":"2027-01-19","start":"13:45","end":"21:00"}, …S2 "Substation fire" 2027-02-11 07:35–13:00, S3 "Cyber + sabotage" 2027-02-25 08:50–16:30]` | |
+| `GET /api/snapshot?scenario=S1&at=<ISO>` | `Snapshot` | `at` yoksa senaryo sonu |
+| `GET /api/messages/{id}` | `Message` | kaynak paneli |
+| `GET /api/geo?scenario=S1` | GeoJSON FeatureCollection | `properties.asset_id` |
+| `GET /api/catchup?scenario=S1&at=<ISO>` | `CatchUp` | |
+| `GET /api/scorecard` | `{"S1":{…},"S2":{…},"S3":{…}}` | |
+| `POST /api/actions` | `{"ok":true,"approval_id":…}` | gövde: `{"scenario","kind":"approve_draft|edit_draft|reject_draft|confirm_step|add_step|approve_step","target_id","actor":{"name","cell","level"},"payload":{}}`; yetki kuralları `systemPatterns.md` |
+| `POST /api/messages/live` | `Message` | canlı mesaj girişi (`channel=live`) |
+| `WS /ws/replay?scenario=S1&speed=60&from=<ISO>` | her saniye `Snapshot` | speed: 1, 10, 60, 300 |
+
+## Ortak üst çubuk (tüm görünümler)
+Soldan sağa: "COP-ilot" · senaryo seçici ("S1 Winter storm") · saat (büyük, `16:57`) · kanal şeridi (her kanal için nokta + ad; Down olan kırmızı ve "Teams down 12 min") · sağda rol rozeti ("CCI · Cell", tıklayınca "Switch role").
+Alt replay çubuğu (Duvar ve Karne'de): ▶/❚❚, hız düğmeleri "1×" "10×" "60×" "300×", zaman kaydırıcısı, "Live input" butonu.
+
+## Akışlar ve metinler
+### Who are you? (`/`)
+Başlık "Who are you?"; alt satır "Pick your role. You can switch any time."
+Üç büyük düğme: "Crisis management" (alt: "Whole picture, approve outgoing messages"), "Cell" (alt: "Your cell's alerts and drafts"), "Field" (alt: "Only your assets and tasks"). Cell seçilince hücre listesi; Field seçilince ekip adı alanı "Your team name". İsim alanı "Your name" (onay kaydı için). Buton "Continue".
+Altta: "I just walked in →" (`/catchup`) ve "Scorecard →".
+
+### Duvar (`/wall`)
+- **Do now** şeridi: başlık "Do now", en fazla 3 kart (red önce, sonra en eski). Boşsa "Nothing needs action right now."
+- **Uyarı kartı** (her yerde aynı): 1. satır ikon + başlık; "What changed:" + bir cümle + kaynak çipi (`16:57 · Teams · CCI`); "Decision at risk:" (yoksa satır yok); "Who should act:" hücre; taslak kutusu (alıcı, dil, metin) + butonlar "Approve", "Edit", "Reject". Onaydan sonra kart: "Approved by {name} at {time}. Not sent automatically – send it from your usual channel."
+- **Tablo:** sütunlar "Asset", "Status", "Since", "Label", "Score", "Freshness", "Sources". Satıra tıkla → sağ panelde kaynak mesajlar.
+- **Harita:** varlık başına tek pin/çizgi; renk: out `--c-red`, degraded `--c-amber`, in service `--c-green`, unknown `--c-grey`. Tıklayınca tablo satırına kayar.
+- **Durumlar:** yükleniyor "Loading scenario…"; API hatası "Can't reach the COP-ilot server. Showing last picture from {time}."
+
+### Hücre (`/cell/:cellId`)
+Üç bölüm: "Your alerts" · "Drafts waiting for you" · "Asked by outside parties". Her biri boşsa "Nothing here."
+
+### Telefon (`/phone`)
+Tek sütun; sadece kullanıcının ekibine ait varlıklar/olaylar. Üstte "Stage" listesi (✓ geçti, ● sıradaki, ○ bekliyor). Kart örneği metni: "380.141 is earthed. You may approach." Çevrimdışı şerit: "Offline – showing {time}".
+
+### I just walked in (`/catchup`)
+Bölümler sırayla: "Situation now" (≤5 cümle) · "Turning points and corrections" · "Decisions at risk" · "Still open" (sahipleriyle) · "Said outside". Her satır sonunda kaynak çipi. Üstte "As of {time}" ve zaman kaydırıcısı ("What did we know at 16:30?").
+
+### Karne (`/scorecard`)
+Satırlar: 7 ölçü + "Decision-minutes on wrong information (without tool / with tool)". Sütunlar "S1 (golden)", "S2 (blind)", "S3 (blind)". Kör sütunlar çalıştırılmadıysa "Not run yet".
+
+## Görüntüleme biçimleri
+| Veri | Biçim |
+|---|---|
+| Saat | `HH:MM` 24 saat, Europe/Brussels; tarih sadece senaryo seçicide `19 Jan 2027` |
+| Süre | `44 min`, `1 h 12 min` |
+| Güç | `1.9 GW`, `350 MW` (nokta ondalık) |
+| Müşteri sayısı | `38,000 customers` |
+| Varlık | `380.141` (devre id) ya da istasyon adı; tooltip'te tam ad + kV |
+| Kaynak çipi | `16:57 · Teams · CCI` |

@@ -1,0 +1,15 @@
+# changelog: değişiklik günlüğü
+
+Her özellik ya da önemli düzeltme bitince bir satır eklenir; otomatik yüklenmez, gerektiğinde okunur. Kullanıcı kararları "(kullanıcı kararı)" diye işaretlenir.
+
+| Tarih | Özellik | Not |
+|---|---|---|
+| 2026-12-09 | — | Depo iskeleti: `core/schema.py` sözleşmesi, CLAUDE.md kuralları, `.gitignore` (veri seti, `.env`, `cache/`). |
+| 2026-12-09 | — | Blockchain iptal (kullanıcı kararı); yerine append-only kayıt. |
+| 2026-12-09 | — | Teams okuyucu + roster zenginleştirme (S1'de 137 mesajın hepsi hücreye eşlendi). |
+| 2026-12-09 | — | Mentor geri bildirimi 1: güncellik (current/uncertain/expired, `config/freshness.json`), kaynak sınıfı (`config/sources.json`), yükümlülük, dış uyumsuzluk ve CatchUp modelleri, bölge profili (`config/regions.json`). |
+| 2026-12-09 | — | Mentor geri bildirimi 2: S1 cevap anahtarı v0.1 (43 madde, 7 kategori) + `sim/evaluate.py`; araçsız S1 karar-dakika tabanı 689. |
+| 2026-12-09 | — | Mentor geri bildirimi 3: olay checkpoint kütüphanesi (`config/checkpoints.json`, `core/checkpoints.py`), rol seviyeleri, checkpoint'i saha operatörü ve admin oluşturur, yapay zeka sadece taslak (kullanıcı kararı); 5 dk kanal sinyali (`core/channel_health.py`) (kullanıcı kararı). |
+| 2026-12-09 | — | Düzenleme haritası `docs/regulations.md` (+ PDF); yasal süreli checkpoint'ler: NIS2 CCB 24 s / 72 s / 1 ay, kapasite kaybı yayını 60 dk (taraf başına `notify_deadlines`). 22 test geçiyor. |
+| 2026-12-09 | — | Uygulama biçimi: tek web uygulaması (PWA), dört görünüm; önerildi, mentor geri bildirimi bölümüyle proje dosyasına girdi. |
+| 2026-12-09 | — | Proje hafızası `memory-bank/` (prepamd) kuruldu; eski CLAUDE.md kuralları `systemPatterns.md`'ye taşındı. |
