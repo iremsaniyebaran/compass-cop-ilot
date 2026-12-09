@@ -90,13 +90,26 @@ class Context:
             return "unknown"
         return canonical_cell(m.sender_cell or m.sender)
 
+    def channel_members(self, conversation: str | None) -> set[str]:
+        """Cells seen writing in a Teams channel: a post there reaches them (exports carry no member list)."""
+        if not conversation:
+            return set()
+        if not hasattr(self, "_members"):
+            members: dict[str, set[str]] = {}
+            for m in self.messages.values():
+                if m.channel is Channel.teams and m.conversation:
+                    members.setdefault(m.conversation, set()).add(self.sender_cell(m.id))
+            self._members = members
+        return self._members.get(conversation, set())
+
     def recipient_cells(self, mid: str) -> set[str]:
-        """Cells that received a message. A briefing in the main crisis room reaches every crisis cell."""
+        """Cells that received a message. A briefing in the main crisis room reaches every crisis cell;
+        a Teams post reaches the cells that write in that channel."""
         m = self.messages.get(mid)
         if m is None:
             return set()
         everyone = set(_parties_config()["parties"]["all cells"]["cells"])
-        out = set()
+        out = set(self.channel_members(m.conversation)) if m.channel is Channel.teams and not m.recipients else set()
         for r in m.recipients:
             name = r.strip()
             if m.channel is Channel.transcript and canonical_cell(name) == "Main crisis room":

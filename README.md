@@ -91,7 +91,8 @@ Write `ingest/<channel>.py` with a `read(path, scenario, root) -> list[Message]`
 | Incident checkpoints: library, stage, late notifications, permissions (AI drafts only) | ✅ |
 | Role levels (field / cell / admin) | ✅ (rules) · ⬜ (UI) |
 | Channel health from 5-minute heartbeats | ✅ |
-| Obligations + unanswered outside questions | ⬜ |
+| Obligations + unanswered outside questions, late notifications, channel-down alerts (feature 08) | ✅ |
+| Snapshot API, source messages, map GeoJSON, actions, live messages, WebSocket replay (feature 09) | ✅ |
 | External mismatch + suggested correction | ⬜ |
 | "I just walked in" page | ⬜ |
 | Text readers (WhatsApp, Jabber, e-mail, call notes, transcripts) + scenario loader | ✅ |

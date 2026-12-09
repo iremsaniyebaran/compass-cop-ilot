@@ -4,6 +4,8 @@ Minimal version for features 06-07 (feature 14 adds the scorecard). Category map
   conflict                                        -> conflict
   stale_team / customer_callback, party outside Elia -> outdated_partner
   outbound_check                                  -> outbound_inconsistent
+  late_notification, party outside Elia            -> outdated_partner
+  obligation_due                                  -> unanswered_request
 Each finding cites every evidence message the alert showed while it was open, as {channel, time, source_file}.
 """
 
@@ -11,9 +13,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from align.alerts import build
-from core.assets import Grid
-from core.context import Context
+from align.snapshot import ScenarioData, snapshot
 from core.parties import canonical_cell, elia_cells
 from core.schema import Alert
 
@@ -23,19 +23,22 @@ def _category(a: Alert) -> str | None:
         return "conflict"
     if a.kind == "outbound_check":
         return "outbound_inconsistent"
-    if a.kind in ("stale_team", "customer_callback"):
+    if a.kind == "obligation_due":
+        return "unanswered_request"
+    if a.kind in ("stale_team", "customer_callback", "late_notification"):
         party = a.id.split(":")[-1]
         return None if canonical_cell(party) in elia_cells() else "outdated_partner"
     return None
 
 
-def replay(ctx: Context, grid: Grid | None = None, times: list[datetime] | None = None) -> list[dict]:
-    """First appearance of every alert, ticking at each claim time (or the given times)."""
-    ticks = sorted(set(times or [c.recorded_at for c in ctx.claims]))
+def replay(data: ScenarioData, times: list[datetime] | None = None) -> list[dict]:
+    """First appearance of every alert, ticking at each message time (or the given times)."""
+    ctx = data.ctx
+    ticks = sorted(set(times or [m.sent_at for m in ctx.messages.values()]))
     first: dict[str, tuple[datetime, Alert]] = {}
     seen: dict[str, list[str]] = {}
     for t in ticks:
-        for a in build(ctx, t, grid):
+        for a in snapshot(data, t).alerts:
             first.setdefault(a.id, (t, a))
             seen.setdefault(a.id, [])
             seen[a.id] += [mid for mid in a.evidence_message_ids if mid not in seen[a.id]]

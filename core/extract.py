@@ -247,13 +247,13 @@ class Extractor:
     def raw(self, m: Message) -> ExtractionOut | None:
         if self.is_cached(m):
             return self.cached(m)
-        with self._lock:
-            if self._client is None:
-                self._client = self.client_factory()
-            self.api_calls += 1
         try:
+            with self._lock:
+                if self._client is None:
+                    self._client = self.client_factory()     # fails without a key: logged, not raised
+                self.api_calls += 1
             out, info = call_model(self._client, m, self.model, self.effort, self.fallback)
-        except (anthropic.APIError, OSError, ValidationError) as e:   # skip the message, keep the run going
+        except (anthropic.AnthropicError, OSError, ValidationError) as e:   # skip the message, keep going
             self._log_error(m, {"error": type(e).__name__, "detail": str(e)[:300]})
             return None
         p = cache_path(self.cache_dir, m)

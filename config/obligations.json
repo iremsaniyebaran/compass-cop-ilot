@@ -1,0 +1,5 @@
+{
+  "_comment": "What outside parties are waiting for. A question from a partner or authority is an obligation for Elia; it is answered when an Elia message reaching that party carries a fact about the same asset. Cadence requests (config/freshness.json cadence_requests) start at the first Elia message to the party. Verify the due times with the Elia mentor.",
+  "question_due_minutes": {"authority": 15, "partner": 15, "world": 30},
+  "red_after_minutes": 30
+}

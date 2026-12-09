@@ -14,8 +14,8 @@
 | 05 | Kayıt (ledger) + varlık durumu | C | [ ] kod hazır; kontrol sorusu çıkarım çalışınca doğrulanacak |
 | 06 | Etiket, puan, güncellik, çelişki, bayat ekip | C | [ ] kod hazır (`feat/06-07-rules-alerts-drafts`, 04-05'in üstünde); tam S1 çıkarımı bekliyor |
 | 07 | Kim bilmeli, taslak, onay, gönderim kaydı, müşteri hatırlatması | C, B | [ ] kod hazır (aynı dal); taslaklar şablonla (LLM cilası kredi gelince) |
-| 08 | Yetkili talepleri, checkpoint işaretleme, kanal sinyali | C | [ ] |
-| 09 | Anlık görüntü API'si + replay | C | [ ] |
+| 08 | Yetkili talepleri, checkpoint işaretleme, kanal sinyali | C | [ ] kod hazır (`feat/08-09-obligations-api`, 06-07'nin üstünde); PR bekliyor |
+| 09 | Anlık görüntü API'si + replay | C | [ ] kod hazır (aynı dal); PR bekliyor |
 | 10 | Duvar görünümü: tablo + harita + uyarı kartları + replay | D | [ ] |
 | 11 | Kalan okuyucular (basın, sosyal, form, not) | B | [ ] |
 | 12 | Dış mesaj bekçisi + dış uyumsuzluk | B, C | [ ] |
@@ -29,7 +29,7 @@
 | 20 | S2 + S3 kör çalıştırma | A | [ ] |
 | 21 | Teslim paketi: Docker Compose, on-prem notu, README testi | E | [ ] |
 
-**Şu an:** PR #5 (03) ve #6 (04+05) birleştirme bekliyor; 06+07 kodu hazır. API kredisi gelince tam S1 çıkarımı ve değerlendirme; sonra 08. Önceden bitenler (şema, Teams okuyucu, güncellik, kaynak sınıfı, checkpoint, kanal sinyali, S1 anahtarı + değerlendirici): `changelog.md`.
+**Şu an:** PR #7 (04–07) birleştirme bekliyor; 08+09 kodu hazır (`feat/08-09-obligations-api`). API kredisi gelince tam S1 çıkarımı ve değerlendirme; sonra 10 (Duvar). Önceden bitenler (şema, Teams okuyucu, güncellik, kaynak sınıfı, checkpoint, kanal sinyali, S1 anahtarı + değerlendirici): `changelog.md`.
 
 ---
 
@@ -101,16 +101,17 @@
 ### 08 Yetkili talepleri, checkpoint işaretleme, kanal sinyali
 **Logic:** `align/obligations.py` (yetkili sınıfındaki talep → `Obligation`, `config/freshness.json` `cadence_requests` ile süre); `align/incidents.py` (iddialardan olay türü + aşama işaretleme, `core/checkpoints.py` kuralları); `sim/heartbeats.py` (veri setinde sinyal yok: her kanal için 5 dk'da bir sentetik sinyal; S3'te Teams 11:20–14:05 arası sinyal yok).
 **Bitti sayılır:**
-- [ ] S1 E40: 17:10'da "fire" için geciken bildirim uyarısı var; 17:41'de kapanıyor.
-- [ ] FOD Economie'nin 30 dk ritmi kaçınca uyarı çıkıyor.
-- [ ] S3'te 11:30'da Teams "down".
+- [x] S1 E40: 17:10'da "fire" için geciken bildirim uyarısı var (kırmızı, 13 dk); 17:41'de kapanıyor (S1'in elle çıkarılan mesajlarında ve fixture testinde).
+- [x] FOD Economie'nin 30 dk ritmi kaçınca uyarı çıkıyor (fixture testi: 18:30 → 19:30 arasında 19:00'dan sonra kırmızı).
+- [x] S3'te 11:30'da Teams "down" (`sim/heartbeats.py`, kesinti S3 README'sinden `config/heartbeats.json`'a; fixture testi + S3 mesajlarıyla 11:26–14:00 down, 14:15 online).
+- Not: S1 değerlendirmesinde yanlış alarm 0/11, recall değişmedi; `outdated_partner` precision tekrarlar yüzünden düştü (aynı O01/O03 maddesine birden çok kart). Anahtarda olmayan 3 bulgu: polis/itfaiyeye "hat açıldı" (16:08) ve polise "konum teyit edildi" (16:24) bildirimi geç; gerçek olabilir, 16'da anahtarla birlikte bakılmalı. Başvuru/yayın tarafları (CCB, şeffaflık platformu/IIP) veri setinde kanal olmadığı için uyarı üretmiyor.
 
 ### 09 Anlık görüntü API'si + replay
 **Logic:** `api/` → `productContext.md` → API tablosundaki tüm uçlar; `Snapshot` modeli `core/schema.py`'ye eklenir (ekibe haber ver); WebSocket replay sunucu saatini ilerletir ve her tikte `Snapshot` yollar.
 **Bitti sayılır:**
-- [ ] `GET /api/snapshot?scenario=S1&at=2027-01-19T16:57:00+01:00` < 1 sn döner (önbellekli çıkarımla).
-- [ ] `/ws/replay` hız 60 ile S1'i ~7,5 dakikada bitiriyor.
-- [ ] API testleri (`fastapi.testclient`) geçiyor.
+- [x] `GET /api/snapshot?scenario=S1&at=2027-01-19T16:57:00+01:00` < 1 sn döner: ilk yükleme ~80 ms, sonra ~30–50 ms (ledger'dan; model çağrısı yok).
+- [x] `/ws/replay` hız 60 ile S1'i ~7,5 dakikada bitiriyor: tik başına 1 sn, S1 ~435 dk → ~7,3 dk (hesap; testte `interval=0` ile uçtan uca, son tik senaryonun son mesajı).
+- [x] API testleri (`fastapi.testclient`, `httpx` dev bağımlılığı, kullanıcı onayı) geçiyor: `tests/test_obligations_api.py`. `/api/catchup` ve `/api/scorecard` 13 ve 14'e kadar 501.
 
 ### 10 Duvar görünümü
 **UI:** `/wall`: üst çubuk + "Do now" şeridi (en fazla 3 kart) + varlık tablosu + harita + sağda uyarı listesi + alt replay çubuğu (`productContext.md` → Duvar). Önce mock `Snapshot` ile.

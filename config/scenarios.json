@@ -1,0 +1,8 @@
+{
+  "_comment": "Scenarios offered by GET /api/scenarios (productContext.md -> API).",
+  "scenarios": [
+    {"id": "S1", "label": "Winter storm", "date": "2027-01-19", "start": "13:45", "end": "21:00"},
+    {"id": "S2", "label": "Substation fire", "date": "2027-02-11", "start": "07:35", "end": "13:00"},
+    {"id": "S3", "label": "Cyber + sabotage", "date": "2027-02-25", "start": "08:50", "end": "16:30"}
+  ]
+}
