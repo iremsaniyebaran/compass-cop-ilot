@@ -8,6 +8,11 @@ Three layers:
   2. Belief    -> Belief                  (which cell believes what, with evidence)
   3. Decision  -> Decision                (which decisions/promises rest on which facts)
 Plus: Question (open questions queue) and AlignmentAction (suggested messages).
+
+Mentor feedback (9 Dec) built in:
+  - "How do you know it is up to date?"  -> Freshness on every AssetState (core/freshness.py)
+  - "Not only WhatsApp, government too"  -> SourceClass, Obligation, ExternalMismatch
+  - "A newcomer must understand it all"  -> CatchUp page
 """
 
 from __future__ import annotations
@@ -37,6 +42,16 @@ class Channel(str, Enum):
     live = "live"                # typed in during the demo
 
 
+class SourceClass(str, Enum):
+    """Who is speaking. Decides how a message may change the picture."""
+
+    elia = "elia"                  # Elia crisis cells and field staff
+    authority = "authority"        # NCCN, FOD Economie, Cabinet, governor: can create obligations
+    partner = "partner"            # DSOs, neighbouring TSOs, fire, police, grid users: reports to verify
+    world = "world"                # weather service, vendors, incidents outside our control
+    public = "public"              # media, social: monitored, never changes the picture on its own
+
+
 class Message(BaseModel):
     """One raw item from any channel, normalised. Never edited after ingest."""
 
@@ -47,6 +62,8 @@ class Message(BaseModel):
     sender: str                              # name as written in the source
     sender_role: str | None = None           # resolved from roster
     sender_cell: str | None = None           # CCP, CCI, CCC, CCNO, CC-Sud, Main crisis room, external...
+    sender_org: str | None = None            # organisation from roster
+    source_class: SourceClass | None = None  # set by rules from config/sources.json
     recipients: list[str] = Field(default_factory=list)
     conversation: str | None = None          # channel / group / thread name
     lang: str | None = None                  # nl | fr | en
@@ -100,6 +117,8 @@ class Claim(BaseModel):
     assertion: Assertion = Assertion.explicit
     certainty: Certainty = Certainty.high
     valid_from: datetime | None = None       # when it became true in the world
+    valid_until: datetime | None = None      # ETAs and forecasts expire ("back at 16:00")
+    is_correction: bool = False              # "correction", "nooit 83.000": supersedes earlier values
     recorded_at: datetime                    # when the message was sent
     derived_from_message_id: str | None = None  # relayed / quoted from another message
     evidence_span: str                       # exact substring of the message text
@@ -112,6 +131,12 @@ class Score(str, Enum):
     low = "low"
 
 
+class Freshness(str, Enum):
+    current = "current"            # confirmed within the expected update interval
+    uncertain = "uncertain"        # interval passed with no new word: ask who can confirm
+    expired = "expired"            # superseded, corrected, or past valid_until
+
+
 class AssetState(BaseModel):
     """Computed by rules (core/), never by the model."""
 
@@ -121,6 +146,10 @@ class AssetState(BaseModel):
     kind: ClaimKind
     score: Score
     score_reasons: list[str]
+    freshness: Freshness = Freshness.current
+    last_confirmed_at: datetime | None = None
+    last_confirmed_by: str | None = None
+    who_can_confirm: str | None = None
     supporting_claim_ids: list[str]
     conflicting_claim_ids: list[str] = Field(default_factory=list)
     as_of: datetime
@@ -188,6 +217,57 @@ class Question(BaseModel):
     unblocks_decision_ids: list[str] = Field(default_factory=list)
     opened_at: datetime
     closed_at: datetime | None = None
+
+
+class Obligation(BaseModel):
+    """Something an outside party asked of us and is waiting for.
+
+    Created from authority requests ("NCCN wants the consumption call text within 10 min")
+    and partner questions ("is the line earthed?"). Unanswered ones are a red flag:
+    the E40 fire brigade waited 44 minutes for an answer.
+    """
+
+    id: str
+    message_id: str
+    requester: str                           # organisation / person outside Elia
+    source_class: SourceClass
+    request: str
+    owner_cell: str | None = None
+    due_at: datetime | None = None
+    opened_at: datetime
+    answered_at: datetime | None = None
+    answer_message_id: str | None = None
+
+
+class ExternalMismatch(BaseModel):
+    """An outside party says something that contradicts our current picture.
+
+    e.g. NCCN 18:00 update: "tranche 7 activated" while it was only prepared;
+    ORES at 19:22 still believes Arlon-Bastogne is out (back since 18:48).
+    """
+
+    id: str
+    message_id: str
+    party: str
+    source_class: SourceClass
+    says: str
+    truth_claim_ids: list[str]
+    detected_at: datetime
+    suggested_action_id: str | None = None
+    resolved_at: datetime | None = None
+
+
+class CatchUp(BaseModel):
+    """'I just walked in' page. Every line points to sources."""
+
+    as_of: datetime
+    situation: list[tuple[str, list[str]]]          # (sentence, claim_ids), max ~5
+    turning_points: list[tuple[datetime, str, list[str]]]  # key changes and corrections only
+    decisions_at_risk: list[str]
+    open_questions: list[str]
+    open_obligations: list[str]
+    external_mismatches: list[str]
+    said_outside: list[tuple[datetime, str, str]]   # (time, to whom, message_id)
 
 
 class AlignmentAction(BaseModel):

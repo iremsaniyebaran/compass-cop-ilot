@@ -11,6 +11,11 @@ COP-ilot reads the exports a crisis room already produces (Teams, WhatsApp, Jabb
 
 We measure Elia's 7 metrics plus **decision-minutes on wrong information**.
 
+### Built for the questions a crisis room really asks
+- **Is this still up to date?** Every fact is *current*, *uncertain* (no word within its expected update interval) or *expired* (superseded, corrected, or past its ETA), with who can confirm it.
+- **Not only our own chat.** Authorities (NCCN, FOD Economie, the minister's cabinet, governors), partners (DSOs, neighbouring TSOs, fire, police), outside events (weather, cyber, sabotage) and the media each count differently. Authority requests become tracked obligations with deadlines; outside parties who are out of date or wrong get a suggested correction; media never changes the picture on its own.
+- **I just walked in.** One page explains the whole crisis: the situation now, the turning points and corrections, what is at risk, what is still open, and what has been said outside. Every line is sourced.
+
 ## Quick start
 
 ```bash
@@ -31,7 +36,7 @@ pytest
 | `align/` | beliefs, decisions at risk, minimal message set, metrics |
 | `sim/` | our answer keys and evaluation runs |
 | `web/` | wall + phone UI |
-| `config/` | editable rules, e.g. `regions.json` (language, DSO, Elia cell per region) |
+| `config/` | editable rules: `regions.json` (language, DSO, Elia cell per region), `sources.json` (organisation → source class), `freshness.json` (expected update interval per fact type) |
 | `prompts/` | model prompts as files |
 | `data/` | Elia dataset (gitignored) |
 
@@ -43,7 +48,12 @@ Write `ingest/<channel>.py` with a `read(path, scenario, root) -> list[Message]`
 | Feature | Done |
 |---|---|
 | Schema / contract | ✅ |
-| Teams reader + roster resolution | ✅ |
+| Teams reader + roster resolution (role, cell, organisation, source class) | ✅ |
+| Freshness rules (current / uncertain / expired) | ✅ |
+| Source classes (authority / partner / world / public) | ✅ |
+| Obligations + unanswered outside questions | ⬜ |
+| External mismatch + suggested correction | ⬜ |
+| "I just walked in" page | ⬜ |
 | Other readers | ⬜ |
 | Claude extraction + cache | ⬜ |
 | Ledger + rules + scores | ⬜ |

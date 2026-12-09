@@ -18,6 +18,16 @@ Reads crisis-room exports (NL/FR/EN), builds one sourced picture, infers what ea
 10. **Never commit** `data/`, `.env`, `cache/`, or anything from the challenge PDF. API key only in `.env`.
 11. **Tests:** pytest, fast, use fixtures in `tests/fixtures/` written by us (never copy Elia data into tests).
 
+12. **Freshness is a rule, not a guess.** Every fact is `current` / `uncertain` / `expired` (`core/freshness.py`, intervals in `config/freshness.json`). Uncertain facts show who can confirm.
+13. **Not everyone is Elia.** Every message gets a `SourceClass` (`config/sources.json`): `authority` requests create `Obligation`s with a deadline; `partner` reports are verified; `world` events re-check dependent decisions; `public` (media, social) is monitored and never changes the picture on its own. An outside party that contradicts our picture is an `ExternalMismatch` with a suggested correction.
+14. **Unanswered outside questions are first-class.** Track who asked, since when, and who owns the answer.
+15. **A newcomer must understand everything from one page** (`CatchUp`): situation in ~5 lines, turning points and corrections, decisions at risk, open questions and obligations, what was said outside. Every line sourced.
+
+## Mentor feedback (9 Dec) and the S1 evidence
+- "How do you know information is up to date?" → freshness. S1: 220.142 back 18:48; ORES at 19:22 still thinks Arlon-Bastogne is out and keeps crews on alert.
+- "Government says things too; what about events outside your control?" → source classes, obligations, mismatches. S1: NCCN 18:00 update says load-shedding tranche 7 activated (only prepared), corrected 18:25; FOD Economie asks for a 30-minute update rhythm; E40 fire brigade waited 16:57 → 17:41 for "line earthed".
+- "After the crisis a newcomer knows nothing" → CatchUp page; S1 ends with a handover to the night shift at 21:00.
+
 ## Dataset
 `data/1_dataset_for_teams/` (gitignored). Scenarios: S1 winter storm (golden: we tune and build our own answer key on it), S2 substation fire and S3 cyber+sabotage (blind: run once, report as is). Grid: `grid/stations.csv`, `grid/circuits.csv`, `grid/Belgium_synthetic_named.geo.json`. Roster per scenario: `roster_crisis_contacts.csv`.
 

@@ -1,0 +1,18 @@
+{
+  "_comment": "Expected update interval in minutes per attribute. If no new word arrives within the interval, the fact becomes 'uncertain' and the UI suggests who can confirm. Tune on S1, verify with the Elia mentor.",
+  "default_minutes": 60,
+  "attributes": {
+    "status": 30,
+    "earthed": 15,
+    "customers_off": 30,
+    "loss_mw": 30,
+    "eta": 30,
+    "crew_location": 30,
+    "weather": 60,
+    "adequacy_margin": 30
+  },
+  "cadence_requests": {
+    "_comment": "Update rhythms that outside parties asked for. Seen in S1: FOD Economie asks for a 30-minute rhythm.",
+    "FOD Economie": 30
+  }
+}
