@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from core.schema import Assertion, Certainty, Claim, ClaimKind, Channel
+from core.schema import Assertion, Certainty, Channel, Claim, ClaimKind
 from ingest import roster, teams
 
 FIX = Path(__file__).parent / "fixtures"

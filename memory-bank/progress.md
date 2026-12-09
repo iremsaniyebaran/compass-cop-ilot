@@ -7,7 +7,7 @@
 | NN | Özellik | Sahip | Durum |
 |---|---|---|---|
 | 00 | Kullanıcının hazırlıkları | herkes | [ ] |
-| 01 | İskelet: API + web + CI | C, D | [ ] |
+| 01 | İskelet: API + web + CI | C, D | [ ] kod hazır, PR'da CI yeşili bekleniyor |
 | 02 | Metin okuyucuları (WhatsApp, Jabber, e-posta, çağrı, transkript) | B | [ ] |
 | 03 | Excel kayıt defteri + EECOMM okuyucuları | A | [ ] |
 | 04 | Claude çıkarımı + önbellek | B | [ ] |
@@ -49,9 +49,9 @@
 **UI:** `web/` Vite + React + TS projesi; tek sayfa "COP-ilot is running" + API sağlık durumu (`GET /api/health` → `{"status":"ok"}`); `uiSystem.md` token'ları `web/src/styles/tokens.css`'te.
 **Logic:** `api/main.py` FastAPI uygulaması (`/api/health`, CORS sadece `http://localhost:5173`); `pyproject.toml`'a `api` paketi, `beautifulsoup4`, `ruff` eklenir; `.gitignore`'a `runs/`; `pyproject.toml` pytest `markers = ["dataset: needs Elia data in data/"]`; Vite proxy `/api` ve `/ws` → `http://localhost:8000`.
 **Bitti sayılır:**
-- [ ] `uvicorn api.main:app --reload` ve `npm run dev` birlikte çalışıyor; sayfada "API: ok".
-- [ ] `ruff check .` ve `pytest -q` temiz; `npm run lint` ve `npm run build` temiz.
-- [ ] `.github/workflows/ci.yml` `techContext.md`'deki haliyle eklendi; ilk PR'da CI yeşil.
+- [x] `uvicorn api.main:app --reload` ve `npm run dev` birlikte çalışıyor; sayfada "API: ok" (1280×800 ve 375×812'de denendi; API kapalıyken "API: Can't reach the COP-ilot server.").
+- [x] `ruff check .` ve `pytest -q` temiz (36 test); `npm run lint` ve `npm run build` temiz.
+- [ ] `.github/workflows/ci.yml` `techContext.md`'deki haliyle eklendi; ilk PR'da CI yeşil. (Dosya eklendi; yeşil olduğu PR'da görülecek.)
 
 ### 02 Metin okuyucuları
 **Logic:** `ingest/whatsapp.py`, `jabber.py`, `email.py`, `calls.py`, `transcripts.py`; her biri `read(path, scenario, root) -> list[Message]` (`ingest/teams.py` kalıbı); `ingest/load.py` → `load_scenario(scenario) -> list[Message]` tüm okuyucuları çalıştırır, roster ile zenginleştirir, `sent_at`'e göre sıralar. Model çağrısı yok.
