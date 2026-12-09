@@ -302,6 +302,7 @@ class CheckpointDef(BaseModel):
     confirmed_by_cells: list[str]            # who may confirm this step
     notify: list[str] = Field(default_factory=list)   # who must be told once it is passed
     notify_within_min: int | None = None     # lag after which an alert fires
+    notify_deadlines: dict[str, int] = Field(default_factory=dict)  # per-party override (minutes), e.g. CCB 24 h / 72 h / 1 month
     created_by: Actor = Actor.human
     created_by_level: RoleLevel | None = None
     approved: bool = True                    # AI-proposed steps start unapproved

@@ -44,10 +44,13 @@ def lagging_notifications(incident: Incident, now: datetime) -> list[tuple[str, 
     out = []
     for d in active_steps(incident):
         s = state.get(d.id)
-        if not s or not s.passed_at or d.notify_within_min is None:
+        if not s or not s.passed_at:
             continue
-        deadline = s.passed_at + timedelta(minutes=d.notify_within_min)
         for party in d.notify:
+            minutes = d.notify_deadlines.get(party, d.notify_within_min)
+            if minutes is None:
+                continue
+            deadline = s.passed_at + timedelta(minutes=minutes)
             told = s.notified.get(party)
             if (told is None and now > deadline) or (told is not None and told > deadline):
                 late_until = told or now

@@ -136,7 +136,7 @@ Belçika'da enerji düzenleyicileri dört tane: **CREG** (federal: iletim, Elia,
 ## Ürüne eklenecekler (öneri, öncelik sırasıyla)
 
 1. **Sunum:** "AB Yapay Zeka Yasası Md. 14 tasarımın içinde" cümlesi + tek slaytlık bu tablo (Güvenlik ve Gizlilik + Uygulanabilirlik kriterleri).
-2. **Checkpoint kütüphanesine yasal süreli adımlar:** `cyber_incident` (CCB 24 saat / 72 saat), şeffaflık/IIP yayını (≤60 dk). Kod değişikliği gerekmez; sadece `config/checkpoints.json`.
+2. ✅ **Checkpoint kütüphanesine yasal süreli adımlar:** `cyber_incident` (CCB erken uyarı 24 saat, bildirim 72 saat, nihai rapor 1 ay) ve `capacity_loss` (kayıp teyidinden sonra şeffaflık/IIP yayını ≤60 dk, dış açıklamalar teyitli rakamla uyumlu). Taraf başına süre: `notify_deadlines`.
 3. **Dış açıklamalara `regulatory` türü:** REMIT/IIP ve ENTSO-E yayınları da "dışarıya ne söyledik" listesinde; dayandıkları iddia geçersizleşince düzeltme uyarısı.
 4. **Kayıt ve onay izi:** append-only ledger'da her onayın kişisi ve saati (zaten planda).
 5. **Saklama süresi ve rol bazlı erişim** yapılandırması (yol haritası).

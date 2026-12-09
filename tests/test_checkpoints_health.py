@@ -83,3 +83,22 @@ def test_channel_health_from_heartbeats():
     hbs = [Heartbeat(source="teams", at=at(11, 15)), Heartbeat(source="jabber", at=at(11, 30))]
     s = status(hbs, ["teams", "jabber", "whatsapp"], at(11, 31))
     assert s == {"teams": ChannelHealth.down, "jabber": ChannelHealth.online, "whatsapp": ChannelHealth.down}
+
+
+def test_nis2_deadlines_per_party():
+    inc = Incident(id="i3", incident_type="cyber_incident", asset_ids=["office IT"], opened_at=at(11, 20),
+                   owner_cell="CCI", checklist=library()["cyber_incident"],
+                   steps=[StepState(step_id="detected", passed_at=at(11, 20))])
+    assert lagging_notifications(inc, now=at(20, 0)) == []          # within 24 h: nothing late yet
+    late = lagging_notifications(inc, now=at(11, 20) + timedelta(hours=25))
+    assert [p for _, p, _ in late] == ["CCB early warning"]          # 72 h and 1 month not due yet
+
+
+def test_publication_within_60_minutes_of_confirmed_loss():
+    def inc(told):
+        st = StepState(step_id="loss_confirmed", passed_at=at(15, 5),
+                       notified={"CCC": at(15, 6), "neighbour TSO": at(15, 8), **({"Transparency platform / IIP": told} if told else {})})
+        return Incident(id="i4", incident_type="capacity_loss", asset_ids=["offshore"], opened_at=at(15, 5),
+                        owner_cell="CCP", checklist=library()["capacity_loss"], steps=[st])
+    assert lagging_notifications(inc(at(15, 40)), now=at(17, 0)) == []
+    assert lagging_notifications(inc(None), now=at(16, 15)) == [("loss_confirmed", "Transparency platform / IIP", 70)]
