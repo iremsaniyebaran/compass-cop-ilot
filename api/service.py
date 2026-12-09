@@ -12,6 +12,7 @@ from datetime import datetime
 from functools import lru_cache
 from pathlib import Path
 
+from align.approvals import apply, latest_by_draft
 from align.snapshot import ScenarioData, snapshot
 from core.assets import Grid
 from core.assets import load as load_grid
@@ -48,6 +49,7 @@ class Service:
         self.cache_dir = cache_dir
         self.client_factory = client_factory      # None: the real Anthropic client (core.extract._client)
         self._data: dict[str, ScenarioData] = {}
+        self._approvals: dict[str, list[dict]] = {}
         self._snapshots: dict[tuple[str, str], Snapshot] = {}
         self._lock = threading.Lock()
 
@@ -71,6 +73,7 @@ class Service:
                     except FileNotFoundError:
                         people = {}
                     ctx = Context.build(messages, led.claims(), people, led.decisions())
+                    self._approvals[scenario] = led.approvals(scenario)
                     self._data[scenario] = ScenarioData(scenario, ctx, self.grid_loader(), led.questions(),
                                                         simulate(scenario, messages))
             return self._data[scenario]
@@ -97,6 +100,10 @@ class Service:
         if cached is not None and cached.at == at:
             return cached
         snap = snapshot(data, at)
+        decided = latest_by_draft(self._approvals.get(scenario, []), at)
+        if decided:
+            snap.alerts = [a.model_copy(update={"draft": apply(a.draft, decided[a.draft.id])})
+                           if a.draft and a.draft.id in decided else a for a in snap.alerts]
         with self._lock:
             self._snapshots[key] = snap
         return snap

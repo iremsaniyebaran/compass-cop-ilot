@@ -55,7 +55,7 @@ class ScenarioData:
 def _late_alerts(data: ScenarioData, at: datetime, incs) -> tuple[list[Alert], set[tuple[str, str]]]:
     """Late-notification alerts, and the (asset, cell) pairs they cover."""
     ctx, out, covered = data.ctx, [], set()
-    truth = {(s.asset_id, s.attribute): s for s in stale(ctx, at)}
+    behind = stale(ctx, at)              # one entry per (asset, attribute, cell): who still believes what
     for inc in incs:
         steps = {s.id: s for s in inc.checklist.steps}
         state = {s.step_id: s for s in inc.steps}
@@ -71,8 +71,10 @@ def _late_alerts(data: ScenarioData, at: datetime, incs) -> tuple[list[Alert], s
             draft = None
             if hit is not None:
                 by = ctx.sender_cell(hit)
-                old = next((s.believes for (a, _), s in truth.items() if a == asset and s.cell == first_cell), None)
-                draft = make("stale_team", first_cell, party_lang(ctx, first_cell), asset_name(data.grid, asset),
+                old = next((s.believes for s in behind
+                            if s.asset_id == asset and s.attribute == hit.attribute and s.cell == first_cell), None)
+                # nothing told before: plain information; otherwise say the old value no longer holds
+                draft = make("stale_team" if old else "who_needs_to_know", first_cell, party_lang(ctx, first_cell), asset_name(data.grid, asset),
                              hit, by, old)
             red = (step.notify_deadlines.get(party, step.notify_within_min) or 99) <= 5
             covered |= {(asset, c) for c in cells_for(party)}

@@ -52,9 +52,19 @@ def act_on_draft(ledger: Ledger, scenario: str, draft: Draft, kind: str, actor: 
 def with_status(draft: Draft, ledger: Ledger, scenario: str) -> Draft:
     """The draft as the latest human action left it."""
     rows = [r for r in ledger.approvals(scenario) if r["target_id"] == draft.id and r["kind"] in DRAFT_ACTIONS]
-    if not rows:
-        return draft
-    last = rows[-1]
+    return apply(draft, rows[-1]) if rows else draft
+
+
+def latest_by_draft(rows: list[dict], at: datetime) -> dict[str, dict]:
+    """draft id -> the latest draft action taken at or before `at` (replay shows only what was decided then)."""
+    out: dict[str, dict] = {}
+    for r in rows:
+        if r["kind"] in DRAFT_ACTIONS and datetime.fromisoformat(r["at"]) <= at:
+            out[r["target_id"]] = r
+    return out
+
+
+def apply(draft: Draft, last: dict) -> Draft:
     update = {"status": DRAFT_ACTIONS[last["kind"]], "approved_by": last["actor_name"],
               "approved_at": datetime.fromisoformat(last["at"])}
     text = json.loads(last["payload"]).get("text")

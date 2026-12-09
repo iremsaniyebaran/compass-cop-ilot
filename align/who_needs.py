@@ -18,7 +18,7 @@ from pathlib import Path
 from core.assets import Grid
 from core.checkpoints import library
 from core.context import Context
-from core.parties import cells_for, party_kind
+from core.parties import canonical_cell, cells_for, party_kind
 from core.schema import Claim
 from core.values import same_value
 
@@ -53,7 +53,8 @@ def knows(ctx: Context, cell: str, truth: Claim, since: datetime, at: datetime) 
     return False
 
 
-def who_needs(ctx: Context, truth: Claim, since: datetime, at: datetime, grid: Grid | None = None) -> list[NeedToKnow]:
+def needed(truth: Claim, grid: Grid | None = None) -> list[NeedToKnow]:
+    """Every party (and its roster cell) that must know this fact, whether or not it knows it already."""
     cfg = _notify()
     out: list[NeedToKnow] = []
     step = cfg["steps"].get(f"{truth.attribute}:{truth.value}") or cfg["steps"].get(f"{truth.attribute}:*")
@@ -71,8 +72,16 @@ def who_needs(ctx: Context, truth: Claim, since: datetime, at: datetime, grid: G
     if asset and asset.region and truth.attribute in cfg["region_dso_attributes"]:
         for dso in regions().get(asset.region, {}).get("dso", []):
             out.append(NeedToKnow(dso, "DSO", f"DSO for {asset.region}"))
+    return out
+
+
+def needed_cells(truth: Claim, grid: Grid | None = None) -> set[str]:
+    return {canonical_cell(n.cell) for n in needed(truth, grid)}
+
+
+def who_needs(ctx: Context, truth: Claim, since: datetime, at: datetime, grid: Grid | None = None) -> list[NeedToKnow]:
     seen, result = set(), []
-    for n in out:
+    for n in needed(truth, grid):
         if (n.party, n.cell) in seen or n.cell == ctx.sender_cell(truth):
             continue
         seen.add((n.party, n.cell))

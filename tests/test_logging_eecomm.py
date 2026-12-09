@@ -149,4 +149,4 @@ def test_s1_loads_logging_and_eecomm():
     assert any(m.conversation.startswith("ACTIES") for m in logging)
     assert any(m.conversation.endswith("(hidden)") for m in logging)
     assert any(m.channel is Channel.eecomm for m in msgs)
-    assert all(m.sender_cell for m in msgs)
+    assert all(m.sender_cell or m.source_class in (SourceClass.public, SourceClass.elia) for m in msgs)

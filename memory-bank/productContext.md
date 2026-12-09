@@ -84,7 +84,10 @@ Altta: "I just walked in →" (`/catchup`) ve "Scorecard →".
 - **Uyarı kartı** (her yerde aynı): 1. satır ikon + başlık; "What changed:" + bir cümle + kaynak çipi (`16:57 · Teams · CCI`); "Decision at risk:" (yoksa satır yok); "Who should act:" hücre; taslak kutusu (alıcı, dil, metin) + butonlar "Approve", "Edit", "Reject". Onaydan sonra kart: "Approved by {name} at {time}. Not sent automatically – send it from your usual channel."
 - **Tablo:** sütunlar "Asset", "Status", "Since", "Label", "Score", "Freshness", "Sources". Satıra tıkla → sağ panelde kaynak mesajlar.
 - **Harita:** varlık başına tek pin/çizgi; renk: out `--c-red`, degraded `--c-amber`, in service `--c-green`, unknown `--c-grey`. Tıklayınca tablo satırına kayar.
-- **Durumlar:** yükleniyor "Loading scenario…"; API hatası "Can't reach the COP-ilot server. Showing last picture from {time}."
+- **Durumlar:** yükleniyor "Loading scenario…"; API hatası "Can't reach the COP-ilot server. Showing last picture from {time}."; işlem kaydedilemezse "Your action was not saved. Try again."; mock modunda üstte amber şerit "Mock data – the Wall is not connected to the API yet."
+- **Uyarı listesi (sağ):** başlık "Alerts" + sayı; Do now'a girmeyen kartlar kapalı (başlık + tek satır), tıklayınca açılır, "Collapse" ile kapanır; boşsa "Nothing else right now." Kart başında önem etiketi: kırmızı "ACT", amber "CHECK" (renk tek başına anlam taşımasın diye).
+- **Live input diyaloğu:** başlık "Live input"; alanlar "Your name", "Cell (empty: outside Elia)", "Message"; butonlar "Add message", "Cancel". Mock modunda düğme kapalı ("Live input needs the API (not in mock mode)").
+- **Reddedilen taslak:** kart sol kenarı gri, satır "Rejected by {name} at {time}." Tablo boşsa "No assets reported yet."
 
 ### Hücre (`/cell/:cellId`)
 Üç bölüm: "Your alerts" · "Drafts waiting for you" · "Asked by outside parties". Her biri boşsa "Nothing here."

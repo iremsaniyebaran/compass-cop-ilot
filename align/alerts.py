@@ -10,12 +10,12 @@ from datetime import datetime
 
 from align.drafts import make, say
 from align.language import party_lang
-from align.who_needs import knows, regions, who_needs
+from align.who_needs import knows, needed_cells, regions, who_needs
 from core.assets import Grid
 from core.conflict import conflicts, outbound_contradictions, picture, stale
 from core.context import Context
 from core.parties import canonical_cell
-from core.schema import Alert, AssetState, Claim, Severity
+from core.schema import Alert, AssetState, Claim, Severity, SourceClass
 from core.score import authority, customer_cells
 
 AUTHORITY_REASON = "+2 said by"
@@ -80,6 +80,8 @@ def build(ctx: Context, at: datetime, grid: Grid | None = None) -> list[Alert]:
         ))
 
     # ---- stale teams, open questions to the confirming cell, customer call-backs
+    elia_cells = {canonical_cell(m.sender_cell) for m in ctx.messages.values()
+                  if m.source_class is SourceClass.elia and m.sender_cell}
     for s in stale(ctx, at):
         state = states.get((s.asset_id, s.attribute))
         name = asset_name(grid, s.asset_id)
@@ -111,11 +113,17 @@ def build(ctx: Context, at: datetime, grid: Grid | None = None) -> list[Alert]:
                     draft=make("customer_callback", s.cell, lang, name, s.truth_claim, by, s.believes),
                 ))
             continue
+        risk = _decision_at_risk(ctx, s.cell, s.belief_claim, at)
+        if (s.heard and canonical_cell(s.cell) in elia_cells and risk is None
+                and canonical_cell(s.cell) not in needed_cells(s.truth_claim, grid)):
+            # an Elia cell that only heard the old value, took no decision on it and is not on the fact's
+            # notify list does not need a card (rule 27): no alert flood when a channel-wide post changes
+            continue
         add(Alert(
             id=f"stale_team:{s.asset_id}:{s.attribute}:{s.cell}", kind="stale_team",
             severity=Severity.amber if s.inferred else Severity.red,
             title=f"{s.cell} is working with old information", what_changed=what,
-            decision_at_risk=_decision_at_risk(ctx, s.cell, s.belief_claim, at),
+            decision_at_risk=risk,
             who_should_act=by, evidence_message_ids=evidence,
             created_at=max(s.since, s.belief_claim.recorded_at),
             draft=make("stale_team", s.cell, lang, name, s.truth_claim, by, s.believes),

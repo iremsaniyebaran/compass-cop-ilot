@@ -5,3 +5,13 @@ Her yeni arayüz bileşeni bittiğinde buraya bir kayıt eklenir: bileşen adı,
 | Bileşen | Dosya | Props | Token'lar | Not |
 |---|---|---|---|---|
 | `StatusDot` | `web/src/components/StatusDot.tsx` | `color: 'red' \| 'amber' \| 'green' \| 'grey'`, `label: string` | `--c-*`, `--sp-2` | `uiSystem.md` → Durum noktası: 10 px daire + her zaman metin. Örnek: `<StatusDot color="green" label="API: ok" />`. Kanal şeridi, tablo durumu, stage listesi bunu kullanır. |
+| `SourceChip` | `web/src/components/SourceChip.tsx` | `messageId`, `onOpen(id)` | `--mono`, `--fs-xs`, `--line`, `--surface-2` | `16:57 · Teams · CCI`; mesajı `useMessage` ile (önbellekli) alır. |
+| `AlertCard` | `web/src/components/AlertCard.tsx` | `alert`, `compact?`, `onOpenSource(ids)`, `onAct(alert, kind, text?)`, `onEdit(alert)` | `--surface`, `--c-red/amber/green/grey`, `--radius`, `--sp-*` | Her yerde aynı kart; taslak 3 satıra kısaltılır (tıkla: tamamı); onay/ret satırı; `compact` = kapalı liste satırı. |
+| `ChannelStrip` | `web/src/components/ChannelStrip.tsx` | `channels`, `downMinutes?` | `StatusDot`, `--c-red` | down: "Teams down 12 min". |
+| `TopBar` | `web/src/components/TopBar.tsx` | `scenarios`, `scenario`, `onScenario`, `at`, `channels`, `role` | `--fs-clock`, `--mono` | Ortak üst çubuk; rol rozeti `/`'a gider (15'te "Who are you?"). |
+| `AssetTable` | `web/src/components/AssetTable.tsx` | `assets`, `names`, `at`, `selected`, `onSelect(id)` | `.table` (`wall.css`) | Varlık başına tek satır; durum önce, diğer özellikler yanında; seçili satıra kayar. |
+| `GridMap` | `web/src/components/GridMap.tsx` | `geo`, `status`, `selected`, `onSelect(id)` | `--bg`, `--c-*`, `--c-blue` (okunup MapLibre'ye verilir) | Karo yok; nokta + çizgi (kV'a göre kalınlık); seçili = mavi halka; lejant. |
+| `ReplayBar` | `web/src/components/ReplayBar.tsx` | `start`, `end`, `at`, `playing`, `speed`, `onPlay`, `onSpeed`, `onSeek`, `liveEnabled`, `onLive` | `--c-blue` (kaydırıcı) | ▶/❚❚, 1× 10× 60× 300×, kaydırıcı, "Live input". |
+| `MessagePanel` | `web/src/components/MessagePanel.tsx` | `ids`, `title`, `onClose` | `.drawer` | Sağdan açılan kaynak paneli; mesaj olduğu gibi. |
+| `EditDraftDialog` | `web/src/components/EditDraftDialog.tsx` | `draft`, `onSave(text)`, `onCancel` | `.dialog` | "Save and approve" / "Cancel". |
+| `LiveInputDialog` | `web/src/components/LiveInputDialog.tsx` | `at`, `onSave(LiveMessage)`, `onCancel` | `.dialog`, `.field` | "Live input": ad, hücre (boş = Elia dışı), mesaj; "Add message" / "Cancel". Hiçbir şey gönderilmez. |

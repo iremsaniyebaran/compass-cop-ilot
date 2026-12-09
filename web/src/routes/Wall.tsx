@@ -1,0 +1,241 @@
+// Wall view /wall (feature 10, productContext.md -> Duvar): Do now · map + table · alert list · replay.
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { hhmm } from '../api/format.ts'
+import { useData } from '../api/source.tsx'
+import type { Alert, DraftAction, GeoJson, LiveMessage, Role, ScenarioInfo, Snapshot } from '../api/types.ts'
+import AlertCard from '../components/AlertCard.tsx'
+import AssetTable from '../components/AssetTable.tsx'
+import EditDraftDialog from '../components/EditDraftDialog.tsx'
+import GridMap from '../components/GridMap.tsx'
+import LiveInputDialog from '../components/LiveInputDialog.tsx'
+import MessagePanel from '../components/MessagePanel.tsx'
+import ReplayBar, { type Speed } from '../components/ReplayBar.tsx'
+import TopBar from '../components/TopBar.tsx'
+import '../styles/wall.css'
+
+const DEFAULT_ROLE: Role = { level: 3, cell: 'Main crisis room', name: 'Crisis manager' }
+const OFFSET = '+01:00' // the three scenarios are winter days (CET); databaseSchema.md -> Bilinen sınırlar
+
+function readRole(): Role {
+  try {
+    const raw = localStorage.getItem('copilot.role')
+    return raw ? (JSON.parse(raw) as Role) : DEFAULT_ROLE
+  } catch {
+    return DEFAULT_ROLE
+  }
+}
+
+const bounds = (s: ScenarioInfo) => ({ start: `${s.date}T${s.start}:00${OFFSET}`, end: `${s.date}T${s.end}:00${OFFSET}` })
+
+type Props = { mock?: boolean }
+
+export default function Wall({ mock = false }: Props) {
+  const source = useData()
+  const [role] = useState(readRole)
+  const [scenarios, setScenarios] = useState<ScenarioInfo[]>([])
+  const [scenario, setScenario] = useState('S1')
+  const [chosenAt, setAt] = useState<string | null>(null)
+  const [playing, setPlaying] = useState(false)
+  const [speed, setSpeed] = useState<Speed>(60)
+  const [snap, setSnap] = useState<Snapshot | null>(null)
+  const [geo, setGeo] = useState<GeoJson>({ type: 'FeatureCollection', features: [] })
+  const [error, setError] = useState<string | null>(null)
+  const [selected, setSelected] = useState<string | null>(null)
+  const [panel, setPanel] = useState<{ ids: string[]; title: string } | null>(null)
+  const [editing, setEditing] = useState<Alert | null>(null)
+  const [tick, setTick] = useState(0)
+  const [liveOpen, setLiveOpen] = useState(false)
+  const serverReplay = playing && !!source.replay
+
+  const info = scenarios.find((s) => s.id === scenario)
+  const range = useMemo(() => (info ? bounds(info) : null), [info])
+  // until the user moves the clock: 17:10 if the scenario runs then (S1 demo moment), else its end
+  const opening = range ? range.start.replace(/T\d\d:\d\d/, 'T17:10') : null
+  const at = chosenAt ?? (range && opening ? (opening >= range.start && opening <= range.end ? opening : range.end) : null)
+
+  useEffect(() => {
+    source.scenarios().then(setScenarios, () => setError("Can't reach the COP-ilot server."))
+  }, [source])
+
+  useEffect(() => {
+    source.geo(scenario).then(setGeo, () => undefined)
+  }, [source, scenario])
+
+  useEffect(() => {
+    if (!at || serverReplay) return // during a server replay the WebSocket brings the snapshots
+    let alive = true
+    source.snapshot(scenario, at).then(
+      (s) => {
+        if (!alive) return
+        setSnap(s)
+        setError(null)
+      },
+      () => alive && setError(`Can't reach the COP-ilot server. Showing last picture from ${hhmm(snap?.at)}.`),
+    )
+    return () => {
+      alive = false
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [source, scenario, at, tick, serverReplay])
+
+  // replay: the server streams a Snapshot every second (API), or a local clock moves (mock)
+  useEffect(() => {
+    if (!playing || !range) return
+    if (source.replay) {
+      return source.replay(
+        scenario,
+        new Date(at ?? range.start).toISOString(),
+        speed,
+        (s) => {
+          setSnap(s)
+          setAt(s.at)
+          setError(null)
+        },
+        (err) => {
+          setPlaying(false)
+          if (err) setError(err)
+        },
+      )
+    }
+    const id = window.setInterval(() => {
+      setAt((cur) => {
+        const next = new Date(new Date(cur ?? at ?? range.start).getTime() + speed * 1000)
+        if (next.getTime() >= new Date(range.end).getTime()) {
+          setPlaying(false)
+          return range.end
+        }
+        return next.toISOString()
+      })
+    }, 1000)
+    return () => window.clearInterval(id)
+    // `at` only seeds the first tick; restarting the timer on every tick is not wanted
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [playing, speed, range, source, scenario])
+
+  const act = useCallback(
+    (alert: Alert, kind: DraftAction, text?: string) => {
+      if (!alert.draft || !snap) return
+      source.act(scenario, kind, alert.draft, role, snap.at, text).then(
+        () => setTick((n) => n + 1),
+        (e: unknown) => setError(e instanceof Error && e.message ? e.message : 'Your action was not saved. Try again.'),
+      )
+    },
+    [source, scenario, role, snap],
+  )
+
+  const addLive = (msg: LiveMessage) => {
+    setLiveOpen(false)
+    source.live?.(scenario, msg).then(
+      () => setTick((n) => n + 1),
+      (e: unknown) => setError(e instanceof Error ? e.message : 'The message was not saved. Try again.'),
+    )
+  }
+
+  const names = useMemo(() => Object.fromEntries(geo.features.map((f) => [f.properties.asset_id, f.properties.name ?? f.properties.asset_id])), [geo])
+  const status = useMemo(
+    () => Object.fromEntries((snap?.assets ?? []).filter((a) => a.attribute === 'status').map((a) => [a.asset_id, a.value])),
+    [snap],
+  )
+  const alerts = snap?.alerts ?? []
+  const doNow = alerts.slice(0, 3)
+  const rest = alerts.slice(3)
+  const openSource = (ids: string[], title = 'Sources') => setPanel({ ids, title })
+  const selectAsset = (id: string) => {
+    setSelected(id)
+    const facts = (snap?.assets ?? []).filter((a) => a.asset_id === id)
+    const ids = [...new Set(facts.flatMap((f) => f.supporting_claim_ids).map((c) => c.replace(/\/c\d+$/, '')))]
+    openSource(ids, `Sources: ${names[id] ?? id}`)
+  }
+
+  return (
+    <div className="wall">
+      <TopBar
+        scenarios={scenarios}
+        scenario={scenario}
+        onScenario={(id) => {
+          setScenario(id)
+          setAt(null)
+          setSnap(null)
+          setSelected(null)
+        }}
+        at={snap?.at ?? at}
+        channels={snap?.channels ?? {}}
+        role={role}
+      />
+
+      <section className="wall-donow" aria-live="polite" aria-labelledby="donow-title">
+        {mock && <p className="banner mock" style={{ margin: '0 0 var(--sp-2)' }}>Mock data – the Wall is not connected to the API yet.</p>}
+        {error && <p className="banner" role="alert" style={{ margin: '0 0 var(--sp-2)' }}>{error}</p>}
+        <h2 id="donow-title" className="section-title">Do now</h2>
+        {!snap ? (
+          <div className="donow-row">
+            <div className="skeleton" />
+            <div className="skeleton" />
+            <div className="skeleton" />
+            <span className="dim">Loading scenario…</span>
+          </div>
+        ) : doNow.length === 0 ? (
+          <p className="empty">Nothing needs action right now.</p>
+        ) : (
+          <div className="donow-row">
+            {doNow.map((a) => (
+              <AlertCard key={a.id} alert={a} onOpenSource={(ids) => openSource(ids)} onAct={act} onEdit={setEditing} />
+            ))}
+          </div>
+        )}
+      </section>
+
+      <main className="wall-main">
+        <div className="wall-left">
+          <GridMap geo={geo} status={status} selected={selected} onSelect={selectAsset} />
+          <div className="panel table-panel">
+            {snap && <AssetTable assets={snap.assets} names={names} at={snap.at} selected={selected} onSelect={selectAsset} />}
+          </div>
+        </div>
+        <div className="panel alerts-panel">
+          <div className="alert-list">
+            <h2 className="section-title">Alerts {rest.length > 0 && <span className="dim mono">{rest.length}</span>}</h2>
+            {snap && rest.length === 0 && <p className="empty">Nothing else right now.</p>}
+            {rest.map((a) => (
+              <AlertCard key={a.id} alert={a} compact onOpenSource={(ids) => openSource(ids)} onAct={act} onEdit={setEditing} />
+            ))}
+          </div>
+        </div>
+      </main>
+
+      {range && (
+        <ReplayBar
+          start={range.start}
+          end={range.end}
+          at={at ?? range.start}
+          playing={playing}
+          speed={speed}
+          onPlay={setPlaying}
+          onSpeed={setSpeed}
+          onSeek={(iso) => {
+            setPlaying(false)
+            setAt(iso)
+          }}
+          liveEnabled={!!source.live}
+          onLive={() => {
+            setPlaying(false)
+            setLiveOpen(true)
+          }}
+        />
+      )}
+
+      {panel && <MessagePanel ids={panel.ids} title={panel.title} onClose={() => setPanel(null)} />}
+      {liveOpen && snap && <LiveInputDialog at={snap.at} onSave={addLive} onCancel={() => setLiveOpen(false)} />}
+      {editing?.draft && (
+        <EditDraftDialog
+          draft={editing.draft}
+          onCancel={() => setEditing(null)}
+          onSave={(text) => {
+            act(editing, 'edit_draft', text)
+            setEditing(null)
+          }}
+        />
+      )}
+    </div>
+  )
+}
