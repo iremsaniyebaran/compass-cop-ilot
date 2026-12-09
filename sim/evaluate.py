@@ -51,9 +51,7 @@ def ref_matches(key_ref: dict, found: dict) -> bool:
     if abs(_minutes(key_ref["time"]) - _minutes(found["time"])) > TOLERANCE_MIN:
         return False
     hint, src = key_ref.get("hint"), found.get("source_file")
-    if hint and src and hint.lower() not in src.lower():
-        return False
-    return True
+    return not hint or not src or hint.lower() in src.lower()
 
 
 def overlaps(item: dict, finding: dict) -> bool:

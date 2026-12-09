@@ -9,8 +9,9 @@ data/*
 .env.*
 !.env.example
 
-# model output cache (may contain dataset text)
+# model output cache and pipeline runs (may contain dataset text)
 cache/
+runs/
 
 # python
 __pycache__/

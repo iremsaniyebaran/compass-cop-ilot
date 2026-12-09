@@ -163,6 +163,8 @@ CI'da API anahtarı ve Elia verisi yok: model çağıran ve veri seti isteyen te
 Demo: ekip bilgisayarında `uvicorn` + `npm run build && npm run preview -- --host` (jüri aynı Wi-Fi'de QR ile açar). Elia için: `docker compose up` (özellik 21), model katmanı değiştirilebilir, önbellekten internetsiz replay.
 
 ## Bilinen tuzaklar
+- `anthropic` 2.x `httpx` değil `httpx2` kullanıyor; `fastapi.testclient` `httpx` ister ve kurulu değil. 01'deki API testleri TestClient'sız; özellik 09'da `httpx`'i dev bağımlılığına eklemek için önce ekibe sor.
+- react-router 8 Node ≥ 22.22 istiyor; daha eski Node'da `npm install` 7.x'e düşebilir (EBADENGINE). Node 24 kullan.
 - Windows konsolu cp1254: Python'da `print` ile ok/özel karakter basınca `UnicodeEncodeError` → `python -X utf8` ya da `PYTHONUTF8=1`.
 - Git satır sonu: `.gitattributes` `eol=lf`; uyarılar zararsız.
 - Excel'de gizli satırlar ve sekme renkleri anlam taşır; `openpyxl` `row_dimensions[i].hidden` ile okunur.

@@ -2,8 +2,9 @@
 
 ## Durum (2026-12-09 gece)
 - Hackathon 1. gün bitti. Fikir, kapsam planı v2 ve mentor geri bildirimleri işlendi; proje hafızası (bu klasör) kuruldu.
-- Kodda hazır: şema, Teams okuyucu + roster, güncellik, kaynak sınıfı, checkpoint kütüphanesi (yasal süreler dahil), kanal sinyali kuralı, S1 cevap anahtarı v0.1 + değerlendirici. 22 test geçiyor.
-- **Sıradaki iş:** özellik 01 (iskelet: API + web + CI). Ardından 02, 03, 04 paralel (B, A, B), sonra 05 (C).
+- Kodda hazır: şema, Teams okuyucu + roster, güncellik (zayıf iddia / dil eş anlamlıları / aynı dakika, PR #2), kaynak sınıfı, checkpoint kütüphanesi (yasal süreler, admin onayı, taraf eşlemesi), kanal sinyali kuralı, S1 cevap anahtarı v0.1 + değerlendirici, özellik 01 iskeleti (API + web + CI, `feat/01-skeleton`). 36 test geçiyor.
+- **Sıradaki iş:** 01'in PR'ında CI yeşil → birleştir. Ardından 02, 03, 04 paralel (B, A, B), sonra 05 (C).
+- **Node:** react-router 8 Node ≥ 22.22 istiyor; ekip Node 24 kullanmalı (Node 22.17'de npm uyarı verir).
 - **Kontrol noktası:** Çarşamba 24:00 Dilim 0 (01–05): "S1'i oynatınca 16:57'de 380.141 topraklandı mı?"
 
 ## Son kararlar (değiştirmeden önce ekibe/İrem'e sor)

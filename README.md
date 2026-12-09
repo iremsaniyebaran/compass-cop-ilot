@@ -84,6 +84,7 @@ Write `ingest/<channel>.py` with a `read(path, scenario, root) -> list[Message]`
 | Feature | Done |
 |---|---|
 | Schema / contract | ✅ |
+| Skeleton: API health, web app, CI | ✅ |
 | Teams reader + roster resolution (role, cell, organisation, source class) | ✅ |
 | Freshness rules (current / uncertain / expired) | ✅ |
 | Source classes (authority / partner / world / public) | ✅ |
