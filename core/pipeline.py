@@ -3,8 +3,9 @@
     python -m core.pipeline S1             # extracts what is not cached yet (needs API access)
     python -m core.pipeline S1 --offline   # cache only: no API calls, uncached messages give no claims
 
-Writes runs/<S>/ledger.sqlite (append-only; delete the file to rebuild) and prints a summary with the
-control question of slice 0: was 380.141 earthed at 16:57 in S1?
+Writes runs/<S>/ledger.sqlite (append-only; delete the file to rebuild) and runs/<S>/findings.json (alerts
+replayed over the scenario, in sim/evaluate.py format), and prints a summary with the control question of
+slice 0: was 380.141 earthed at 16:57 in S1?
 """
 
 from __future__ import annotations
@@ -71,7 +72,28 @@ def main() -> None:
         at = at.replace(hour=16, minute=57, tzinfo=BRUSSELS)
         print(f"  control: 380.141 earthed at 16:57 -> {value_at(claims, '380.141', 'earthed', at, sources)!r} "
               f"(expected 'yes')")
+    write_findings(a.scenario, messages, ledger, extractor.grid)
     ledger.close()
+
+
+def write_findings(scenario: str, messages: list[Message], ledger: Ledger, grid) -> Path:
+    import json
+
+    from align.findings import replay
+    from core.context import Context
+    from ingest import roster
+    from ingest.common import scenario_dir
+
+    people = roster.load(scenario_dir(scenario) / "roster_crisis_contacts.csv")
+    ctx = Context.build(messages, ledger.claims(), people, ledger.decisions())
+    findings = replay(ctx, grid)
+    path = ROOT / "runs" / scenario / "findings.json"
+    path.write_text(json.dumps(findings, ensure_ascii=False, indent=1), encoding="utf-8")
+    by_cat: dict[str, int] = {}
+    for f in findings:
+        by_cat[f["category"]] = by_cat.get(f["category"], 0) + 1
+    print(f"  findings: {len(findings)} {by_cat}  -> {path.relative_to(ROOT).as_posix()}")
+    return path
 
 
 if __name__ == "__main__":

@@ -1,0 +1,31 @@
+{
+  "_comment": "Draft texts per alert kind and language. Filled only from confirmed facts. {asset} {value} {time} {by} {old} are filled in by align/drafts.py. A person approves, edits or rejects every draft; the system never sends. Values are translated with 'values'.",
+  "templates": {
+    "stale_team": {
+      "nl": "Update {time}: {asset} is {value} (bevestigd door {by}). De eerdere info ({old}) geldt niet meer. Graag bevestigen dat jullie dit gezien hebben.",
+      "fr": "Mise à jour {time} : {asset} est {value} (confirmé par {by}). L'information précédente ({old}) n'est plus valable. Merci de confirmer la bonne réception.",
+      "en": "Update {time}: {asset} is {value} (confirmed by {by}). The earlier information ({old}) no longer holds. Please confirm you have seen this."
+    },
+    "who_needs_to_know": {
+      "nl": "Ter info {time}: {asset} is {value} (bevestigd door {by}).",
+      "fr": "Pour information {time} : {asset} est {value} (confirmé par {by}).",
+      "en": "For your information {time}: {asset} is {value} (confirmed by {by})."
+    },
+    "customer_callback": {
+      "nl": "Terugbelnotitie: {asset} is {value} sinds {time} (bevestigd door {by}). Eerder meegedeeld: {old}.",
+      "fr": "Note de rappel : {asset} est {value} depuis {time} (confirmé par {by}). Communiqué précédemment : {old}.",
+      "en": "Call-back note: {asset} is {value} since {time} (confirmed by {by}). Told earlier: {old}."
+    }
+  },
+  "values": {
+    "status": {
+      "in_service": {"nl": "terug in dienst", "fr": "remis en service", "en": "back in service"},
+      "out": {"nl": "uit dienst", "fr": "hors service", "en": "out of service"},
+      "partial": {"nl": "gedeeltelijk in dienst", "fr": "partiellement en service", "en": "partly in service"}
+    },
+    "earthed": {
+      "yes": {"nl": "geaard", "fr": "mis à la terre", "en": "earthed"},
+      "no": {"nl": "niet geaard", "fr": "pas mis à la terre", "en": "not earthed"}
+    }
+  }
+}

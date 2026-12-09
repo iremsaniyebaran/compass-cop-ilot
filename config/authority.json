@@ -1,0 +1,19 @@
+{
+  "_comment": "Which roster cells may confirm a fact about an attribute (score +2, 'who can confirm'). Drawn from the checkpoint library (config/checkpoints.json confirmed_by_cells) and the roster roles. A fact told by another cell is still used, but scores lower until one of these confirms it. Verify with the Elia mentor.",
+  "attributes": {
+    "status": ["NCC", "CCP", "CCNO", "CC-Sud"],
+    "earthed": ["CCI", "CCNO", "CC-Sud", "Field North", "Field South"],
+    "location": ["CCNO", "CC-Sud", "Field North", "Field South", "CCI"],
+    "customers_off": ["DSO", "CCNO", "CC-Sud"],
+    "loss_mw": ["CCP", "NCC"],
+    "adequacy_margin": ["CCP", "NCC"],
+    "load_shedding": ["CCP", "Main crisis room"],
+    "eta": ["CCI", "CCNO", "CC-Sud", "DSO"],
+    "crew_location": ["CCI", "CCNO", "CC-Sud", "Field North", "Field South"],
+    "access": ["CCI", "CCNO", "CC-Sud"],
+    "weather": ["KMI", "CCP"],
+    "cause": ["CCI", "CCNO", "CC-Sud"]
+  },
+  "default": ["CCP", "CCI", "CCNO", "CC-Sud", "NCC", "Main crisis room"],
+  "customer_cells": ["Grid user", "DSO", "Hospital", "Rail", "Transport"]
+}

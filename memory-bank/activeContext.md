@@ -2,8 +2,8 @@
 
 ## Durum (2026-12-09 gece)
 - Hackathon 1. gün bitti. Fikir, kapsam planı v2 ve mentor geri bildirimleri işlendi; proje hafızası (bu klasör) kuruldu.
-- Kodda hazır: şema, Teams okuyucu + roster, güncellik (zayıf iddia / dil eş anlamlıları / aynı dakika, PR #2), kaynak sınıfı, checkpoint kütüphanesi (yasal süreler, admin onayı, taraf eşlemesi), kanal sinyali kuralı, S1 cevap anahtarı v0.1 + değerlendirici, 01 iskeleti (PR #3), 02 metin okuyucuları + `ingest/load.py` (PR #4), 03 Excel + EECOMM okuyucuları (PR #5), 04 çıkarım + 05 ledger/durum kodu (`feat/04-05-extract-ledger`, 03'ün üstünde). 57 test geçiyor.
-- **Sıradaki iş:** API anahtarı `.env`'de var ama hesapta kredi yok. Kredi gelince `python -m core.extract S1 --limit 20` (Haiku, birkaç sent), sonra tüm S1. Kontrol sorusu E40'ın elle çıkarılan 17 mesajıyla doğrulandı. Ardından 06.
+- Kodda hazır: şema, Teams okuyucu + roster, güncellik (zayıf iddia / dil eş anlamlıları / aynı dakika, PR #2), kaynak sınıfı, checkpoint kütüphanesi (yasal süreler, admin onayı, taraf eşlemesi), kanal sinyali kuralı, S1 cevap anahtarı v0.1 + değerlendirici, 01 iskeleti (PR #3), 02 metin okuyucuları + `ingest/load.py` (PR #4), 03 Excel + EECOMM okuyucuları (PR #5), 04 çıkarım + 05 ledger/durum (PR #6), 06 kurallar + 07 uyarı/taslak/onay (`feat/06-07-rules-alerts-drafts`, #6'nın üstünde). 67 test geçiyor.
+- **Sıradaki iş:** API anahtarı `.env`'de var ama hesapta kredi yok. Kredi gelince `python -m core.extract S1 --limit 20` (Haiku, birkaç sent), sonra tüm S1. Kontrol sorusu E40'ın elle çıkarılan 17 mesajıyla doğrulandı; 06-07 S1'in 44 elle çıkarılmış mesajında değerlendirildi (yanlış alarm 0/11). Sonra 08 (yetkili talepleri, checkpoint işaretleme, kanal sinyali).
 - **Node:** react-router 8 Node ≥ 22.22 istiyor; ekip Node 24 kullanmalı (Node 22.17'de npm uyarı verir).
 - **Kontrol noktası:** Çarşamba 24:00 Dilim 0 (01–05): "S1'i oynatınca 16:57'de 380.141 topraklandı mı?"
 

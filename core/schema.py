@@ -365,3 +365,44 @@ class AlignmentAction(BaseModel):
     weight: float                            # consequence of not knowing
     approved_by: str | None = None
     sent_at: datetime | None = None
+
+
+# ---------------------------------------------------------------- drafts + alerts (features 06-07)
+# From memory-bank/databaseSchema.md. A draft is only a proposal: a human approves, edits or rejects it,
+# and even an approved draft is never sent by the system (it goes out through the usual channel).
+
+
+class DraftStatus(str, Enum):
+    proposed = "proposed"
+    approved = "approved"
+    edited = "edited"
+    rejected = "rejected"
+
+
+class Draft(BaseModel):
+    id: str
+    to: str                                  # recipient party or cell
+    lang: str                                # nl | fr | en (the recipient's language)
+    text: str
+    based_on_claim_ids: list[str]
+    status: DraftStatus = DraftStatus.proposed
+    approved_by: str | None = None
+    approved_at: datetime | None = None
+
+
+class Severity(str, Enum):
+    red = "red"
+    amber = "amber"
+
+
+class Alert(BaseModel):
+    id: str
+    kind: str                                # productContext.md -> Alert.kind list
+    severity: Severity
+    title: str
+    what_changed: str
+    decision_at_risk: str | None = None
+    who_should_act: str | None = None
+    draft: Draft | None = None
+    evidence_message_ids: list[str]
+    created_at: datetime

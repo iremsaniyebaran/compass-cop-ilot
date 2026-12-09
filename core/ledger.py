@@ -140,6 +140,22 @@ class Ledger:
         )
         self.db.commit()
 
+    def add_approval(self, scenario: str, kind: str, target_id: str, actor_name: str, actor_cell: str,
+                     actor_level: int, at: str, payload: str = "{}") -> int:
+        cur = self.db.execute(
+            "INSERT INTO approvals (scenario, kind, target_id, actor_name, actor_cell, actor_level, at, payload)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            (scenario, kind, target_id, actor_name, actor_cell, actor_level, at, payload),
+        )
+        self.db.commit()
+        return int(cur.lastrowid)
+
+    def approvals(self, scenario: str) -> list[dict]:
+        cols = ("id", "scenario", "kind", "target_id", "actor_name", "actor_cell", "actor_level", "at", "payload")
+        rows = self.db.execute(f"SELECT {', '.join(cols)} FROM approvals WHERE scenario = ? ORDER BY at, id",
+                               (scenario,))
+        return [dict(zip(cols, r, strict=True)) for r in rows]
+
     # ---------------------------------------------------------------- read
 
     def messages(self, scenario: str) -> list[Message]:

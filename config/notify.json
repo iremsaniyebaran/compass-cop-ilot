@@ -1,0 +1,11 @@
+{
+  "_comment": "Which checkpoint step a new confirmed value passes, so its 'notify' parties (config/checkpoints.json) need to know. Key: attribute:value. Region DSOs (config/regions.json) are added for status and customer changes on a mapped substation. Verify with the Elia mentor.",
+  "steps": {
+    "earthed:yes": "earthed",
+    "status:in_service": "reenergised",
+    "status:out": "outage_confirmed",
+    "customers_off:0": "restored",
+    "loss_mw:*": "figure_confirmed"
+  },
+  "region_dso_attributes": ["status", "customers_off"]
+}
