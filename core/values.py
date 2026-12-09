@@ -67,5 +67,11 @@ def normalise(attribute: str, value: str, unit: str | None = None) -> tuple[str,
     return ("text", text)
 
 
+def canonical_word(attribute: str, value: str) -> str:
+    """'uit' -> 'out', 'hors service' -> 'out' for attributes with a synonym list; else value unchanged."""
+    text = re.sub(r"\s+", " ", value.strip().lower())
+    return _synonyms().get(attribute, {}).get(text, value.strip())
+
+
 def same_value(attribute: str, a: str, a_unit: str | None, b: str, b_unit: str | None) -> bool:
     return normalise(attribute, a, a_unit) == normalise(attribute, b, b_unit)
