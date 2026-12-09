@@ -7,8 +7,8 @@
 | NN | Özellik | Sahip | Durum |
 |---|---|---|---|
 | 00 | Kullanıcının hazırlıkları | herkes | [ ] |
-| 01 | İskelet: API + web + CI | C, D | [ ] kod hazır, PR'da CI yeşili bekleniyor |
-| 02 | Metin okuyucuları (WhatsApp, Jabber, e-posta, çağrı, transkript) | B | [ ] |
+| 01 | İskelet: API + web + CI | C, D | [x] (PR #3) |
+| 02 | Metin okuyucuları (WhatsApp, Jabber, e-posta, çağrı, transkript) | B | [ ] kod hazır (`feat/02-text-readers`), PR'da CI ve birleştirme bekleniyor |
 | 03 | Excel kayıt defteri + EECOMM okuyucuları | A | [ ] |
 | 04 | Claude çıkarımı + önbellek | B | [ ] |
 | 05 | Kayıt (ledger) + varlık durumu | C | [ ] |
@@ -29,7 +29,7 @@
 | 20 | S2 + S3 kör çalıştırma | A | [ ] |
 | 21 | Teslim paketi: Docker Compose, on-prem notu, README testi | E | [ ] |
 
-**Şu an:** 00 ve 01. 01 bitince 02, 03, 04 paralel başlar (farklı klasörler). Önceden bitenler (şema, Teams okuyucu, güncellik, kaynak sınıfı, checkpoint, kanal sinyali, S1 anahtarı + değerlendirici): `changelog.md`.
+**Şu an:** 00, 02'nin PR'ı; ardından 03 ve 04 paralel (farklı klasörler). Önceden bitenler (şema, Teams okuyucu, güncellik, kaynak sınıfı, checkpoint, kanal sinyali, S1 anahtarı + değerlendirici): `changelog.md`.
 
 ---
 
@@ -51,14 +51,14 @@
 **Bitti sayılır:**
 - [x] `uvicorn api.main:app --reload` ve `npm run dev` birlikte çalışıyor; sayfada "API: ok" (1280×800 ve 375×812'de denendi; API kapalıyken "API: Can't reach the COP-ilot server.").
 - [x] `ruff check .` ve `pytest -q` temiz (36 test); `npm run lint` ve `npm run build` temiz.
-- [ ] `.github/workflows/ci.yml` `techContext.md`'deki haliyle eklendi; ilk PR'da CI yeşil. (Dosya eklendi; yeşil olduğu PR'da görülecek.)
+- [x] `.github/workflows/ci.yml` `techContext.md`'deki haliyle eklendi; ilk PR'da CI yeşil (PR #3: python ve web geçti).
 
 ### 02 Metin okuyucuları
 **Logic:** `ingest/whatsapp.py`, `jabber.py`, `email.py`, `calls.py`, `transcripts.py`; her biri `read(path, scenario, root) -> list[Message]` (`ingest/teams.py` kalıbı); `ingest/load.py` → `load_scenario(scenario) -> list[Message]` tüm okuyucuları çalıştırır, roster ile zenginleştirir, `sent_at`'e göre sıralar. Model çağrısı yok.
 **Bitti sayılır:**
-- [ ] Her okuyucunun kendi yazdığımız fixture'la testi var (Elia metni kopyalanmaz).
-- [ ] `python -m ingest.load S1` mesaj sayısını kanal bazında yazar; hiçbir mesajın `sent_at`'i boş değil, saat dilimi Europe/Brussels.
-- [ ] `outbound` doğru: basın/partner/NCCN'e giden mesajlar `True`.
+- [x] Her okuyucunun kendi yazdığımız fixture'la testi var (Elia metni kopyalanmaz): `tests/test_readers.py`, `tests/fixtures/*_mini.*`.
+- [x] `python -m ingest.load S1` mesaj sayısını kanal bazında yazar (S1: 298); hiçbir mesajın `sent_at`'i boş değil, saat dilimi Europe/Brussels (`ingest.common.BRUSSELS`).
+- [x] `outbound` doğru: basın/partner/NCCN'e giden mesajlar `True` (kural: `systemPatterns.md` → 19; S1'de 34 giden mesaj elle kontrol edildi).
 
 ### 03 Excel kayıt defteri + EECOMM okuyucuları
 **Logic:** `ingest/logging_xlsx.py` (ACTIES sekmesi → `Message` + `channel=logging`; olay sekmeleri; gizli satırlar okunur ve `conversation` sonuna ` (hidden)` eklenir); `ingest/eecomm.py` (PDF anlık görüntüleri; her hücre bölümünün önceki görüntüye göre **farkı** mesaj olur).

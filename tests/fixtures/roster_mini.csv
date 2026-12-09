@@ -1,3 +1,6 @@
 name,role,crisis_cell,organisation,email,phone,label
 Alex Test,CCI lead (Infrastructure),CCI,Test,alex@test.example,+32 000 00 00 01,fictional
 Sam Field,Maintenance team lead,Field North,Test,sam@test.example,+32 000 00 00 02,fictional
+Robin North,Regional crisis cell lead North,CCNO,Elia,robin@elia.example,+32 000 00 00 03,fictional
+Kim Fire,Officer on duty,Fire & rescue,Brandweer Testzone,kim@fire.example,+32 000 00 00 04,fictional
+Pat Press,Journalist,Press,Test News,pat@news.example,+32 000 00 00 05,fictional

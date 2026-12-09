@@ -1,0 +1,5 @@
+# Cisco Jabber persistent chat export - room: TEST crisis - [TEST FIXTURE - written by the team, not Elia data]
+[2027-02-25 11:22:00] <Alex Test> Backup room open. Use this and phones.
+[2027-02-25 11:24:30] <Robin North> CCNO in.
+Line X still out, crew en route.
+[2027-02-25 11:25:00] <Alex Test> Noted.

@@ -1,0 +1,8 @@
+[TEST FIXTURE - written by the team, not Elia data]
+CALL NOTE  —  2027-01-19 14:12
+From: Kim Fire (Officer on duty, Brandweer Testzone (dispatch))
+To:   Robin North (Regional crisis cell lead North, Elia)
+Medium: phone
+Logged by: Alex Test
+------------------------------------------------------------
+Fire officer asks if they may start. Answer: not earthed yet, call back when earthed.

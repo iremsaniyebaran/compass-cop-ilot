@@ -94,7 +94,8 @@ Write `ingest/<channel>.py` with a `read(path, scenario, root) -> list[Message]`
 | Obligations + unanswered outside questions | ⬜ |
 | External mismatch + suggested correction | ⬜ |
 | "I just walked in" page | ⬜ |
-| Other readers | ⬜ |
+| Text readers (WhatsApp, Jabber, e-mail, call notes, transcripts) + scenario loader | ✅ |
+| Other readers (logging, EECOMM, press, social, forms, notes) | ⬜ |
 | Claude extraction + cache | ⬜ |
 | Ledger + rules + scores | ⬜ |
 | Table + map + replay | ⬜ |
