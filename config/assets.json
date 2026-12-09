@@ -1,0 +1,11 @@
+{
+  "_comment": "Non-grid assets the crisis talks about (system level), with the words that name them in NL/FR/EN. Grid circuits and substations come from grid/circuits.csv and grid/stations.csv. Matching is case-insensitive on the whole reference after trimming. Extend freely.",
+  "systems": {
+    "system:offshore": ["offshore", "offshore wind", "offshore wind farms", "offshore farms", "windparken op zee", "parcs éoliens offshore", "éolien en mer"],
+    "system:ems": ["ems", "main ems", "back-up ems", "backup ems", "energy management system"],
+    "system:load_shedding": ["load-shedding", "load shedding", "load-shedding tranches", "load-shedding tranches 7+8", "tranches 7+8", "tranches 7 and 8", "afschakelschijven", "afschakelplan", "délestage", "plan de délestage"],
+    "system:adequacy": ["evening peak", "adequacy", "national load", "avondpiek", "pointe du soir"],
+    "system:office_it": ["office it", "it", "teams", "sharepoint"],
+    "system:pv": ["pv", "pv fleet", "solar", "residential pv", "zonnepanelen", "photovoltaïque"]
+  }
+}

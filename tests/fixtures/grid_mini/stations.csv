@@ -1,0 +1,5 @@
+geo_node_id,osm_name,display_name,station,site_id,kv,node_kind,country,region,municipality,longitude,latitude
+1,test,Testville 380 kV,Testville,T001,380,substation,BE,Flanders,Testville,4.0,51.0
+2,test,Testville 150 kV,Testville,T001,150,substation,BE,Flanders,Testville,4.0,51.0
+3,test,Testville-Sud 150 kV,Testville-Sud,T002,150,substation,BE,Wallonia,Testville,4.1,50.5
+4,test,Otherburg 380 kV,Otherburg,T003,380,substation,BE,Flanders,Otherburg,4.2,51.1

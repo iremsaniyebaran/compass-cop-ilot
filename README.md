@@ -97,8 +97,9 @@ Write `ingest/<channel>.py` with a `read(path, scenario, root) -> list[Message]`
 | Text readers (WhatsApp, Jabber, e-mail, call notes, transcripts) + scenario loader | ✅ |
 | Logging workbook + EECOMM readers (replay-safe: final statuses at their own time) | ✅ |
 | Other readers (press, social, forms, notes) | ⬜ |
-| Claude extraction + cache | ⬜ |
-| Ledger + rules + scores | ⬜ |
+| Claude extraction + cache (slim model schema, refusal fallback, offline replay from cache) | ✅ code · ⬜ run on S1 |
+| Asset resolution + append-only ledger + state at a moment | ✅ |
+| Scores, conflicts (feature 06) | ⬜ |
 | Table + map + replay | ⬜ |
 | Who needs to know + drafts + send log | ⬜ |
 | External message check, handover | ⬜ |
