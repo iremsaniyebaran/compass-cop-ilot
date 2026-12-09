@@ -66,7 +66,11 @@ class Context:
     # ------------------------------------------------------------------ sources
 
     def is_external_text(self, m: Message) -> bool:
-        return m.outbound and m.channel in EXTERNAL_TEXT_CHANNELS
+        """Elia text for the outside: sent (outbound) or a press/post/form not yet published (a draft)."""
+        if m.channel not in EXTERNAL_TEXT_CHANNELS:
+            return False
+        return m.outbound or (m.source_class is SourceClass.elia and m.channel is not Channel.email
+                              and m.conversation == "draft")
 
     def picture_sources(self) -> dict[str, SourceClass]:
         """message_id -> source class for picture building (external texts count as public)."""

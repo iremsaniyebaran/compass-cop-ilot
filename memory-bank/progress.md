@@ -16,8 +16,8 @@
 | 07 | Kim bilmeli, taslak, onay, gönderim kaydı, müşteri hatırlatması | C, B | [ ] kod hazır (aynı dal); taslaklar şablonla (LLM cilası kredi gelince) |
 | 08 | Yetkili talepleri, checkpoint işaretleme, kanal sinyali | C | [ ] kod hazır (`feat/08-09-obligations-api`, 06-07'nin üstünde); PR bekliyor |
 | 09 | Anlık görüntü API'si + replay | C | [ ] kod hazır (aynı dal); PR bekliyor |
-| 10 | Duvar görünümü: tablo + harita + uyarı kartları + replay | D | [ ] |
-| 11 | Kalan okuyucular (basın, sosyal, form, not) | B | [ ] |
+| 10 | Duvar görünümü: tablo + harita + uyarı kartları + replay | D | [ ] kod hazır, API'ye bağlı (`feat/10-11-wall-readers`); PR bekliyor |
+| 11 | Kalan okuyucular (basın, sosyal, form, not) | B | [ ] kod hazır (`feat/10-11-wall-readers`, 08-09'un üstünde); PR bekliyor |
 | 12 | Dış mesaj bekçisi + dış uyumsuzluk | B, C | [ ] |
 | 13 | "I just walked in" sayfası (devir notu) | B, C, D | [ ] |
 | 14 | Karne: 7 ölçü + bulgular dosyası | C, A | [ ] |
@@ -29,7 +29,7 @@
 | 20 | S2 + S3 kör çalıştırma | A | [ ] |
 | 21 | Teslim paketi: Docker Compose, on-prem notu, README testi | E | [ ] |
 
-**Şu an:** PR #7 (04–07) birleştirme bekliyor; 08+09 kodu hazır (`feat/08-09-obligations-api`). API kredisi gelince tam S1 çıkarımı ve değerlendirme; sonra 10 (Duvar). Önceden bitenler (şema, Teams okuyucu, güncellik, kaynak sınıfı, checkpoint, kanal sinyali, S1 anahtarı + değerlendirici): `changelog.md`.
+**Şu an:** PR #7 (04–07) ve #8 (08+09) birleştirme bekliyor; 10 + 11 kodu hazır (`feat/10-11-wall-readers`; Duvar mock onaylandı, API'ye bağlı). API kredisi gelince tam S1 çıkarımı ve değerlendirme. Önceden bitenler (şema, Teams okuyucu, güncellik, kaynak sınıfı, checkpoint, kanal sinyali, S1 anahtarı + değerlendirici): `changelog.md`.
 
 ---
 
@@ -115,16 +115,17 @@
 
 ### 10 Duvar görünümü
 **UI:** `/wall`: üst çubuk + "Do now" şeridi (en fazla 3 kart) + varlık tablosu + harita + sağda uyarı listesi + alt replay çubuğu (`productContext.md` → Duvar). Önce mock `Snapshot` ile.
-**Logic:** Snapshot'a bağlanır; karttaki kaynağa tıklayınca mesaj paneli; Approve/Edit/Reject `POST /api/actions`.
+**Logic:** Snapshot'a bağlanır; karttaki kaynağa tıklayınca mesaj paneli; Approve/Edit/Reject `POST /api/actions`. `/wall` API'yi okur, `/wall?mock=1` ekip yazımı mock'u (API'siz arayüz işi için).
 **Bitti sayılır:**
-- [ ] 1920×1080 ve 1280×800'de kaydırmadan "Do now" + harita görünüyor.
-- [ ] Varlık başına tek pin; renk durumla eşleşiyor.
-- [ ] Replay sırasında 16:57'de E40 kartı beliriyor.
+- [x] 1920×1080 ve 1280×800'de kaydırmadan "Do now" + harita görünüyor (mock ile; 375×812'de sıra Do now → uyarılar → harita → tablo).
+- [x] Varlık başına tek pin; renk durumla eşleşiyor (mock: out kırmızı, partial amber, in service yeşil; 150.71 17:28'de yeşile dönüyor).
+- [x] Replay sırasında 16:57'de E40 kartı beliriyor: gerçek S1 (elle çıkarılan mesajlar) + API ile 16:56'da yok, 16:57'de "Fire & rescue is working with old information" var; 17:02'den sonra "fire still waiting: Line earthed" (NL taslakla). Approve API'ye kaydediliyor; WebSocket replay 300×'te saniyede 5 dk.
+- Not: 16:57'de aynı anda IT, SOC, NCC, CCP, Main crisis room, CCC için de kırmızı "eski bilgi" kartı çıkıyor (16:11 Teams General'deki "not earthed" kanalın tüm üyelerine duyurulmuş sayılıyor). Çözüldü (kullanıcı kararı): kural 27'ye bayat ekip sınırı eklendi; S1 16:57'de 15 kart yerine 10, yanlış alarm 0/11, recall aynı.
 
 ### 11 Kalan okuyucular
 **Logic:** `ingest/press.py` (docx + html, `outbound=True`), `social.py` (social_media_export.csv, sms_broadcast_log.csv; `source_class=public` ya da Elia hesabıysa `outbound=True`), `forms.py` (NCCN docx), `notes.py`.
 **Bitti sayılır:**
-- [ ] Testler geçiyor; `python -m ingest.load S1` tüm kanalları sayıyor.
+- [x] Testler geçiyor (`tests/test_readers_public.py`, docx'ler test sırasında üretilir); `python -m ingest.load S1` tüm kanalları sayıyor: 552 mesaj (basın 9, sosyal 36, form 3, not 3). Yeni mesajların çıkarımı API kredisi bekliyor.
 
 ## Dilim 2 (Perşembe 15:00): Elia'nın bütün istekleri tamam
 

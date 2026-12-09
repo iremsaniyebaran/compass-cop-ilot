@@ -1,10 +1,18 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
+import { createBrowserRouter, RouterProvider } from 'react-router'
 import './styles/tokens.css'
 import App from './App.tsx'
+import WallRoute from './routes/WallRoute.tsx'
+
+// Routes: productContext.md -> Ekranlar. "/" becomes "Who are you?" in feature 15.
+const router = createBrowserRouter([
+  { path: '/', Component: App },
+  { path: '/wall', Component: WallRoute },
+])
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <App />
+    <RouterProvider router={router} />
   </StrictMode>,
 )

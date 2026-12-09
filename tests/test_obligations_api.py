@@ -88,6 +88,7 @@ def test_e40_late_notification_opens_at_1710_and_closes_at_1741():
     late = next(a for a in snap.alerts if a.kind == "late_notification" and a.id.endswith(":earthed:fire"))
     assert late.severity is Severity.red and late.title == "fire still waiting: Line earthed"
     assert "13 min" in late.what_changed and late.draft is not None
+    assert "(-)" not in late.draft.text and " no" in late.draft.text            # the old value the party had
     assert not any(a.kind == "stale_team" and a.id.endswith(":Fire & rescue") for a in snap.alerts)   # one card
     later = snapshot(e40(at(17, 45)), at(17, 45))
     assert not any(a.id.endswith(":earthed:fire") for a in later.alerts)
@@ -178,6 +179,11 @@ def test_api_actions_check_rights_and_record(client):
     assert client.post("/api/actions", json=draft_action).status_code == 403           # fire brigade: outside Elia
     draft_action["actor"] = {"name": "Admin", "cell": "Main crisis room", "level": 3}
     assert client.post("/api/actions", json=draft_action).json()["ok"]
+    after = client.get("/api/snapshot", params={"scenario": "S1", "at": "2027-01-19T17:10:00+01:00"}).json()["alerts"]
+    done = next(a for a in after if a["draft"] and a["draft"]["id"] == late["draft"]["id"])["draft"]
+    assert done["status"] == "approved" and done["approved_by"] == "Admin"
+    before = client.get("/api/snapshot", params={"scenario": "S1", "at": "2027-01-19T17:05:00+01:00"}).json()["alerts"]
+    assert all(a["draft"]["status"] == "proposed" for a in before if a["draft"])        # not yet decided then
     draft_action["target_id"] = "draft-unknown"
     assert client.post("/api/actions", json=draft_action).status_code == 404
 
@@ -198,3 +204,32 @@ def test_replay_streams_snapshots_until_the_end(client):
             except WebSocketDisconnect:
                 break
     assert times[0] == "16:00" and times[-1] == "17:41" and times == sorted(times)
+
+
+# ------------------------------------------------------------------ rule 27: no stale-team flood inside Elia
+
+
+def _teams(mid, t, sender, text, conversation="General"):
+    row = ROSTER[sender.lower()]
+    return Message(id=f"S1/{mid}", scenario="S1", channel=Channel.teams, sent_at=t, sender=sender,
+                   sender_cell=row["crisis_cell"], source_class=SOURCE[row["organisation"]],
+                   conversation=conversation, text=text, source_file="teams/mini")
+
+
+@pytest.mark.parametrize(("carl_says", "card"), [("Noted.", False), ("So 380.901 is not earthed.", True)])
+def test_internal_cell_that_only_heard_gets_no_card(carl_says, card):
+    rows = [
+        (_teams("t#0", at(16, 10), "Nora North", "380.901 is not earthed."),
+         [claim("380.901", "earthed", "no", "380.901 is not earthed")]),
+        (_teams("t#1", at(16, 12), "Carl Comms", carl_says),
+         [claim("380.901", "earthed", "no", "380.901 is not earthed")] if card else []),
+        (_teams("t#2", at(16, 57), "Ivo Infra", "380.901 earthed at both ends.", conversation="CCI"),
+         [claim("380.901", "earthed", "yes", "380.901 earthed at both ends")]),
+    ]
+    claims = []
+    for m, cs in rows:
+        claims += convert(ExtractionOut.model_validate({"claims": cs, "decisions": [], "questions": []}), m, GRID).claims
+    ctx = Context.build([m for m, _ in rows], claims, ROSTER)
+    alerts = snapshot(ScenarioData("S1", ctx, GRID), at(17, 0)).alerts
+    # CCC heard "not earthed" in the channel, is not on the 'earthed' notify list and decided nothing on it
+    assert any(a.kind == "stale_team" and a.id.endswith(":CCC") for a in alerts) is card

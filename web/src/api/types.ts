@@ -1,0 +1,146 @@
+// TypeScript mirror of core/schema.py (databaseSchema.md -> Snapshot). Change both together.
+export type Severity = 'red' | 'amber'
+export type ClaimKind = 'confirmed' | 'unconfirmed' | 'question'
+export type Score = 'high' | 'medium' | 'low'
+export type Freshness = 'current' | 'uncertain' | 'expired'
+export type ChannelHealth = 'online' | 'late' | 'down'
+export type DraftStatus = 'proposed' | 'approved' | 'edited' | 'rejected'
+export type SourceClass = 'elia' | 'authority' | 'partner' | 'world' | 'public'
+
+export type AssetState = {
+  asset_id: string
+  attribute: string
+  value: string
+  kind: ClaimKind
+  score: Score
+  score_reasons: string[]
+  freshness: Freshness
+  last_confirmed_at: string | null
+  last_confirmed_by: string | null
+  who_can_confirm: string | null
+  supporting_claim_ids: string[]
+  conflicting_claim_ids: string[]
+  as_of: string
+}
+
+export type Draft = {
+  id: string
+  to: string
+  lang: string
+  text: string
+  based_on_claim_ids: string[]
+  status: DraftStatus
+  approved_by: string | null
+  approved_at: string | null
+}
+
+export type Alert = {
+  id: string
+  kind: string
+  severity: Severity
+  title: string
+  what_changed: string
+  decision_at_risk: string | null
+  who_should_act: string | null
+  draft: Draft | null
+  evidence_message_ids: string[]
+  created_at: string
+}
+
+export type StepState = {
+  step_id: string
+  passed_at: string | null
+  evidence_message_ids: string[]
+  confirmed_by: string | null
+  notified: Record<string, string>
+}
+
+export type Incident = {
+  id: string
+  incident_type: string
+  asset_ids: string[]
+  opened_at: string
+  owner_cell: string
+  checklist: { incident_type: string; label: string; steps: { id: string; label: string }[] }
+  steps: StepState[]
+}
+
+export type Obligation = {
+  id: string
+  message_id: string
+  requester: string
+  source_class: SourceClass
+  request: string
+  owner_cell: string | null
+  due_at: string | null
+  opened_at: string
+  answered_at: string | null
+  answer_message_id: string | null
+}
+
+export type Question = {
+  id: string
+  text: string
+  asked_by: string[]
+  can_answer: string | null
+  asset_id: string | null
+  opened_at: string
+  closed_at: string | null
+}
+
+export type Snapshot = {
+  scenario: string
+  at: string
+  assets: AssetState[]
+  alerts: Alert[]
+  incidents: Incident[]
+  beliefs: unknown[]
+  obligations: Obligation[]
+  mismatches: unknown[]
+  channels: Record<string, ChannelHealth>
+  questions: Question[]
+}
+
+export type Message = {
+  id: string
+  scenario: string
+  channel: string
+  sent_at: string
+  sender: string
+  sender_role: string | null
+  sender_cell: string | null
+  sender_org: string | null
+  recipients: string[]
+  conversation: string | null
+  lang: string | null
+  text: string
+  outbound: boolean
+}
+
+export type ScenarioInfo = { id: string; label: string; date: string; start: string; end: string }
+
+export type GeoFeature = {
+  type: 'Feature'
+  geometry: { type: 'Point'; coordinates: [number, number] } | { type: 'LineString'; coordinates: [number, number][] }
+  properties: { asset_id: string; name: string | null; kv: number | null; status: string }
+}
+export type GeoJson = { type: 'FeatureCollection'; features: GeoFeature[] }
+
+export type Role = { level: 1 | 2 | 3; cell: string; name: string }
+
+export type DraftAction = 'approve_draft' | 'edit_draft' | 'reject_draft'
+
+/** Where the Wall gets its data: the mock (until the UI is approved) or the API. */
+export interface DataSource {
+  scenarios(): Promise<ScenarioInfo[]>
+  snapshot(scenario: string, at: string | null): Promise<Snapshot>
+  message(id: string): Promise<Message>
+  geo(scenario: string): Promise<GeoJson>
+  act(scenario: string, kind: DraftAction, draft: Draft, role: Role, at: string, text?: string): Promise<void>
+  /** Server-side replay: a Snapshot every second; returns a stop function. Mock: none (local clock). */
+  replay?(scenario: string, from: string, speed: number, onSnapshot: (s: Snapshot) => void, onEnd: (error?: string) => void): () => void
+  /** A message typed in during the demo (stored and read like any other; nothing is sent). */
+  live?(scenario: string, msg: LiveMessage): Promise<Message>
+}
+
+export type LiveMessage = { sender: string; sender_cell: string | null; text: string; at: string }

@@ -117,5 +117,6 @@ def test_s1_loads_every_text_channel():
     channels = {m.channel for m in msgs}
     assert {Channel.teams, Channel.whatsapp, Channel.email, Channel.call, Channel.transcript} <= channels
     assert all(m.sent_at.tzinfo is BRUSSELS for m in msgs)
-    assert all(m.sender_cell for m in msgs)                  # every sender resolved through the roster
+    # every sender resolved through the roster; public posts and staff SMS broadcasts have no cell (11)
+    assert all(m.sender_cell or m.source_class in (SourceClass.public, SourceClass.elia) for m in msgs)
     assert any(m.outbound for m in msgs)

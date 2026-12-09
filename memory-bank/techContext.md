@@ -171,6 +171,12 @@ Demo: ekip bilgisayarında `uvicorn` + `npm run build && npm run preview -- --ho
 - `anthropic` 2.x `httpx` değil `httpx2` kullanıyor; `fastapi.testclient` `httpx` ister: 09'da dev bağımlılığına eklendi (`pip install -e ".[dev]"`).
 - Mesaj id'lerinde `#` var (`S1/teams/General#34`): `/api/messages/...` çağrısında `%23` olarak kodlanmalı (`encodeURIComponent` parça parça).
 - Replay testleri `interval=0` ile beklemeden çalışır; gerçek replay 1 sn tik.
+- MapLibre 6 + Vite 8: worker yolu elle verilmezse "Worker failed to load" ve harita boş kalır. `import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url'` + `setWorkerUrl(workerUrl)` (`GridMap.tsx`). Varsayılan export yok: `import * as maplibregl from 'maplibre-gl'`.
+- MapLibre konteyner boyutu grid'le değişince kendini boyutlandırmaz (sadece pencere): `ResizeObserver` → `map.resize()` + yeniden `fitBounds` (`GridMap.tsx`).
+- Yeni Chromium'da `scrollIntoView` Promise döndürebilir: `useEffect(() => el.scrollIntoView())` kısa yazımı React'te "destroy is not a function" ile sayfayı düşürür; efekt gövdesini süslü parantezle yaz.
+- API kodunu değiştirince `uvicorn` (`--reload` olmadan) yeniden başlatılmalı; Vite modül önbelleği bozulursa (beyaz sayfa) dev sunucusunu yeniden başlat.
+- React StrictMode haritayı geliştirmede iki kez kurar: hazır olmayan haritaya bekleyen işler cleanup'ta temizlenmeli (`GridMap.tsx` → `pending`).
+- Build ~1,4 MB tek parça (MapLibre); uyarı zararsız, 15'te route bazlı `import()` ile bölünebilir.
 - Windows'ta `zoneinfo.ZoneInfo("Europe/Brussels")` `ZoneInfoNotFoundError` verir (IANA veritabanı yok, `tzdata` paketi bağımlılık değil). Her yerde `ingest.common.BRUSSELS` kullan.
 - `ingest/email.py` stdlib `email` ile aynı adı taşır: paket içinden `from email import ...` mutlak import'tur ve stdlib'i alır; dosyayı doğrudan `python ingest/email.py` diye çalıştırma.
 - react-router 8 Node ≥ 22.22 istiyor; daha eski Node'da `npm install` 7.x'e düşebilir (EBADENGINE). Node 24 kullan.

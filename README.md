@@ -97,12 +97,12 @@ Write `ingest/<channel>.py` with a `read(path, scenario, root) -> list[Message]`
 | "I just walked in" page | ⬜ |
 | Text readers (WhatsApp, Jabber, e-mail, call notes, transcripts) + scenario loader | ✅ |
 | Logging workbook + EECOMM readers (replay-safe: final statuses at their own time) | ✅ |
-| Other readers (press, social, forms, notes) | ⬜ |
+| Other readers (press, social, forms, notes) | ✅ |
 | Claude extraction + cache (slim model schema, refusal fallback, offline replay from cache) | ✅ code · ⬜ run on S1 |
 | Asset resolution + append-only ledger + state at a moment | ✅ |
 | Scores, conflicts, corrections, stale teams, outgoing-text check (feature 06) | ✅ |
 | Alert cards, who needs to know, drafts in the recipient's language, approvals, send log (feature 07) | ✅ (template drafts; model polish needs API credit) |
-| Table + map + replay | ⬜ |
+| Wall: Do now, table, map, alert cards, replay, live input (feature 10) | ✅ |
 | External message check, handover | ⬜ |
 | S1 answer key v0.1 (43 items) + evaluator | ✅ |
 | 7-metric scorecard (golden / blind) | ⬜ |
