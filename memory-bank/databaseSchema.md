@@ -1,0 +1,142 @@
+# databaseSchema: kayıt (ledger) ve yeni modeller
+
+Senaryo başına bir SQLite dosyası: `runs/<S>/ledger.sqlite` (gitignored). **Sadece ekleme:** satırlar güncellenmez, silinmez; düzeltme yeni satırdır (`Claim.is_correction`). Nesneler JSON olarak saklanır; sorgu için gereken alanlar ayrı sütun. Tek doğru şema `core/schema.py`; buradaki tablolar onun kaydıdır.
+
+## Model özeti
+```
+messages ─┬─< claims        (message_id)
+          ├─< decisions     (message_id)
+          └─< questions     (message_id … ilk soran)
+approvals   insan eylemleri (taslak onayı, adım teyidi, adım ekleme/onaylama)
+heartbeats  kanal / cihaz sinyalleri
+```
+
+## Şema kuralları
+- Zamanlar ISO 8601 metin, `+01:00` dahil; sıralama metin üzerinden doğru çalışır çünkü hepsi aynı ofsette (Ocak–Şubat, CET).
+- `json` sütunu Pydantic `model_dump_json()`; okuma `Model.model_validate_json()`.
+- Her tabloda UPDATE ve DELETE tetikleyiciyle reddedilir.
+
+## Migration (tam SQL, `core/ledger.py` bunu çalıştırır)
+```sql
+PRAGMA journal_mode = WAL;
+PRAGMA foreign_keys = ON;
+
+CREATE TABLE IF NOT EXISTS messages (
+  id          TEXT PRIMARY KEY,
+  scenario    TEXT NOT NULL,
+  channel     TEXT NOT NULL,
+  sent_at     TEXT NOT NULL,
+  sender_cell TEXT,
+  source_class TEXT,
+  outbound    INTEGER NOT NULL DEFAULT 0 CHECK (outbound IN (0, 1)),
+  json        TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS ix_messages_sent ON messages (scenario, sent_at);
+
+CREATE TABLE IF NOT EXISTS claims (
+  id          TEXT PRIMARY KEY,
+  message_id  TEXT NOT NULL REFERENCES messages (id),
+  asset_id    TEXT,
+  attribute   TEXT NOT NULL,
+  recorded_at TEXT NOT NULL,
+  json        TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS ix_claims_asset ON claims (asset_id, attribute, recorded_at);
+
+CREATE TABLE IF NOT EXISTS decisions (
+  id          TEXT PRIMARY KEY,
+  message_id  TEXT NOT NULL REFERENCES messages (id),
+  owner_cell  TEXT NOT NULL,
+  json        TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS questions (
+  id          TEXT PRIMARY KEY,
+  message_id  TEXT NOT NULL REFERENCES messages (id),
+  json        TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS approvals (
+  id          INTEGER PRIMARY KEY AUTOINCREMENT,
+  scenario    TEXT NOT NULL,
+  kind        TEXT NOT NULL CHECK (kind IN ('approve_draft','edit_draft','reject_draft','confirm_step','add_step','approve_step')),
+  target_id   TEXT NOT NULL,
+  actor_name  TEXT NOT NULL,
+  actor_cell  TEXT NOT NULL,
+  actor_level INTEGER NOT NULL CHECK (actor_level BETWEEN 1 AND 3),
+  at          TEXT NOT NULL,
+  payload     TEXT NOT NULL DEFAULT '{}'
+);
+CREATE INDEX IF NOT EXISTS ix_approvals_target ON approvals (scenario, target_id, at);
+
+CREATE TABLE IF NOT EXISTS heartbeats (
+  source      TEXT NOT NULL,
+  scenario    TEXT NOT NULL,
+  at          TEXT NOT NULL,
+  PRIMARY KEY (scenario, source, at)
+);
+
+CREATE TRIGGER IF NOT EXISTS messages_no_update  BEFORE UPDATE ON messages  BEGIN SELECT RAISE(ABORT, 'append-only'); END;
+CREATE TRIGGER IF NOT EXISTS messages_no_delete  BEFORE DELETE ON messages  BEGIN SELECT RAISE(ABORT, 'append-only'); END;
+CREATE TRIGGER IF NOT EXISTS claims_no_update    BEFORE UPDATE ON claims    BEGIN SELECT RAISE(ABORT, 'append-only'); END;
+CREATE TRIGGER IF NOT EXISTS claims_no_delete    BEFORE DELETE ON claims    BEGIN SELECT RAISE(ABORT, 'append-only'); END;
+CREATE TRIGGER IF NOT EXISTS decisions_no_update BEFORE UPDATE ON decisions BEGIN SELECT RAISE(ABORT, 'append-only'); END;
+CREATE TRIGGER IF NOT EXISTS decisions_no_delete BEFORE DELETE ON decisions BEGIN SELECT RAISE(ABORT, 'append-only'); END;
+CREATE TRIGGER IF NOT EXISTS questions_no_update BEFORE UPDATE ON questions BEGIN SELECT RAISE(ABORT, 'append-only'); END;
+CREATE TRIGGER IF NOT EXISTS questions_no_delete BEFORE DELETE ON questions BEGIN SELECT RAISE(ABORT, 'append-only'); END;
+CREATE TRIGGER IF NOT EXISTS approvals_no_update BEFORE UPDATE ON approvals BEGIN SELECT RAISE(ABORT, 'append-only'); END;
+CREATE TRIGGER IF NOT EXISTS approvals_no_delete BEFORE DELETE ON approvals BEGIN SELECT RAISE(ABORT, 'append-only'); END;
+CREATE TRIGGER IF NOT EXISTS heartbeats_no_update BEFORE UPDATE ON heartbeats BEGIN SELECT RAISE(ABORT, 'append-only'); END;
+CREATE TRIGGER IF NOT EXISTS heartbeats_no_delete BEFORE DELETE ON heartbeats BEGIN SELECT RAISE(ABORT, 'append-only'); END;
+```
+Tekrarlı kayıt: `INSERT OR IGNORE` (aynı id ikinci kez yazılmaz; pipeline yeniden çalışınca güvenli). Yeniden kurmak için `runs/<S>/ledger.sqlite` dosyası silinir ve pipeline baştan çalışır (silme dosya seviyesinde, tabloda değil).
+
+## `core/schema.py`'ye eklenecek modeller (özellik 07 ve 09; ekibe haber verilerek)
+```python
+class DraftStatus(str, Enum):
+    proposed = "proposed"; approved = "approved"; edited = "edited"; rejected = "rejected"
+
+class Draft(BaseModel):
+    id: str
+    to: str                      # alıcı taraf ya da hücre
+    lang: str                    # nl | fr | en (alıcının dili)
+    text: str
+    based_on_claim_ids: list[str]
+    status: DraftStatus = DraftStatus.proposed
+    approved_by: str | None = None
+    approved_at: datetime | None = None
+
+class Severity(str, Enum):
+    red = "red"; amber = "amber"
+
+class Alert(BaseModel):
+    id: str
+    kind: str                    # productContext.md → Alert.kind listesi
+    severity: Severity
+    title: str
+    what_changed: str
+    decision_at_risk: str | None = None
+    who_should_act: str | None = None
+    draft: Draft | None = None
+    evidence_message_ids: list[str]
+    created_at: datetime
+
+class Snapshot(BaseModel):
+    scenario: str
+    at: datetime
+    assets: list[AssetState]
+    alerts: list[Alert]          # sıralı: red önce, sonra en eski
+    incidents: list[Incident]
+    beliefs: list[Belief]
+    obligations: list[Obligation]
+    mismatches: list[ExternalMismatch]
+    channels: dict[str, ChannelHealth]
+    questions: list[Question]
+```
+TypeScript karşılığı `web/src/api/types.ts`'te elle yazılır; ikisi birlikte değişir.
+
+## Bilinen sınırlar
+- Tek süreç, tek yazar (pipeline); API okurken WAL modu yeterli.
+- Ofset sabit `+01:00` varsayımı yaz saatine geçen bir senaryoda bozulur (bu veri setinde yok).
+
+Doğrulandı (2026-12-09): migration Python `sqlite3` ile boş veritabanında çalıştırıldı; INSERT çalışıyor, UPDATE/DELETE "append-only" hatası veriyor, `INSERT OR IGNORE` tekrarı yutuyor, `approvals.kind` CHECK geçersiz değeri reddediyor.

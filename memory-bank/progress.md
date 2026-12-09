@@ -1,0 +1,198 @@
+# progress: yol haritası
+
+**Temel ilke:** Bir özellik ancak "Bitti sayılır" maddelerinin hepsi doğrulanınca `[x]` olur ve ana dala girer (kod `main`'de, test geçiyor, arayüzde görünüyor, S1'de doğru, README'de bir satır). Arayüz işi önce mock veriyle gösterilir. Bitmeyen iş kendi dalında kalır.
+**Numaralandırma:** Adımlara sadece "özellik NN" ile atıf yapılır. Kapsam planındaki "Dilim 0–3" sadece teslim saatleridir (aşağıdaki bölüm başlıkları), ayrı numara sistemi değildir.
+**Sahip harfleri:** A Veri + cevap anahtarı · B Okuyucular + Claude · C Kurallar + ölçüm · D Arayüz · E Anlatı + kalite. Kişi ↔ harf eşlemesi ekipte yapılır (`activeContext.md`).
+
+| NN | Özellik | Sahip | Durum |
+|---|---|---|---|
+| 00 | Kullanıcının hazırlıkları | herkes | [ ] |
+| 01 | İskelet: API + web + CI | C, D | [ ] |
+| 02 | Metin okuyucuları (WhatsApp, Jabber, e-posta, çağrı, transkript) | B | [ ] |
+| 03 | Excel kayıt defteri + EECOMM okuyucuları | A | [ ] |
+| 04 | Claude çıkarımı + önbellek | B | [ ] |
+| 05 | Kayıt (ledger) + varlık durumu | C | [ ] |
+| 06 | Etiket, puan, güncellik, çelişki, bayat ekip | C | [ ] |
+| 07 | Kim bilmeli, taslak, onay, gönderim kaydı, müşteri hatırlatması | C, B | [ ] |
+| 08 | Yetkili talepleri, checkpoint işaretleme, kanal sinyali | C | [ ] |
+| 09 | Anlık görüntü API'si + replay | C | [ ] |
+| 10 | Duvar görünümü: tablo + harita + uyarı kartları + replay | D | [ ] |
+| 11 | Kalan okuyucular (basın, sosyal, form, not) | B | [ ] |
+| 12 | Dış mesaj bekçisi + dış uyumsuzluk | B, C | [ ] |
+| 13 | "I just walked in" sayfası (devir notu) | B, C, D | [ ] |
+| 14 | Karne: 7 ölçü + bulgular dosyası | C, A | [ ] |
+| 15 | Rol seçimi, Hücre ve Telefon görünümleri, PWA | D | [ ] |
+| 16 | Cevap anahtarı tamam + 14:21 altın senaryo + not | A | [ ] |
+| 17 | Risk altındaki kararlar + karar-dakika | B, C | [ ] |
+| 18 | Kim ne biliyor (3 renk) | C, D | [ ] |
+| 19 | En az mesaj önerisi | C | [ ] |
+| 20 | S2 + S3 kör çalıştırma | A | [ ] |
+| 21 | Teslim paketi: Docker Compose, on-prem notu, README testi | E | [ ] |
+
+**Şu an:** 00 ve 01. 01 bitince 02, 03, 04 paralel başlar (farklı klasörler). Önceden bitenler (şema, Teams okuyucu, güncellik, kaynak sınıfı, checkpoint, kanal sinyali, S1 anahtarı + değerlendirici): `changelog.md`.
+
+---
+
+## Hazırlık
+
+### 00 Kullanıcının hazırlıkları (agent YAPAMAZ)
+- [ ] GitHub: ekip üyelerini `iremsaniyebaran/compass-cop-ilot` deposuna collaborator olarak ekle (İrem).
+- [ ] `main` koruması: Settings → Branches → kural: PR zorunlu, "Require status checks: ci" (özellik 01'den sonra). Not: GitHub Free'de private depoda dal koruması kapalı olabilir; o zaman kural ekip anlaşmasıyla uygulanır (agent zaten `main`'e push etmez).
+- [ ] Her ekip üyesi: Anthropic API anahtarını kendi `.env` dosyasına koyar (`.env.example`'dan kopyala) ya da `ant auth login` ile giriş yapar. Anahtar sohbete, koda, gruba yazılmaz.
+- [ ] Her ekip üyesi: Elia'nın zip'ini `data/` altına açar (`data/1_dataset_for_teams/...`, bkz. `data/README.md`).
+- [ ] Python 3.12 + Node 24 kurulu; `python -m venv .venv && pip install -e ".[dev]"`; `cd web && npm install` (01'den sonra).
+- [ ] İlk gün Elia mentoruna sorulacaklar (E): `docs/regulations.md` → Mentora sorulacaklar + S1-O05 doğrulaması + checkpoint listeleri gerçek prosedüre uyuyor mu.
+
+## Dilim 0 (Çarşamba 24:00): S1'de uçtan uca akış
+
+### 01 İskelet: API + web + CI
+**UI:** `web/` Vite + React + TS projesi; tek sayfa "COP-ilot is running" + API sağlık durumu (`GET /api/health` → `{"status":"ok"}`); `uiSystem.md` token'ları `web/src/styles/tokens.css`'te.
+**Logic:** `api/main.py` FastAPI uygulaması (`/api/health`, CORS sadece `http://localhost:5173`); `pyproject.toml`'a `api` paketi, `beautifulsoup4`, `ruff` eklenir; `.gitignore`'a `runs/`; `pyproject.toml` pytest `markers = ["dataset: needs Elia data in data/"]`; Vite proxy `/api` ve `/ws` → `http://localhost:8000`.
+**Bitti sayılır:**
+- [ ] `uvicorn api.main:app --reload` ve `npm run dev` birlikte çalışıyor; sayfada "API: ok".
+- [ ] `ruff check .` ve `pytest -q` temiz; `npm run lint` ve `npm run build` temiz.
+- [ ] `.github/workflows/ci.yml` `techContext.md`'deki haliyle eklendi; ilk PR'da CI yeşil.
+
+### 02 Metin okuyucuları
+**Logic:** `ingest/whatsapp.py`, `jabber.py`, `email.py`, `calls.py`, `transcripts.py`; her biri `read(path, scenario, root) -> list[Message]` (`ingest/teams.py` kalıbı); `ingest/load.py` → `load_scenario(scenario) -> list[Message]` tüm okuyucuları çalıştırır, roster ile zenginleştirir, `sent_at`'e göre sıralar. Model çağrısı yok.
+**Bitti sayılır:**
+- [ ] Her okuyucunun kendi yazdığımız fixture'la testi var (Elia metni kopyalanmaz).
+- [ ] `python -m ingest.load S1` mesaj sayısını kanal bazında yazar; hiçbir mesajın `sent_at`'i boş değil, saat dilimi Europe/Brussels.
+- [ ] `outbound` doğru: basın/partner/NCCN'e giden mesajlar `True`.
+
+### 03 Excel kayıt defteri + EECOMM okuyucuları
+**Logic:** `ingest/logging_xlsx.py` (ACTIES sekmesi → `Message` + `channel=logging`; olay sekmeleri; gizli satırlar okunur ve `conversation` sonuna ` (hidden)` eklenir); `ingest/eecomm.py` (PDF anlık görüntüleri; her hücre bölümünün önceki görüntüye göre **farkı** mesaj olur).
+**Bitti sayılır:**
+- [ ] Testler (kendi küçük xlsx/PDF fixture'larımızla) geçiyor.
+- [ ] S1'de ACTIES satırları mesaj olarak geliyor; aynı EECOMM bölümü değişmediyse yeni mesaj üretilmiyor.
+
+### 04 Claude çıkarımı + önbellek
+**Logic:** `core/extract.py` + `prompts/extract_claims.md`; mesaj başına bir çağrı, çıktı `ExtractionResult` (claims + decisions + questions); `evidence_span` mesajda birebir yoksa iddia atılır; önbellek `cache/<scenario>/<message_id_hash>_<prompt_hash>.json`; `python -m core.extract S1` tüm senaryoyu çıkarır (önbellekteyse API'ye gitmez). Kalıp: `techContext.md` → Claude.
+**Bitti sayılır:**
+- [ ] Önbellekten ikinci çalıştırma 0 API çağrısı yapar (sayaç yazdırılır).
+- [ ] Fixture testinde: aynı bilgi NL ve FR'de → aynı `asset_id` + `attribute` + `value`.
+- [ ] Reddetme (`stop_reason == "refusal"`) mesajı atlar ve `runs/<S>/extract_errors.jsonl`'e yazar; akış durmaz.
+
+### 05 Kayıt (ledger) + varlık durumu
+**Logic:** `core/ledger.py` (`databaseSchema.md`'deki SQLite şeması, sadece ekleme); `core/state.py` → `asset_states(claims, at) -> list[AssetState]` (t anına kadarki iddialardan); `core/pipeline.py` → `python -m core.pipeline S1` = yükle + çıkar + kaydet → `runs/S1/ledger.sqlite`.
+**Bitti sayılır:**
+- [ ] SQLite tetikleyicileri UPDATE ve DELETE'i reddediyor (test).
+- [ ] **Kontrol sorusu:** S1'de t=16:57'de 380.141'in `earthed` değeri `yes`.
+- [ ] Varlık adları `grid/stations.csv` / `circuits.csv` + `config/regions.json` eş adlarıyla eşleniyor; eşlenemeyen iddia `asset_id=None` ("unmapped").
+
+## Dilim 1 (Perşembe 11:00): Elia'nın çekirdek istekleri
+
+### 06 Etiket, puan, güncellik, çelişki, bayat ekip
+**Logic:** `core/score.py` (`systemPatterns.md` → Puan), `core/conflict.py` (aynı varlık + özellik, farklı değer, ikisi de güncel; aynı değer başka dilde çelişki değil), bayat ekip = bir hücrenin son mesajı geçersiz (`expired`) bir değere dayanıyor. Düşük kesinlikli çıkarım kırmızı uyarı üretmez, `Question` açar.
+**Bitti sayılır:**
+- [ ] 14:21 altın örneği (özellik 16'daki fixture) beklenen 5 çıktıyı veriyor.
+- [ ] S1'de 38.000/83.000 çelişki olarak, 2,8/1,9 GW düzeltme olarak işaretleniyor.
+- [ ] `sim.evaluate` yanlış alarm tuzaklarından hiçbiri tetiklenmiyor.
+
+### 07 Kim bilmeli, taslak, onay, gönderim kaydı, müşteri hatırlatması
+**Logic:** `align/who_needs.py` (bölge profili + olay türü + checkpoint `notify`); `align/drafts.py` + `prompts/draft_message.md` (alıcının dilinde, sadece teyitli iddialardan); onaylar `approvals` tablosuna (kim, ne zaman); gönderim kaydı = veri setindeki giden mesajlar + onaylanan taslaklar; durum teyitli olunca ilgili DSO/şebeke kullanıcısı için "Call back" kartı.
+**Bitti sayılır:**
+- [ ] Her uyarı kartı `Alert` yapısında (ne değişti, risk altındaki karar, kim yapmalı, taslak).
+- [ ] Onaylanmamış taslak gönderim kaydında görünmez; reddedilen taslak kaybolmaz, kayıtta "rejected".
+- [ ] Taslak metni NL alıcıya NL, FR alıcıya FR.
+
+### 08 Yetkili talepleri, checkpoint işaretleme, kanal sinyali
+**Logic:** `align/obligations.py` (yetkili sınıfındaki talep → `Obligation`, `config/freshness.json` `cadence_requests` ile süre); `align/incidents.py` (iddialardan olay türü + aşama işaretleme, `core/checkpoints.py` kuralları); `sim/heartbeats.py` (veri setinde sinyal yok: her kanal için 5 dk'da bir sentetik sinyal; S3'te Teams 11:20–14:05 arası sinyal yok).
+**Bitti sayılır:**
+- [ ] S1 E40: 17:10'da "fire" için geciken bildirim uyarısı var; 17:41'de kapanıyor.
+- [ ] FOD Economie'nin 30 dk ritmi kaçınca uyarı çıkıyor.
+- [ ] S3'te 11:30'da Teams "down".
+
+### 09 Anlık görüntü API'si + replay
+**Logic:** `api/` → `productContext.md` → API tablosundaki tüm uçlar; `Snapshot` modeli `core/schema.py`'ye eklenir (ekibe haber ver); WebSocket replay sunucu saatini ilerletir ve her tikte `Snapshot` yollar.
+**Bitti sayılır:**
+- [ ] `GET /api/snapshot?scenario=S1&at=2027-01-19T16:57:00+01:00` < 1 sn döner (önbellekli çıkarımla).
+- [ ] `/ws/replay` hız 60 ile S1'i ~7,5 dakikada bitiriyor.
+- [ ] API testleri (`fastapi.testclient`) geçiyor.
+
+### 10 Duvar görünümü
+**UI:** `/wall`: üst çubuk + "Do now" şeridi (en fazla 3 kart) + varlık tablosu + harita + sağda uyarı listesi + alt replay çubuğu (`productContext.md` → Duvar). Önce mock `Snapshot` ile.
+**Logic:** Snapshot'a bağlanır; karttaki kaynağa tıklayınca mesaj paneli; Approve/Edit/Reject `POST /api/actions`.
+**Bitti sayılır:**
+- [ ] 1920×1080 ve 1280×800'de kaydırmadan "Do now" + harita görünüyor.
+- [ ] Varlık başına tek pin; renk durumla eşleşiyor.
+- [ ] Replay sırasında 16:57'de E40 kartı beliriyor.
+
+### 11 Kalan okuyucular
+**Logic:** `ingest/press.py` (docx + html, `outbound=True`), `social.py` (social_media_export.csv, sms_broadcast_log.csv; `source_class=public` ya da Elia hesabıysa `outbound=True`), `forms.py` (NCCN docx), `notes.py`.
+**Bitti sayılır:**
+- [ ] Testler geçiyor; `python -m ingest.load S1` tüm kanalları sayıyor.
+
+## Dilim 2 (Perşembe 15:00): Elia'nın bütün istekleri tamam
+
+### 12 Dış mesaj bekçisi + dış uyumsuzluk
+**Logic:** `align/outbound_check.py`: her `outbound` mesajın iddiaları o anki tabloyla karşılaştırılır; çelişen cümle → kırmızı + kaynak; dış tarafın yanlış beyanı → `ExternalMismatch` + düzeltme taslağı; dayandığı iddia sonradan geçersiz olan dış açıklama → "update needed".
+**Bitti sayılır:**
+- [ ] S1: 15:02 EN açıklaması ve 17:00 güncellemesi 2,8 GW yüzünden işaretleniyor; NCCN 18:05 "tranche 7" uyumsuzluğu yakalanıyor.
+
+### 13 "I just walked in" sayfası
+**UI:** `/catchup` (`productContext.md` → Yeni geldim).
+**Logic:** `align/catchup.py` → `CatchUp`; durum cümleleri `prompts/catchup.md` ile ama sadece kaynaklı iddialardan; her satırda kaynak.
+**Bitti sayılır:**
+- [ ] S1 21:00'de sayfa tek ekranda; her satırın kaynağı açılıyor; açık işler sahipleriyle.
+
+### 14 Karne
+**UI:** `/scorecard`: 7 ölçü + karar-dakika, S1 / S2 / S3 sütunları.
+**Logic:** `core/pipeline.py` `runs/<S>/findings.json` yazar (`sim/evaluate.py` biçimi); `align/metrics.py` 7 ölçüyü hesaplar.
+**Bitti sayılır:**
+- [ ] `python -m sim.evaluate S1 runs/S1/findings.json` çalışıyor; sonuç karnede aynı.
+
+### 15 Rol seçimi, Hücre ve Telefon görünümleri, PWA
+**UI:** `/` "Who are you?", `/cell/:cellId`, `/phone` (`productContext.md`); `vite-plugin-pwa` ile kurulabilir; son `Snapshot` çevrimdışı gösterilir.
+**Bitti sayılır:**
+- [ ] 375×812'de Telefon görünümü kaydırmasız ilk kartı gösteriyor.
+- [ ] Ağ kesikken sayfa açılıyor ve "Offline – showing 16:57" şeridi çıkıyor.
+- [ ] Telefonda "Ana ekrana ekle" ile kuruluyor (Chrome Android'de denendi).
+
+### 16 Cevap anahtarı tamam + altın senaryo
+**Logic:** `sim/answer_keys/S1.json` v1.0 (A gözden geçirir; S1-O05 mentorla teyit); `tests/fixtures/golden_1421/` PDF'teki 14:21 örneği (kendi yazdığımız 4 mesaj); `docs/how-we-built.md` (nasıl yaptık notu).
+**Bitti sayılır:**
+- [ ] Altın senaryo testi beklenen 5 çıktıyı doğruluyor.
+
+## Dilim 3 (Perşembe 20:00): farkımız (her biri ya bütün ya hiç)
+
+### 17 Risk altındaki kararlar + karar-dakika
+**Logic:** Kararlar mesajlardan + ACTIES'ten (`DecisionKind`); `depends_on` karar anındaki durumdan kuralla; dayanak değişince `at_risk_since`; karar-dakika = (güncellendiği an − dayanağın değiştiği an).
+**Bitti sayılır:**
+- [ ] S1 E40 kararı 44 dk; karnede araçsız/araçlı karar-dakika.
+
+### 18 Kim ne biliyor
+**UI:** Duvar ve Hücre'de her hücre × kritik bilgi için gri / sarı / yeşil; detay panelinde 5 seviye (`Level`).
+**Bitti sayılır:**
+- [ ] S1 19:22'de ORES/CC-Sud Arlon–Bastogne için sarı/gri, 19:41'den sonra yeşil.
+
+### 19 En az mesaj önerisi
+**Logic:** `align/minimal.py` greedy set cover: farkları kapatan en az mesaj; "N gaps, M messages" + her mesaj taslağıyla; onaylanınca düğümler yeşil.
+**Bitti sayılır:**
+- [ ] Testte bilinen küçük örnekte optimuma eşit sonuç.
+
+### 20 S2 + S3 kör çalıştırma
+**Logic:** Perşembe 20:00'de bir kez çalıştırılır; sonuç olduğu gibi karneye; kod S2/S3'e bakılarak değiştirilmez.
+**Bitti sayılır:**
+- [ ] `runs/S2`, `runs/S3` bulguları ve karne sütunları dolu; `changelog.md`'ye sonuç satırı.
+
+## Teslim (Perşembe 22:00 özellik dondurma → Cuma 09:00)
+
+### 21 Teslim paketi
+**Logic:** `docker-compose.yml` (api + web, tek komut; Docker ekipte birinin makinesinde denenir); `docs/on-prem.md` (değiştirilebilir model katmanı, önbellekten internetsiz replay, veri Elia'dan çıkmaz); README'yi ekip dışından biri temiz makinede dener; pitch, yedek video, 2 kronometreli prova (E, elle).
+**Bitti sayılır:**
+- [ ] Temiz klonla README adımları çalışıyor.
+- [ ] Challenge PDF'indeki 21 satırın hepsi ✓ (`docs/COP-ilot kapsam plani v2.pdf` Bölüm 1 tablosu).
+
+## Geride kalırsak: kesme sırası (her biri bütünüyle çıkar)
+1. Soy ağacı görünümü → çelişki kartındaki iki cümle yeter.
+2. 19 En az mesaj → risk altındaki her karar için tek taslak.
+3. 18 Kim ne biliyor → sadece "bayat bilgiyle çalışan hücreler" listesi (06 karşılıyor).
+4. Canlı mesaj girişi → kayıtlı replay + yedek video.
+Asla kesilmez: 01–16, 17.
+
+## Sonraki sürüm adayları
+Teams sekmesi; senaryo üreteci; gerçek giriş (Entra ID); REMIT/IIP yayınlarını `regulatory` kanalı olarak okumak; tatbikat modu.
+
+## Değişiklik Günlüğü
+Ayrı dosyada: `memory-bank/changelog.md`.

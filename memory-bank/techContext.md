@@ -1,0 +1,169 @@
+# techContext: teknik bağlam
+
+**Sürümler kontrol tarihi: 2026-12-09** (`pip index versions`, `npm view`, `create-vite` React-TS şablonu).
+
+## Ortam
+- Python 3.12 (ekipte 3.12.6 denendi), venv `.venv`, `pip install -e ".[dev]"`.
+- Node 24 (24.15.0) + npm 11.
+- Windows'ta Git Bash ya da PowerShell; komutlar ikisinde de aynı (aşağıda).
+- Docker isteğe bağlı (özellik 21); İrem'in makinesinde yok.
+
+## Stack: çalışma zamanı
+| Paket | Sürüm | Amaç |
+|---|---|---|
+| pydantic | 2.14 | şema (`core/schema.py`) |
+| fastapi | 0.166 | API + WebSocket |
+| uvicorn[standard] | 0.56 | sunucu |
+| anthropic | 2.18+ (son 2.19.0) | Claude çağrıları |
+| openpyxl | 3.1.5 | Excel kayıt defteri |
+| pymupdf | 2.2 | EECOMM PDF |
+| python-docx | 1.2.0 | basın, NCCN formu |
+| beautifulsoup4 | 4.15 | basın html (özellik 01'de eklenir) |
+| python-dotenv | 1.2 | `.env` |
+| react / react-dom | 19.3.1 | arayüz |
+| react-router | 8.5.3 | route'lar |
+| maplibre-gl | 6.21.0 | harita |
+| vite-plugin-pwa | 2.0.0 | kurulabilir uygulama (Vite 8 destekli) |
+| @fontsource/ibm-plex-sans, @fontsource/ibm-plex-mono | 5.3 | yazı tipleri pakette (internetsiz çalışır) |
+
+## Stack: geliştirme
+| Paket | Sürüm | Amaç |
+|---|---|---|
+| pytest | 9.2 | test |
+| ruff | 0.17 | Python lint (özellik 01'de eklenir) |
+| vite | 8.4 | geliştirme sunucusu, build |
+| @vitejs/plugin-react | 6.3 | |
+| typescript | ~7.0.2 | `tsc -b` |
+| oxlint | 1.94 | web lint (create-vite şablonunun seçimi) |
+| @types/react, @types/react-dom, @types/node | şablondaki | |
+
+**Bilerek kullanılmayanlar:** OR-Tools, LangChain, ORM (SQLAlchemy), CSS framework (Tailwind/MUI), state kütüphanesi (Redux/Zustand: React state + fetch yeter), blockchain.
+
+## Env değişkenleri (sadece isimler)
+| İsim | Nerede | Not |
+|---|---|---|
+| `ANTHROPIC_API_KEY` | sunucu `.env` | **asla** web'e girmez. Alternatif: `ant auth login` (anahtarsız) |
+| `COPILOT_MODEL` | sunucu | varsayılan `claude-opus-5-5` |
+| `COPILOT_DATA_DIR` | sunucu | varsayılan `data/1_dataset_for_teams` |
+| `COPILOT_EFFORT` | sunucu | çıkarım için `low` (S1'de ölçmeden yükseltme) |
+Web tarafında env yok; API adresi Vite proxy ile.
+
+## Komutlar
+| Komut | Ne yapar |
+|---|---|
+| `pip install -e ".[dev]"` | Python bağımlılıkları |
+| `pytest -q` | testler |
+| `ruff check .` | lint |
+| `python -m ingest.load S1` | okuyucuları çalıştır, kanal sayıları |
+| `python -m core.extract S1` | çıkarım (önbellekli) |
+| `python -m core.pipeline S1` | yükle + çıkar + ledger + `runs/S1/findings.json` |
+| `python -m sim.evaluate S1 runs/S1/findings.json` | kendi anahtarımıza göre puan |
+| `uvicorn api.main:app --reload --port 8000` | API |
+| `cd web && npm install && npm run dev` | arayüz `http://localhost:5173` |
+| `cd web && npm run lint && npm run build` | web lint + build |
+
+## Kurulum sırası
+01: `api/`, `web/` (`npm create vite@latest web -- --template react-ts`, sonra `react-router`, `maplibre-gl`, `vite-plugin-pwa`, `@fontsource/ibm-plex-sans`, `@fontsource/ibm-plex-mono`), `ruff`, `beautifulsoup4`, CI. 04: Claude. 10: MapLibre. 15: PWA.
+
+## Veri seti ve değerlendirme
+- Yer: `data/1_dataset_for_teams/` (gitignored, sadece katılımcılar). Senaryolar: S1 kış fırtınası 2027-01-19 13:45–21:00 (**altın**: geliştirme ve kendi anahtarımız), S2 380 kV trafo yangını 2027-02-11 07:35–13:00 ve S3 siber + sabotaj 2027-02-25 08:50–16:30 (**kör**: bir kez çalıştırılır, olduğu gibi raporlanır).
+- Kanallar: `eecomm/` PDF, `logging/Crisis_Logging_*.xlsx`, `teams/*.json`, `whatsapp/*.txt`, `jabber/`, `email/*.eml`, `calls/*.txt`, `transcripts/*.txt`, `press/` (docx, html), `social/` (csv), `forms/` (NCCN docx), `notes/`, `roster_crisis_contacts.csv`. Şebeke: `grid/stations.csv`, `grid/circuits.csv`, `grid/Belgium_synthetic_named.geo.json`.
+- Mesaj id ve `source_file` veri setindeki göreli yolu korur (`teams/General.json`, `calls/1741_call_CCNO_to_Fire_rescue.txt`) ki bulgular anahtarla eşleşsin.
+- Değerlendirme: `sim/answer_keys/S1.json` (43 madde, 7 kategori; resmi anahtar jüride). Her birleştirmeden sonra `python -m sim.evaluate S1 runs/S1/findings.json`; recall düşmemeli. Araçsız S1 karar-dakika tabanı: 689.
+- S1 kanıtları (demo): E40 hattı 16:57 topraklandı, itfaiye 17:41'de öğrendi (44 dk); 38.000 ↔ 83.000 müşteri (16:52 telefonda yanlış duyuldu, 17:20 haber sitesi); açık deniz kaybı 2,8 → 1,9 GW (15:05 düzeltme, dışarıda 20:14'e kadar eski); NCCN 18:05 "tranche 7 activated" (yanlış, 18:32 düzeltme); ORES 19:22'de Arlon–Bastogne'u hâlâ kapalı sanıyor (18:48'den beri açık, 19:41'de bilgilendirildi); FOD Economie 30 dk güncelleme ritmi istiyor.
+
+## Kütüphane kalıpları
+
+### Claude çıkarımı (`core/extract.py`)
+Yapılandırılmış çıktı Pydantic modeline bağlı (`messages.parse`). Sabit önek (talimat + şema + varlık listesi) `system` bloğunda önbelleklenir; mesaj sonda (değişken kısım). Düşünme Opus 5.5'te kapatılamaz; derinlik `effort` ile.
+```python
+import anthropic, os
+from pydantic import BaseModel
+from core.schema import Claim, Decision, Question
+
+class ExtractionResult(BaseModel):
+    claims: list[Claim]
+    decisions: list[Decision]
+    questions: list[Question]
+
+client = anthropic.Anthropic()          # ANTHROPIC_API_KEY ya da `ant auth login`
+SYSTEM = [{"type": "text", "text": PROMPT + ASSET_LIST,      # sabit; içinde saat/uuid yok
+           "cache_control": {"type": "ephemeral"}}]
+
+def extract(msg) -> ExtractionResult | None:
+    r = client.messages.parse(
+        model=os.getenv("COPILOT_MODEL", "claude-opus-5-5"),
+        max_tokens=16000,
+        system=SYSTEM,
+        output_config={"effort": os.getenv("COPILOT_EFFORT", "low")},
+        messages=[{"role": "user", "content": msg.model_dump_json()}],
+        output_format=ExtractionResult,
+    )
+    if r.stop_reason == "refusal":       # stop_details.category'yi logla, mesajı atla
+        return None
+    return r.parsed_output              # sonra: evidence_span ⊂ msg.text kontrolü
+```
+Tuzaklar: `budget_tokens` ve `thinking={"type":"disabled"}` Opus 5.5'te 400 verir. `tool_choice` any/tool 400 verir (yapılandırılmış çıktı kullan). Assistant prefill yok. Önbellek isabeti `r.usage.cache_read_input_tokens` ile kontrol edilir; sistem metnine zaman/uuid koyma. Hata yakalama sırası: `RateLimitError` → `APIStatusError` → `APIConnectionError` (SDK zaten 2 kez yeniden dener).
+
+### FastAPI WebSocket replay (`api/replay.py`)
+```python
+@app.websocket("/ws/replay")
+async def replay(ws: WebSocket, scenario: str, speed: int = 60, start: datetime | None = None):
+    await ws.accept()
+    t = start or scenario_start(scenario)
+    while t <= scenario_end(scenario):
+        await ws.send_text(snapshot(scenario, t).model_dump_json())
+        await asyncio.sleep(1); t += timedelta(seconds=speed)
+```
+(`from` Python'da ayrılmış kelime: sorgu parametresi `Query(alias="from")` ile.)
+
+### MapLibre (`web/src/components/GridMap.tsx`)
+Arka plan harita karosu **yok** (internetsiz çalışsın): stil sadece `background` katmanı + `/api/geo` kaynağı; istasyonlar `circle`, devreler `line`; renk `match ["get","status"]` ile token renkleri. `import "maplibre-gl/dist/maplibre-gl.css"`.
+
+### PWA (`web/vite.config.ts`)
+`VitePWA({ registerType: "autoUpdate", manifest: { name: "COP-ilot", short_name: "COP-ilot", theme_color: "#0E1116", background_color: "#0E1116", display: "standalone", icons: [192, 512 png] } })`. Son `Snapshot` `localStorage["copilot.lastSnapshot"]`'ta; ağ yoksa ondan gösterilir.
+
+## CI (`.github/workflows/ci.yml`, özellik 01'de eklenir)
+```yaml
+name: ci
+on:
+  pull_request:
+  push:
+    branches: [main]
+jobs:
+  python:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -e ".[dev]"
+      - run: ruff check .
+      - run: pytest -q -m "not dataset"
+  web:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run build
+```
+CI'da API anahtarı ve Elia verisi yok: model çağıran ve veri seti isteyen testler `dataset` işaretli ve atlanır. `pyproject.toml` → `[tool.pytest.ini_options] markers = ["dataset: needs Elia data in data/"]`.
+
+## Yayın
+Demo: ekip bilgisayarında `uvicorn` + `npm run build && npm run preview -- --host` (jüri aynı Wi-Fi'de QR ile açar). Elia için: `docker compose up` (özellik 21), model katmanı değiştirilebilir, önbellekten internetsiz replay.
+
+## Bilinen tuzaklar
+- Windows konsolu cp1254: Python'da `print` ile ok/özel karakter basınca `UnicodeEncodeError` → `python -X utf8` ya da `PYTHONUTF8=1`.
+- Git satır sonu: `.gitattributes` `eol=lf`; uyarılar zararsız.
+- Excel'de gizli satırlar ve sekme renkleri anlam taşır; `openpyxl` `row_dimensions[i].hidden` ile okunur.
+- EECOMM her anlık görüntüde bölümün tamamını yeniden yazar; fark alınmazsa aynı bilgi tekrar tekrar "yeni" görünür.
