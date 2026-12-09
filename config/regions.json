@@ -1,0 +1,11 @@
+{
+  "_comment": "Region profile: who needs to know, and in which language. Rules read this file; edit here, not in code. Verify with the Elia mentor.",
+  "Flanders": {"lang": "nl", "dso": ["Fluvius"], "elia_cell": "CCNO"},
+  "Wallonia": {"lang": "fr", "dso": ["ORES", "RESA"], "elia_cell": "CC-Sud"},
+  "Brussels Capital": {"lang": "nl+fr", "dso": ["Sibelga"], "elia_cell": "CCNO"},
+  "_cross_border": {"Luxembourg": {"lang": "fr", "dso": ["Creos"]}},
+  "_aliases": {
+    "Namen": "Namur", "Luik": "Liège", "Bergen": "Mons", "Antwerpen": "Anvers",
+    "Doornik": "Tournai", "Brussel": "Bruxelles", "Henegouwen": "Hainaut"
+  }
+}

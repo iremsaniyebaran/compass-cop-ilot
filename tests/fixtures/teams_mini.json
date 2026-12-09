@@ -1,0 +1,10 @@
+{
+  "label": "[TEST FIXTURE - written by the team, not Elia data]",
+  "team": "Test team",
+  "channel": "TEST - CCP-CCI",
+  "messages": [
+    {"id": "1", "createdDateTime": "2027-01-19T14:05:00+01:00", "from": {"user": {"displayName": "Alex Test"}}, "body": {"contentType": "text", "content": "Substation B is back in service."}},
+    {"id": "2", "createdDateTime": "2027-01-19T14:10:00+01:00", "from": {"user": {"displayName": "Sam Field"}}, "body": {"contentType": "text", "content": "On our way to B to isolate."}},
+    {"id": "3", "createdDateTime": "2027-01-19T14:11:00+01:00", "from": {"user": {"displayName": "Sam Field"}}, "body": {"contentType": "text", "content": "   "}}
+  ]
+}

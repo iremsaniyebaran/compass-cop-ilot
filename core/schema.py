@@ -1,0 +1,205 @@
+"""COP-ilot data contract.
+
+Single source of truth for every lane (ingest, core, align, web).
+Change it only after telling the team: every other module depends on it.
+
+Three layers:
+  1. Fact      -> Claim, Asset            (what is true now, with source)
+  2. Belief    -> Belief                  (which cell believes what, with evidence)
+  3. Decision  -> Decision                (which decisions/promises rest on which facts)
+Plus: Question (open questions queue) and AlignmentAction (suggested messages).
+"""
+
+from __future__ import annotations
+
+from datetime import datetime
+from enum import Enum, IntEnum
+
+from pydantic import BaseModel, Field
+
+
+# ---------------------------------------------------------------- messages
+
+
+class Channel(str, Enum):
+    teams = "teams"
+    whatsapp = "whatsapp"
+    jabber = "jabber"
+    email = "email"
+    call = "call"                # call notes written by secretaries
+    transcript = "transcript"    # speech-to-text of briefing rounds
+    logging = "logging"          # crisis logging workbook (xlsx)
+    eecomm = "eecomm"            # crisis tool snapshots (pdf)
+    press = "press"              # press releases / news articles
+    social = "social"            # social media + SMS broadcast
+    form = "form"                # NCCN notification forms
+    note = "note"                # whiteboard / post-its
+    live = "live"                # typed in during the demo
+
+
+class Message(BaseModel):
+    """One raw item from any channel, normalised. Never edited after ingest."""
+
+    id: str                                  # stable: "<scenario>/<channel>/<file>#<n>"
+    scenario: str                            # e.g. "S1"
+    channel: Channel
+    sent_at: datetime                        # Europe/Brussels, tz-aware
+    sender: str                              # name as written in the source
+    sender_role: str | None = None           # resolved from roster
+    sender_cell: str | None = None           # CCP, CCI, CCC, CCNO, CC-Sud, Main crisis room, external...
+    recipients: list[str] = Field(default_factory=list)
+    conversation: str | None = None          # channel / group / thread name
+    lang: str | None = None                  # nl | fr | en
+    text: str
+    source_file: str                         # relative path inside the dataset
+    outbound: bool = False                   # leaves Elia (press, partner, customer, NCCN)
+
+
+# ---------------------------------------------------------------- facts
+
+
+class ClaimKind(str, Enum):
+    confirmed = "confirmed"
+    unconfirmed = "unconfirmed"
+    question = "question"
+
+
+class Assertion(str, Enum):
+    explicit = "explicit"        # "B is out"
+    inferred = "inferred"        # "we are going to B to isolate" -> believes B is out
+
+
+class Certainty(str, Enum):
+    high = "high"
+    low = "low"
+
+
+class Asset(BaseModel):
+    """Grid element, resolved against grid/stations.csv and grid/circuits.csv."""
+
+    id: str                                  # circuit_id ("380.141") or site_id ("S0267")
+    kind: str                                # circuit | substation | system | area | other
+    name: str                                # display name
+    aliases: list[str] = Field(default_factory=list)
+    kv: int | None = None
+    region: str | None = None                # Flanders | Wallonia | Brussels Capital | ...
+    lon: float | None = None
+    lat: float | None = None
+
+
+class Claim(BaseModel):
+    """One atomic statement extracted from one message. Append-only."""
+
+    id: str
+    message_id: str
+    asset_id: str | None                     # None if not resolvable (shown as 'unmapped')
+    attribute: str                           # status | earthed | customers_off | loss_mw | eta | ...
+    value: str
+    unit: str | None = None
+    kind: ClaimKind
+    assertion: Assertion = Assertion.explicit
+    certainty: Certainty = Certainty.high
+    valid_from: datetime | None = None       # when it became true in the world
+    recorded_at: datetime                    # when the message was sent
+    derived_from_message_id: str | None = None  # relayed / quoted from another message
+    evidence_span: str                       # exact substring of the message text
+    extractor: str = "claude"                # claude | rule | manual
+
+
+class Score(str, Enum):
+    high = "high"
+    medium = "medium"
+    low = "low"
+
+
+class AssetState(BaseModel):
+    """Computed by rules (core/), never by the model."""
+
+    asset_id: str
+    attribute: str
+    value: str
+    kind: ClaimKind
+    score: Score
+    score_reasons: list[str]
+    supporting_claim_ids: list[str]
+    conflicting_claim_ids: list[str] = Field(default_factory=list)
+    as_of: datetime
+
+
+# ---------------------------------------------------------------- beliefs
+
+
+class Level(IntEnum):
+    unaware = 0
+    told = 1
+    seen = 2
+    confirmed = 3
+    common = 4
+
+
+class Belief(BaseModel):
+    cell: str
+    asset_id: str
+    attribute: str
+    value: str
+    level: Level
+    evidence_message_ids: list[str]
+    as_of: datetime
+
+
+# ---------------------------------------------------------------- decisions
+
+
+class DecisionKind(str, Enum):
+    dispatch = "dispatch"            # team sent somewhere
+    external_text = "external_text"  # press release, tweet, NCCN form
+    promise = "promise"              # told to a customer / partner / authority
+    operation = "operation"          # switching, load shedding plan, import request
+
+
+class DecisionStatus(str, Enum):
+    active = "active"
+    at_risk = "at_risk"
+    resolved = "resolved"
+
+
+class Decision(BaseModel):
+    id: str
+    message_id: str
+    owner_cell: str
+    kind: DecisionKind
+    summary: str
+    depends_on: list[tuple[str, str, str]]   # (asset_id, attribute, value at decision time) - set by rules
+    external: bool = False
+    status: DecisionStatus = DecisionStatus.active
+    at_risk_since: datetime | None = None
+    resolved_at: datetime | None = None
+
+
+# ---------------------------------------------------------------- queue + actions
+
+
+class Question(BaseModel):
+    id: str
+    text: str
+    asked_by: list[str]                      # cells waiting for the answer
+    can_answer: str | None                   # cell that can resolve it
+    asset_id: str | None = None
+    unblocks_decision_ids: list[str] = Field(default_factory=list)
+    opened_at: datetime
+    closed_at: datetime | None = None
+
+
+class AlignmentAction(BaseModel):
+    """Suggested message. A human approves; the system never sends on its own."""
+
+    id: str
+    from_cell: str
+    to: str                                  # cell, partner, or "briefing"
+    lang: str
+    claim_ids: list[str]
+    draft_text: str
+    closes_gaps: list[str]                   # belief / decision ids it fixes
+    weight: float                            # consequence of not knowing
+    approved_by: str | None = None
+    sent_at: datetime | None = None

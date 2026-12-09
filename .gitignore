@@ -1,0 +1,27 @@
+# Elia dataset and challenge material: participants only, NEVER commit
+data/*
+!data/README.md
+*.zip
+*Challenge*.pdf
+
+# secrets
+.env
+.env.*
+!.env.example
+
+# model output cache (may contain dataset text)
+cache/
+
+# python
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+
+# web
+node_modules/
+web/dist/
+
+# os
+.DS_Store
+Thumbs.db
