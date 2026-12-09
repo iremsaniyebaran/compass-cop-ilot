@@ -40,6 +40,16 @@ pytest
 | `prompts/` | model prompts as files |
 | `data/` | Elia dataset (gitignored) |
 
+## Evaluation on Elia's scenarios
+
+`sim/answer_keys/S1.json` is our own answer key for Elia's S1 scenario (the official key is held by the jury): 6 conflicts, 5 outdated partners, 4 inconsistent outbound messages, 4 outside parties saying something wrong, 7 decisions at risk, 6 outside requests, 11 false-alarm traps, and a reference handover. Evidence is referenced by channel, time and file hint; no dataset text is copied.
+
+```bash
+python -m sim.evaluate S1 runs/S1_findings.json
+```
+
+prints found / missed / extra, precision and recall per category, which false-alarm traps fired, and the decision-minutes on wrong information without a tool (S1 baseline: 689). S1 is the golden scenario we develop on; S2 and S3 are blind and are run once.
+
 ## Adding a new channel
 Write `ingest/<channel>.py` with a `read(path, scenario, root) -> list[Message]` function (see `ingest/teams.py`), add a fixture and a test in `tests/`. Nothing else changes.
 
@@ -60,6 +70,7 @@ Write `ingest/<channel>.py` with a `read(path, scenario, root) -> list[Message]`
 | Table + map + replay | ⬜ |
 | Who needs to know + drafts + send log | ⬜ |
 | External message check, handover | ⬜ |
+| S1 answer key v0.1 (43 items) + evaluator | ✅ |
 | 7-metric scorecard (golden / blind) | ⬜ |
 | Who knows what · decisions at risk · fewest messages · decision-minutes | ⬜ |
 | On-prem note, Docker Compose | ⬜ |

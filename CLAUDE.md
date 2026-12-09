@@ -31,6 +31,11 @@ Reads crisis-room exports (NL/FR/EN), builds one sourced picture, infers what ea
 ## Dataset
 `data/1_dataset_for_teams/` (gitignored). Scenarios: S1 winter storm (golden: we tune and build our own answer key on it), S2 substation fire and S3 cyber+sabotage (blind: run once, report as is). Grid: `grid/stations.csv`, `grid/circuits.csv`, `grid/Belgium_synthetic_named.geo.json`. Roster per scenario: `roster_crisis_contacts.csv`.
 
+## Evaluation (mentor: "test your system on our scenarios; they are very close to real events")
+- `sim/answer_keys/S1.json`: our key, 43 items in 7 categories. Never tune code by reading S2/S3.
+- `python -m sim.evaluate S1 <findings.json>`: the pipeline must write findings in this format (category + evidence refs with channel, time, source_file). Run it after every merge; recall must not drop.
+- Message ids and `source_file` must keep the dataset's relative path (e.g. `teams/General.json`, `calls/1741_call_CCNO_to_Fire_rescue.txt`) so findings can be matched.
+
 ## Model
 Anthropic API, model from `COPILOT_MODEL` (default `claude-opus-5-5`). Structured output against the Pydantic schema. Start with low effort for extraction; measure against S1 before raising it. Handle refusals. Cache the asset list + schema in the prompt prefix.
 

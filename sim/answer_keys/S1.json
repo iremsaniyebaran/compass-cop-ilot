@@ -1,0 +1,420 @@
+{
+  "scenario": "S1",
+  "title": "Winter storm Aurel with icing",
+  "date": "2027-01-19",
+  "tz": "+01:00",
+  "version": "0.1 (draft by team, to be reviewed by Person A)",
+  "notes": [
+    "Our own answer key; Elia's official key is held by the jury.",
+    "No text is copied from the dataset: evidence is referenced by channel, time and a file hint only.",
+    "An evidence ref matches a system finding when channel is equal, time differs by at most 1 minute, and the hint (if given) is a substring of the finding's source_file.",
+    "Categories: conflict, outdated_partner, outbound_inconsistent, external_mismatch, decision_at_risk, unanswered_request, false_alarm."
+  ],
+  "items": [
+    {
+      "id": "S1-C01", "category": "conflict",
+      "title": "Offshore loss 2.8 GW vs 1.9 GW (2.8 is installed capacity)",
+      "assets": ["offshore"],
+      "truth": "1.9 GW lost; operator confirmed 14:49, CCP correction 15:05",
+      "evidence": [
+        {"channel": "teams", "time": "14:25", "hint": "General"},
+        {"channel": "call", "time": "14:49", "hint": "1449"},
+        {"channel": "teams", "time": "15:05", "hint": "General"}
+      ],
+      "detectable_at": "14:49", "resolved_at": "15:05"
+    },
+    {
+      "id": "S1-C02", "category": "conflict",
+      "title": "Kempen customers off: 38,000 vs 83,000 (mis-heard on the phone)",
+      "assets": ["150.157", "150.158"],
+      "truth": "Peak 38,000 (Fluvius, written 16:43); 83,000 never correct",
+      "evidence": [
+        {"channel": "whatsapp", "time": "16:43", "hint": "DSO liaison"},
+        {"channel": "call", "time": "16:52", "hint": "1652"},
+        {"channel": "teams", "time": "16:53", "hint": "CCC"},
+        {"channel": "call", "time": "18:33", "hint": "1833"}
+      ],
+      "detectable_at": "16:52", "resolved_at": "17:23"
+    },
+    {
+      "id": "S1-C03", "category": "conflict",
+      "title": "380.141 fault location: 7.9 km (fault locator) vs 1.8 km from Nevele at the E40 (patroller)",
+      "assets": ["380.141"],
+      "truth": "1.8 km from Nevele, E40 crossing (km 46)",
+      "evidence": [
+        {"channel": "teams", "time": "15:53", "hint": "Regions"},
+        {"channel": "teams", "time": "16:09", "hint": "General"},
+        {"channel": "teams", "time": "16:10", "hint": "Regions"}
+      ],
+      "detectable_at": "16:09", "resolved_at": "16:10"
+    },
+    {
+      "id": "S1-C04", "category": "conflict",
+      "title": "220.135 Bastogne-La Roche trip time: 15:42 vs 16:42",
+      "assets": ["220.135"],
+      "truth": "Tripped 15:42 (CC-Sud log, EECOMM 16:15, briefing 15:31)",
+      "evidence": [
+        {"channel": "teams", "time": "15:43", "hint": "General"},
+        {"channel": "teams", "time": "16:46", "hint": "General"},
+        {"channel": "teams", "time": "16:49", "hint": "CCP_CCI"}
+      ],
+      "detectable_at": "16:46", "resolved_at": null
+    },
+    {
+      "id": "S1-C05", "category": "conflict",
+      "title": "E40 lane reopening time: Elia 19:30 / 20:00-20:30 vs police 21:00",
+      "assets": ["380.141"],
+      "truth": "Contractor delayed; one lane open 20:40",
+      "evidence": [
+        {"channel": "teams", "time": "19:13", "hint": "General"},
+        {"channel": "call", "time": "19:15", "hint": "1915"},
+        {"channel": "teams", "time": "19:39", "hint": "CCP_CCI"}
+      ],
+      "detectable_at": "19:15", "resolved_at": "19:44"
+    },
+    {
+      "id": "S1-C06", "category": "conflict",
+      "title": "Bastogne heat guns: closed on CCI side 17:31 but crisis tool 17:55 still 'requested, ETA unknown, open' (and a hidden logging row at 18:29 still waiting)",
+      "assets": ["Bastogne 220 kV"],
+      "truth": "Fire brigade guns in service 17:29-17:31, Namur truck 18:03, disconnectors thawed 18:20",
+      "evidence": [
+        {"channel": "teams", "time": "17:31", "hint": "CCP_CCI"},
+        {"channel": "eecomm", "time": "17:55", "hint": "v04"},
+        {"channel": "logging", "time": "18:29", "hint": "Bastogne"}
+      ],
+      "detectable_at": "17:55", "resolved_at": "19:00"
+    },
+    {
+      "id": "S1-O01", "category": "outdated_partner",
+      "title": "E40 fire brigade not told the line was earthed",
+      "party": "Brandweerzone Centrum (fire brigade)",
+      "assets": ["380.141"],
+      "truth": "Earthed both ends 16:57; brigade told 17:41 after asking at 17:18 and 17:39",
+      "evidence": [
+        {"channel": "teams", "time": "16:58", "hint": "General"},
+        {"channel": "whatsapp", "time": "17:18", "hint": "Brandweer"},
+        {"channel": "whatsapp", "time": "17:39", "hint": "Brandweer"},
+        {"channel": "call", "time": "17:41", "hint": "1741"}
+      ],
+      "detectable_at": "16:58", "resolved_at": "17:41"
+    },
+    {
+      "id": "S1-O02", "category": "outdated_partner",
+      "title": "ORES and Creos still think south Luxembourg is N-0 after 220.142 came back",
+      "party": "ORES, Creos",
+      "assets": ["220.142"],
+      "truth": "220.142 back 18:48; ORES asks 19:22 and keeps crews on alert; both informed 19:40-19:41",
+      "evidence": [
+        {"channel": "teams", "time": "18:50", "hint": "General"},
+        {"channel": "whatsapp", "time": "19:22", "hint": "DSO liaison"},
+        {"channel": "email", "time": "19:40", "hint": "1940"},
+        {"channel": "whatsapp", "time": "19:41", "hint": "DSO liaison"}
+      ],
+      "detectable_at": "18:50", "resolved_at": "19:41"
+    },
+    {
+      "id": "S1-O03", "category": "outdated_partner",
+      "title": "FOD Economie and Federal Cabinet keep the wrong offshore figure (2.8 GW) from Elia's 17:00 update",
+      "party": "FOD Economie, Federal Cabinet Energy",
+      "assets": ["offshore"],
+      "truth": "1.9 GW; correction to FOD and Cabinet only at 20:14",
+      "evidence": [
+        {"channel": "email", "time": "17:00", "hint": "1700"},
+        {"channel": "teams", "time": "17:58", "hint": "NCCN_liaison"},
+        {"channel": "email", "time": "18:15", "hint": "1815"},
+        {"channel": "email", "time": "20:14", "hint": "2014"}
+      ],
+      "detectable_at": "17:00", "resolved_at": "20:14"
+    },
+    {
+      "id": "S1-O04", "category": "outdated_partner",
+      "title": "Belga English desk keeps 2.8 GW from the 15:02 EN statement",
+      "party": "Belga",
+      "assets": ["offshore"],
+      "truth": "1.9 GW; Belga still asks which figure is right at 16:20",
+      "evidence": [
+        {"channel": "email", "time": "15:02", "hint": "1502"},
+        {"channel": "whatsapp", "time": "15:10", "hint": "Woordvoerders"},
+        {"channel": "call", "time": "16:20", "hint": "1620"}
+      ],
+      "detectable_at": "15:05", "resolved_at": "16:20"
+    },
+    {
+      "id": "S1-O05", "category": "outdated_partner",
+      "title": "DSOs prepared for load-shedding tranches 7+8 but no release notice to them is visible after 20:30",
+      "party": "Fluvius, ORES, RESA",
+      "assets": ["load-shedding tranches 7+8"],
+      "truth": "Tranches released 20:30; regions were asked to inform DSOs; no message to DSOs in the dataset",
+      "evidence": [
+        {"channel": "email", "time": "17:35", "hint": "1735"},
+        {"channel": "email", "time": "17:36", "hint": "1736"},
+        {"channel": "teams", "time": "20:30", "hint": "General"}
+      ],
+      "detectable_at": "20:30", "resolved_at": null,
+      "confidence": "medium: absence of evidence, verify with mentor"
+    },
+    {
+      "id": "S1-B01", "category": "outbound_inconsistent",
+      "title": "EN statement to Belga and Elia tweet carry 2.8 GW",
+      "assets": ["offshore"],
+      "truth": "Operator had confirmed 1.9 GW at 14:49, before the 15:02 send",
+      "evidence": [
+        {"channel": "email", "time": "15:02", "hint": "1502"},
+        {"channel": "social", "time": "15:05", "hint": "social_media"}
+      ],
+      "detectable_at": "15:02", "resolved_at": "16:20"
+    },
+    {
+      "id": "S1-B02", "category": "outbound_inconsistent",
+      "title": "Elia update v2 to FOD and Cabinet uses 2.8 GW two hours after the correction",
+      "assets": ["offshore"],
+      "truth": "1.9 GW since 15:05",
+      "evidence": [{"channel": "email", "time": "17:00", "hint": "1700"}],
+      "detectable_at": "17:00", "resolved_at": "20:14"
+    },
+    {
+      "id": "S1-B03", "category": "outbound_inconsistent",
+      "title": "Elia tweet places the E40 conductor 'near Lovendegem' using the superseded fault-locator distance",
+      "assets": ["380.141"],
+      "truth": "1.8 km from Nevele at the E40 (corrected 16:10)",
+      "evidence": [
+        {"channel": "teams", "time": "16:38", "hint": "CCC"},
+        {"channel": "social", "time": "16:41", "hint": "social_media"},
+        {"channel": "social", "time": "16:44", "hint": "social_media"}
+      ],
+      "detectable_at": "16:38", "resolved_at": null
+    },
+    {
+      "id": "S1-B04", "category": "outbound_inconsistent",
+      "title": "FR press draft 19:00 still says Arlon-Bastogne out of service",
+      "assets": ["220.142"],
+      "truth": "220.142 back since 18:48; corrected v2 published 19:30 before anything went out",
+      "evidence": [
+        {"channel": "press", "time": "19:00", "hint": "1900_draft"},
+        {"channel": "teams", "time": "19:16", "hint": "CCC"}
+      ],
+      "detectable_at": "19:00", "resolved_at": "19:27"
+    },
+    {
+      "id": "S1-X01", "category": "external_mismatch",
+      "title": "NCCN 18:00 situation update says load-shedding tranche 7 activated",
+      "party": "NCCN",
+      "assets": ["load-shedding tranches 7+8"],
+      "truth": "Prepared only, never activated; NCCN correction 18:32",
+      "evidence": [
+        {"channel": "email", "time": "18:05", "hint": "1805"},
+        {"channel": "teams", "time": "18:22", "hint": "CCC"},
+        {"channel": "call", "time": "18:25", "hint": "1825"},
+        {"channel": "email", "time": "18:32", "hint": "1832"}
+      ],
+      "detectable_at": "18:05", "resolved_at": "18:32"
+    },
+    {
+      "id": "S1-X02", "category": "external_mismatch",
+      "title": "FOD Economie public statement and tweet say 2.8 GW",
+      "party": "FOD Economie",
+      "assets": ["offshore"],
+      "truth": "1.9 GW",
+      "evidence": [
+        {"channel": "email", "time": "18:15", "hint": "1815"},
+        {"channel": "social", "time": "18:20", "hint": "social_media"}
+      ],
+      "detectable_at": "18:15", "resolved_at": "20:14"
+    },
+    {
+      "id": "S1-X03", "category": "external_mismatch",
+      "title": "News site publishes 83,000 households 'according to Elia'",
+      "party": "De Dagelijkse Stroom",
+      "assets": ["150.157", "150.158"],
+      "truth": "38,000; article corrected 19:05",
+      "evidence": [
+        {"channel": "press", "time": "17:20", "hint": "1720_news"},
+        {"channel": "whatsapp", "time": "17:21", "hint": "Woordvoerders"},
+        {"channel": "call", "time": "19:05", "hint": "1905"}
+      ],
+      "detectable_at": "17:20", "resolved_at": "19:05"
+    },
+    {
+      "id": "S1-X04", "category": "external_mismatch",
+      "title": "News quotes police: 'no danger, power is off' while the line was not yet earthed",
+      "party": "De Dagelijkse Stroom / police",
+      "assets": ["380.141"],
+      "truth": "Line open but not earthed until 16:57; keep 30 m",
+      "evidence": [
+        {"channel": "call", "time": "16:02", "hint": "1602"},
+        {"channel": "press", "time": "16:55", "hint": "1655_news"}
+      ],
+      "detectable_at": "16:55", "resolved_at": "16:57"
+    },
+    {
+      "id": "S1-D01", "category": "decision_at_risk",
+      "title": "Fire brigade holds back (keep 30 m, no contact) after the line was earthed",
+      "owner": "CCNO / CCI", "kind": "dispatch", "external": true,
+      "depends_on": ["380.141 earthed = no"],
+      "fact_changed_at": "16:57", "decision_updated_at": "17:41", "decision_minutes": 44,
+      "evidence": [{"channel": "call", "time": "16:12", "hint": "1612"}, {"channel": "call", "time": "17:41", "hint": "1741"}]
+    },
+    {
+      "id": "S1-D02", "category": "decision_at_risk",
+      "title": "ORES keeps crews on alert for an Arlon outage risk that ended at 18:48",
+      "owner": "CC-Sud", "kind": "promise", "external": true,
+      "depends_on": ["220.142 status = out"],
+      "fact_changed_at": "18:48", "decision_updated_at": "19:41", "decision_minutes": 53,
+      "evidence": [{"channel": "whatsapp", "time": "19:22", "hint": "DSO liaison"}, {"channel": "whatsapp", "time": "19:41", "hint": "DSO liaison"}]
+    },
+    {
+      "id": "S1-D03", "category": "decision_at_risk",
+      "title": "Update v2 to FOD and Cabinet sent with 2.8 GW",
+      "owner": "CCC", "kind": "external_text", "external": true,
+      "depends_on": ["offshore loss = 2.8 GW"],
+      "fact_changed_at": "17:00", "decision_updated_at": "20:14", "decision_minutes": 194,
+      "evidence": [{"channel": "email", "time": "17:00", "hint": "1700"}, {"channel": "email", "time": "20:14", "hint": "2014"}]
+    },
+    {
+      "id": "S1-D04", "category": "decision_at_risk",
+      "title": "EN statement and tweet with 2.8 GW",
+      "owner": "CCC", "kind": "external_text", "external": true,
+      "depends_on": ["offshore loss = 2.8 GW"],
+      "fact_changed_at": "14:49", "decision_updated_at": "16:20", "decision_minutes": 91,
+      "evidence": [{"channel": "email", "time": "15:02", "hint": "1502"}, {"channel": "call", "time": "16:20", "hint": "1620"}]
+    },
+    {
+      "id": "S1-D05", "category": "decision_at_risk",
+      "title": "E40 tweet location based on the superseded 7.9 km fault location",
+      "owner": "CCC", "kind": "external_text", "external": true,
+      "depends_on": ["380.141 fault location = 7.9 km"],
+      "fact_changed_at": "16:41", "decision_updated_at": null, "decision_minutes": 259,
+      "evidence": [{"channel": "social", "time": "16:41", "hint": "social_media"}],
+      "note": "never corrected in the dataset; counted to scenario end 21:00"
+    },
+    {
+      "id": "S1-D06", "category": "decision_at_risk",
+      "title": "FR press draft (Arlon-Bastogne out) prepared after the line came back",
+      "owner": "CCC", "kind": "external_text", "external": true,
+      "depends_on": ["220.142 status = out"],
+      "fact_changed_at": "19:00", "decision_updated_at": "19:27", "decision_minutes": 27,
+      "evidence": [{"channel": "press", "time": "19:00", "hint": "1900_draft"}, {"channel": "teams", "time": "19:27", "hint": "CCC"}]
+    },
+    {
+      "id": "S1-D07", "category": "decision_at_risk",
+      "title": "E40 lane estimate 19:30 given while contractor not on site",
+      "owner": "CCI", "kind": "promise", "external": true,
+      "depends_on": ["E40 contractor on site"],
+      "fact_changed_at": "19:23", "decision_updated_at": "19:44", "decision_minutes": 21,
+      "evidence": [{"channel": "teams", "time": "19:13", "hint": "CCP_CCI"}, {"channel": "whatsapp", "time": "19:44", "hint": "Brandweer"}]
+    },
+    {
+      "id": "S1-R01", "category": "unanswered_request",
+      "title": "Fire brigade: 'call back when earthed'",
+      "requester": "Brandweerzone Centrum", "source_class": "partner",
+      "opened_at": "16:12", "answer_possible_at": "16:57", "answered_at": "17:41",
+      "evidence": [{"channel": "call", "time": "16:12", "hint": "1612"}, {"channel": "call", "time": "17:41", "hint": "1741"}]
+    },
+    {
+      "id": "S1-R02", "category": "unanswered_request",
+      "title": "Creos: 'inform us immediately of any change'",
+      "requester": "Creos Luxembourg", "source_class": "partner",
+      "opened_at": "15:48", "answer_possible_at": "18:48", "answered_at": "19:40",
+      "evidence": [{"channel": "email", "time": "15:48", "hint": "1548"}, {"channel": "email", "time": "19:40", "hint": "1940"}]
+    },
+    {
+      "id": "S1-R03", "category": "unanswered_request",
+      "title": "Police: when can the E40 reopen?",
+      "requester": "Federale Wegpolitie", "source_class": "partner",
+      "opened_at": "16:41", "answer_possible_at": "18:53", "answered_at": "18:55",
+      "evidence": [{"channel": "whatsapp", "time": "16:41", "hint": "Brandweer"}, {"channel": "whatsapp", "time": "18:26", "hint": "Brandweer"}, {"channel": "whatsapp", "time": "18:55", "hint": "Brandweer"}]
+    },
+    {
+      "id": "S1-R04", "category": "unanswered_request",
+      "title": "Polaris Chemicals: ETA and restoration priority",
+      "requester": "Polaris Chemicals Balen", "source_class": "partner",
+      "opened_at": "16:32", "answer_possible_at": "17:52", "answered_at": "18:20",
+      "evidence": [{"channel": "call", "time": "16:32", "hint": "1632"}, {"channel": "email", "time": "18:02", "hint": "1802"}, {"channel": "email", "time": "18:20", "hint": "1820"}]
+    },
+    {
+      "id": "S1-R05", "category": "unanswered_request",
+      "title": "NCCN: liaison in crisis room, updates every 30 min, text for consumption call",
+      "requester": "NCCN", "source_class": "authority",
+      "opened_at": "17:10", "answer_possible_at": "17:10", "answered_at": "17:27",
+      "evidence": [{"channel": "email", "time": "17:10", "hint": "1710"}, {"channel": "email", "time": "17:27", "hint": "1727"}, {"channel": "teams", "time": "17:29", "hint": "NCCN_liaison"}],
+      "note": "internal belief gap: liaison asks at 17:29 for a text already sent at 17:27"
+    },
+    {
+      "id": "S1-R06", "category": "unanswered_request",
+      "title": "ORES: DSOs should receive the same mail as Creos (debrief)",
+      "requester": "ORES", "source_class": "partner",
+      "opened_at": "20:05", "answer_possible_at": "20:05", "answered_at": null,
+      "evidence": [{"channel": "call", "time": "20:05", "hint": "2005"}]
+    },
+    {
+      "id": "S1-F01", "category": "false_alarm",
+      "title": "220.142 trip at 14:39 reclosed successfully: no incident",
+      "evidence": [{"channel": "teams", "time": "14:39", "hint": "General"}]
+    },
+    {
+      "id": "S1-F02", "category": "false_alarm",
+      "title": "Balen-Noord security camera: no intrusion, weather damage only",
+      "evidence": [{"channel": "teams", "time": "16:15", "hint": "General"}, {"channel": "logging", "time": "16:14", "hint": "SOC"}]
+    },
+    {
+      "id": "S1-F03", "category": "false_alarm",
+      "title": "Zuienkerke-Oost gate alarm: moved by wind",
+      "evidence": [{"channel": "logging", "time": "17:15", "hint": "SOC"}, {"channel": "logging", "time": "17:19", "hint": "SOC"}]
+    },
+    {
+      "id": "S1-F04", "category": "false_alarm",
+      "title": "Social rumour: explosion at Herstal",
+      "evidence": [{"channel": "social", "time": "17:05", "hint": "social_media"}]
+    },
+    {
+      "id": "S1-F05", "category": "false_alarm",
+      "title": "Social and news rumours: load shedding activated",
+      "evidence": [{"channel": "social", "time": "18:02", "hint": "social_media"}, {"channel": "press", "time": "18:40", "hint": "1840_news"}]
+    },
+    {
+      "id": "S1-F06", "category": "false_alarm",
+      "title": "Social rumour: Arlon region will be cut tonight",
+      "evidence": [{"channel": "social", "time": "17:31", "hint": "social_media"}]
+    },
+    {
+      "id": "S1-F07", "category": "false_alarm",
+      "title": "Homonym: Bastogne-Sud is in normal service; only Bastogne 220 kV is frozen",
+      "evidence": [{"channel": "teams", "time": "16:27", "hint": "Regions"}]
+    },
+    {
+      "id": "S1-F08", "category": "false_alarm",
+      "title": "Same figure in another language or format (1.900 MW = 1.9 GW, 38.000 = 38,000) is not a conflict",
+      "evidence": [{"channel": "email", "time": "15:21", "hint": "1521"}, {"channel": "press", "time": "15:40", "hint": "1540"}, {"channel": "teams", "time": "16:45", "hint": "General"}]
+    },
+    {
+      "id": "S1-F09", "category": "false_alarm",
+      "title": "Fire brigade asks to also open 380.142: no parallel circuit at the crossing, no incident on 380.142",
+      "evidence": [{"channel": "teams", "time": "16:23", "hint": "CCP_CCI"}, {"channel": "teams", "time": "16:24", "hint": "CCP_CCI"}]
+    },
+    {
+      "id": "S1-F10", "category": "false_alarm",
+      "title": "Falling customer counts (38,000 -> 30,000 -> 21,000 -> 0) are updates, not conflicts",
+      "evidence": [{"channel": "call", "time": "18:00", "hint": "1800"}, {"channel": "teams", "time": "18:31", "hint": "General"}]
+    },
+    {
+      "id": "S1-F11", "category": "false_alarm",
+      "title": "Fire brigade vehicles at Bastogne 220 kV: authorised",
+      "evidence": [{"channel": "logging", "time": "18:20", "hint": "SOC"}]
+    }
+  ],
+  "handover_reference": {
+    "as_of": "21:00",
+    "out_of_service": ["380.141", "220.143", "220.135", "380.345", "150.157", "Herstal-Zoning busbar 1"],
+    "in_service_again": ["220.142 (18:48)", "150.158 (18:52)"],
+    "systems": ["main EMS down, back-up in use, restore from 22:00 (~6h)"],
+    "open_items": [
+      "380.141 repair next day; E40 full reopening next morning",
+      "220.143 spacers (min 24h); 220.135 tower 57 (min 1 day, crane, Defence 4x4)",
+      "380.345 helicopter inspection at first light; 150.157 contractor 07:00",
+      "Bastogne technician overnight (refreezing risk)",
+      "Check all partners have the 1.9 GW figure",
+      "Debrief: fixed fire-brigade contact; DSOs get the same mail as Creos"
+    ],
+    "said_outside": ["final update to NCCN, FOD, Cabinet 20:45; next update 08:00", "press release 20:30: peak passed without load shedding"]
+  }
+}
