@@ -2,8 +2,8 @@
 
 ## Durum (2026-12-09 gece)
 - Hackathon 1. gün bitti. Fikir, kapsam planı v2 ve mentor geri bildirimleri işlendi; proje hafızası (bu klasör) kuruldu.
-- Kodda hazır: şema, Teams okuyucu + roster, güncellik (zayıf iddia / dil eş anlamlıları / aynı dakika, PR #2), kaynak sınıfı, checkpoint kütüphanesi (yasal süreler, admin onayı, taraf eşlemesi), kanal sinyali kuralı, S1 cevap anahtarı v0.1 + değerlendirici, 01 iskeleti (PR #3), 02 metin okuyucuları + `ingest/load.py` (PR #4), 03 Excel + EECOMM okuyucuları (`feat/03-logging-eecomm`). 48 test geçiyor.
-- **Sıradaki iş:** 03'ün PR'ında CI yeşil → birleştir. Ardından 04 (Claude çıkarımı: API anahtarı ve harcama limiti gerekir), sonra 05 (C).
+- Kodda hazır: şema, Teams okuyucu + roster, güncellik (zayıf iddia / dil eş anlamlıları / aynı dakika, PR #2), kaynak sınıfı, checkpoint kütüphanesi (yasal süreler, admin onayı, taraf eşlemesi), kanal sinyali kuralı, S1 cevap anahtarı v0.1 + değerlendirici, 01 iskeleti (PR #3), 02 metin okuyucuları + `ingest/load.py` (PR #4), 03 Excel + EECOMM okuyucuları (PR #5), 04 çıkarım + 05 ledger/durum (PR #6), 06 kurallar + 07 uyarı/taslak/onay (`feat/06-07-rules-alerts-drafts`, #6'nın üstünde). 67 test geçiyor.
+- **Sıradaki iş:** API anahtarı `.env`'de var ama hesapta kredi yok. Kredi gelince `python -m core.extract S1 --limit 20` (Haiku, birkaç sent), sonra tüm S1. Kontrol sorusu E40'ın elle çıkarılan 17 mesajıyla doğrulandı; 06-07 S1'in 44 elle çıkarılmış mesajında değerlendirildi (yanlış alarm 0/11). Sonra 08 (yetkili talepleri, checkpoint işaretleme, kanal sinyali).
 - **Node:** react-router 8 Node ≥ 22.22 istiyor; ekip Node 24 kullanmalı (Node 22.17'de npm uyarı verir).
 - **Kontrol noktası:** Çarşamba 24:00 Dilim 0 (01–05): "S1'i oynatınca 16:57'de 380.141 topraklandı mı?"
 
@@ -16,6 +16,7 @@
 | Blockchain | İptal (kullanıcı kararı). |
 | Puan | Kural tabanlı Yüksek/Orta/Düşük; Admiralty yok. |
 | Optimizasyon | Greedy; OR-Tools yok. |
+| Çıkarım modeli | `claude-haiku-5-5` (kullanıcı kararı, maliyet). Kalite cevap anahtarıyla ölçülür; yetmezse kritik mesajlar daha güçlü modele. |
 | Arayüz dili | İngilizce (jüri ve Elia). Belgeler Türkçe, kod İngilizce. |
 | Uygulama biçimi | Tek web uygulaması (PWA), dört görünüm; Teams sekmesi yol haritası. |
 | Giriş | Yok; "Who are you?" ekranında rol seçimi (`localStorage`). |

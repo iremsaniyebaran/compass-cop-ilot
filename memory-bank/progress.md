@@ -10,10 +10,10 @@
 | 01 | İskelet: API + web + CI | C, D | [x] (PR #3) |
 | 02 | Metin okuyucuları (WhatsApp, Jabber, e-posta, çağrı, transkript) | B | [x] (PR #4) |
 | 03 | Excel kayıt defteri + EECOMM okuyucuları | A | [ ] kod hazır (`feat/03-logging-eecomm`), PR'da CI ve birleştirme bekleniyor |
-| 04 | Claude çıkarımı + önbellek | B | [ ] |
-| 05 | Kayıt (ledger) + varlık durumu | C | [ ] |
-| 06 | Etiket, puan, güncellik, çelişki, bayat ekip | C | [ ] |
-| 07 | Kim bilmeli, taslak, onay, gönderim kaydı, müşteri hatırlatması | C, B | [ ] |
+| 04 | Claude çıkarımı + önbellek | B | [ ] kod hazır (`feat/04-05-extract-ledger`); gerçek çalıştırma API erişimi + maliyet onayı bekliyor |
+| 05 | Kayıt (ledger) + varlık durumu | C | [ ] kod hazır; kontrol sorusu çıkarım çalışınca doğrulanacak |
+| 06 | Etiket, puan, güncellik, çelişki, bayat ekip | C | [ ] kod hazır (`feat/06-07-rules-alerts-drafts`, 04-05'in üstünde); tam S1 çıkarımı bekliyor |
+| 07 | Kim bilmeli, taslak, onay, gönderim kaydı, müşteri hatırlatması | C, B | [ ] kod hazır (aynı dal); taslaklar şablonla (LLM cilası kredi gelince) |
 | 08 | Yetkili talepleri, checkpoint işaretleme, kanal sinyali | C | [ ] |
 | 09 | Anlık görüntü API'si + replay | C | [ ] |
 | 10 | Duvar görünümü: tablo + harita + uyarı kartları + replay | D | [ ] |
@@ -29,7 +29,7 @@
 | 20 | S2 + S3 kör çalıştırma | A | [ ] |
 | 21 | Teslim paketi: Docker Compose, on-prem notu, README testi | E | [ ] |
 
-**Şu an:** 00, 03'ün PR'ı; ardından 04 (Claude çıkarımı), sonra 05. Önceden bitenler (şema, Teams okuyucu, güncellik, kaynak sınıfı, checkpoint, kanal sinyali, S1 anahtarı + değerlendirici): `changelog.md`.
+**Şu an:** PR #5 (03) ve #6 (04+05) birleştirme bekliyor; 06+07 kodu hazır. API kredisi gelince tam S1 çıkarımı ve değerlendirme; sonra 08. Önceden bitenler (şema, Teams okuyucu, güncellik, kaynak sınıfı, checkpoint, kanal sinyali, S1 anahtarı + değerlendirici): `changelog.md`.
 
 ---
 
@@ -69,32 +69,34 @@
 ### 04 Claude çıkarımı + önbellek
 **Logic:** `core/extract.py` + `prompts/extract_claims.md`; mesaj başına bir çağrı, çıktı `ExtractionResult` (claims + decisions + questions); `evidence_span` mesajda birebir yoksa iddia atılır; önbellek `cache/<scenario>/<message_id_hash>_<prompt_hash>.json`; `python -m core.extract S1` tüm senaryoyu çıkarır (önbellekteyse API'ye gitmez). Kalıp: `techContext.md` → Claude.
 **Bitti sayılır:**
-- [ ] Önbellekten ikinci çalıştırma 0 API çağrısı yapar (sayaç yazdırılır).
-- [ ] Fixture testinde: aynı bilgi NL ve FR'de → aynı `asset_id` + `attribute` + `value`.
-- [ ] Reddetme (`stop_reason == "refusal"`) mesajı atlar ve `runs/<S>/extract_errors.jsonl`'e yazar; akış durmaz.
+- [x] Önbellekten ikinci çalıştırma 0 API çağrısı yapar (sayaç yazdırılır): sahte istemciyle test edildi.
+- [x] Fixture testinde: aynı bilgi NL ve FR'de → aynı `asset_id` + `attribute` + `value` (`uit` / `hors service` → `out`).
+- [x] Reddetme (`stop_reason == "refusal"`) mesajı atlar ve `runs/<S>/extract_errors.jsonl`'e yazar; akış durmaz (API hatası da).
+- [ ] Gerçek API ile S1'de deneme (`python -m core.extract S1 --limit 20`, sonra tümü): API erişimi yok, maliyet onayı bekleniyor (`--dry-run`: S1 ~13 $, üçü ~37 $, kaba tahmin).
 
 ### 05 Kayıt (ledger) + varlık durumu
 **Logic:** `core/ledger.py` (`databaseSchema.md`'deki SQLite şeması, sadece ekleme); `core/state.py` → `asset_states(claims, at) -> list[AssetState]` (t anına kadarki iddialardan); `core/pipeline.py` → `python -m core.pipeline S1` = yükle + çıkar + kaydet → `runs/S1/ledger.sqlite`.
 **Bitti sayılır:**
-- [ ] SQLite tetikleyicileri UPDATE ve DELETE'i reddediyor (test).
-- [ ] **Kontrol sorusu:** S1'de t=16:57'de 380.141'in `earthed` değeri `yes`.
-- [ ] Varlık adları `grid/stations.csv` / `circuits.csv` + `config/regions.json` eş adlarıyla eşleniyor; eşlenemeyen iddia `asset_id=None` ("unmapped").
+- [x] SQLite tetikleyicileri UPDATE ve DELETE'i reddediyor (test).
+- [x] **Kontrol sorusu:** S1'de t=16:57'de 380.141'in `earthed` değeri `yes`. Doğrulandı (2026-12-09): API kredisi olmadığından E40'ın 17 mesajı oturumda elle çıkarıldı (önbellekte `manual`), `python -m core.pipeline S1 --offline` → `'yes'`; 16:56'da `no`, 17:18 itfaiyenin "bekliyoruz" çıkarımıyla `uncertain`, 17:41 teyitle tekrar `current`. Tam S1 çıkarımı kredi bekliyor.
+- [x] Varlık adları `grid/stations.csv` / `circuits.csv` + `config/regions.json` eş adlarıyla eşleniyor; eşlenemeyen iddia `asset_id=None` ("unmapped").
 
 ## Dilim 1 (Perşembe 11:00): Elia'nın çekirdek istekleri
 
 ### 06 Etiket, puan, güncellik, çelişki, bayat ekip
 **Logic:** `core/score.py` (`systemPatterns.md` → Puan), `core/conflict.py` (aynı varlık + özellik, farklı değer, ikisi de güncel; aynı değer başka dilde çelişki değil), bayat ekip = bir hücrenin son mesajı geçersiz (`expired`) bir değere dayanıyor. Düşük kesinlikli çıkarım kırmızı uyarı üretmez, `Question` açar.
 **Bitti sayılır:**
-- [ ] 14:21 altın örneği (özellik 16'daki fixture) beklenen 5 çıktıyı veriyor.
-- [ ] S1'de 38.000/83.000 çelişki olarak, 2,8/1,9 GW düzeltme olarak işaretleniyor.
-- [ ] `sim.evaluate` yanlış alarm tuzaklarından hiçbiri tetiklenmiyor.
+- [x] 14:21 altın örneği beklenen 5 çıktıyı veriyor (`tests/test_rules_alerts.py::test_golden_1421_five_outputs`; 16'daki tam fixture klasörü hâlâ 16'nın işi).
+- [x] S1'de 38.000/83.000 çelişki olarak (S1-C02), 2,8/1,9 GW düzeltme olarak işaretleniyor (elle çıkarılan 27 rakam mesajıyla, 2026-12-09).
+- [x] `sim.evaluate` yanlış alarm tuzaklarından hiçbiri tetiklenmiyor: 0/11. Dikkat: S1'in sadece elle çıkarılan 44 mesajında (E40 + rakamlar); tam çıkarımda tekrar bakılmalı.
 
 ### 07 Kim bilmeli, taslak, onay, gönderim kaydı, müşteri hatırlatması
 **Logic:** `align/who_needs.py` (bölge profili + olay türü + checkpoint `notify`); `align/drafts.py` + `prompts/draft_message.md` (alıcının dilinde, sadece teyitli iddialardan); onaylar `approvals` tablosuna (kim, ne zaman); gönderim kaydı = veri setindeki giden mesajlar + onaylanan taslaklar; durum teyitli olunca ilgili DSO/şebeke kullanıcısı için "Call back" kartı.
 **Bitti sayılır:**
-- [ ] Her uyarı kartı `Alert` yapısında (ne değişti, risk altındaki karar, kim yapmalı, taslak).
-- [ ] Onaylanmamış taslak gönderim kaydında görünmez; reddedilen taslak kaybolmaz, kayıtta "rejected".
-- [ ] Taslak metni NL alıcıya NL, FR alıcıya FR.
+- [x] Her uyarı kartı `Alert` yapısında (ne değişti, risk altındaki karar, kim yapmalı, taslak).
+- [x] Onaylanmamış taslak gönderim kaydında görünmez; reddedilen taslak kaybolmaz, kayıtta "rejected" (test).
+- [x] Taslak metni NL alıcıya NL, FR alıcıya FR (dil, tarafın kendi mesajlarından; S1'de E40 itfaiyesine NL taslak).
+- [ ] Taslakları `prompts/draft_message.md` ile Claude'a cilalatmak: API kredisi gelince (şimdilik `config/draft_templates.json` şablonları).
 
 ### 08 Yetkili talepleri, checkpoint işaretleme, kanal sinyali
 **Logic:** `align/obligations.py` (yetkili sınıfındaki talep → `Obligation`, `config/freshness.json` `cadence_requests` ile süre); `align/incidents.py` (iddialardan olay türü + aşama işaretleme, `core/checkpoints.py` kuralları); `sim/heartbeats.py` (veri setinde sinyal yok: her kanal için 5 dk'da bir sentetik sinyal; S3'te Teams 11:20–14:05 arası sinyal yok).
@@ -192,6 +194,7 @@
 Asla kesilmez: 01–16, 17.
 
 ## Sonraki sürüm adayları
+- 17 için not: `Decision.external = message.outbound`; ama gelen bir aramada (itfaiye → Elia) Elia'nın verdiği söz ("geaard olunca geri arayacağız") dış söz olduğu halde `external=False` çıkıyor. 17'de karar sahibi Elia ve muhatap dışarıdaysa `external=True` olmalı.
 Teams sekmesi; senaryo üreteci; gerçek giriş (Entra ID); REMIT/IIP yayınlarını `regulatory` kanalı olarak okumak; tatbikat modu.
 
 ## Değişiklik Günlüğü

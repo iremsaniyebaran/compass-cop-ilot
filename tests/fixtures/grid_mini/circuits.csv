@@ -1,0 +1,4 @@
+branch_uid,circuit_id,circuit_group,kind,kv,from_node,to_node,from_name,to_name,length_km
+1-4,380.901,,line,380,1,4,Testville 380 kV,Otherburg 380 kV,12.0
+2-3,150.71,150.71/72,line,150,2,3,Testville 150 kV,Testville-Sud 150 kV,8.0
+2-3b,150.72,150.71/72,line,150,2,3,Testville 150 kV,Testville-Sud 150 kV,8.0

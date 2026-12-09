@@ -1,0 +1,48 @@
+"""Draft messages, in the recipient's language, from confirmed facts only (feature 07).
+
+Templates live in config/draft_templates.json, so a draft never says more than the confirmed claim it
+is built on. Without API credit there is no model polish: the template text is the draft. A person
+approves, edits or rejects every draft; the system never sends anything.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+from functools import lru_cache
+from pathlib import Path
+
+from core.schema import Claim, ClaimKind, Draft
+
+CONFIG = Path(__file__).resolve().parent.parent / "config" / "draft_templates.json"
+
+
+@lru_cache
+def _config() -> dict:
+    return json.loads(CONFIG.read_text(encoding="utf-8"))
+
+
+def say(attribute: str, value: str, unit: str | None, lang: str) -> str:
+    """'earthed' + 'yes' -> 'geaard' (nl); numbers keep their unit."""
+    words = _config()["values"].get(attribute, {}).get(value)
+    if words:
+        return words.get(lang) or words["en"]
+    return f"{value} {unit}".strip() if unit else value
+
+
+def make(kind: str, to: str, lang: str, asset: str, truth: Claim, confirmed_by: str,
+         old: str | None = None) -> Draft | None:
+    """None when the fact is not confirmed: drafts are built from confirmed claims only."""
+    if truth.kind is not ClaimKind.confirmed and not truth.is_correction:
+        return None
+    templates = _config()["templates"].get(kind)
+    if not templates:
+        return None
+    lang = lang if lang in templates else "en"
+    text = templates[lang].format(
+        asset=asset, value=say(truth.attribute, truth.value, truth.unit, lang),
+        time=f"{truth.recorded_at:%H:%M}", by=confirmed_by,
+        old=say(truth.attribute, old, None, lang) if old else "-",
+    )
+    key = hashlib.sha256(f"{kind}|{to}|{truth.id}".encode()).hexdigest()[:12]
+    return Draft(id=f"draft-{key}", to=to, lang=lang, text=text, based_on_claim_ids=[truth.id])

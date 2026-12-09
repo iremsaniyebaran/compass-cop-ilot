@@ -43,7 +43,7 @@
 | İsim | Nerede | Not |
 |---|---|---|
 | `ANTHROPIC_API_KEY` | sunucu `.env` | **asla** web'e girmez. Alternatif: `ant auth login` (anahtarsız) |
-| `COPILOT_MODEL` | sunucu | varsayılan `claude-opus-5-5` |
+| `COPILOT_MODEL` | sunucu | varsayılan `claude-haiku-5-5` (maliyet kararı, 2026-12-09; Opus 5.5 S1–S3 ~37 $, Haiku ~1 $, kaba tahmin). Haiku 5.5'te sunucu taraflı ret yedeği yok, kod kendiliğinden kapatır. |
 | `COPILOT_DATA_DIR` | sunucu | varsayılan `data/1_dataset_for_teams` |
 | `COPILOT_EFFORT` | sunucu | çıkarım için `low` (S1'de ölçmeden yükseltme) |
 Web tarafında env yok; API adresi Vite proxy ile.
@@ -78,6 +78,7 @@ Web tarafında env yok; API adresi Vite proxy ile.
 ## Kütüphane kalıpları
 
 ### Claude çıkarımı (`core/extract.py`)
+**Uygulanan hali (04):** `client.beta.messages.parse(betas=["server-side-fallback-2026-07-01"], fallbacks="default", output_format=ExtractionOut, output_config={"effort": ...}, system=[... cache_control ...])`; SDK `output_format`'ı `output_config.format`'a birleştirir (anthropic 2.19 kaynağından doğrulandı). Ret yedeği varsayılan açık (`--no-fallback` ile kapanır; Batches API bu parametreyi kabul etmez). Hata yakalama: `anthropic.APIError`, `OSError`, `ValidationError` → mesaj atlanır, `runs/<S>/extract_errors.jsonl`. Paralel `--workers 8` (SDK 429'da kendisi yeniden dener). `python -m core.extract S1 --dry-run` önbelleğe alınmamış mesaj sayısı + kaba maliyet. Aşağıdaki kalıp ilk plandı; `ExtractionResult` yerine sade `ExtractionOut` kullanıldı (tuple / id / saat yok).
 Yapılandırılmış çıktı Pydantic modeline bağlı (`messages.parse`). Sabit önek (talimat + şema + varlık listesi) `system` bloğunda önbelleklenir; mesaj sonda (değişken kısım). Düşünme Opus 5.5'te kapatılamaz; derinlik `effort` ile.
 ```python
 import anthropic, os
