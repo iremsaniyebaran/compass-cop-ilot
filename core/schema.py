@@ -270,6 +270,86 @@ class CatchUp(BaseModel):
     said_outside: list[tuple[datetime, str, str]]   # (time, to whom, message_id)
 
 
+# ---------------------------------------------------------------- roles
+
+
+class RoleLevel(IntEnum):
+    """Mentor (9 Dec): users have levels; read and write rights differ."""
+
+    field = 1      # field operators: own assets; report observations; add checkpoints to their incident
+    cell = 2       # CCP, CCI, CCC, CCNO, CC-Sud: confirm steps in their area; approve drafts
+    admin = 3      # crisis management / admin panel: approve outbound to authorities and press;
+                   # create checkpoints; approve field-added ones; save lists to the library
+
+
+class Actor(str, Enum):
+    human = "human"
+    ai = "ai"      # AI may only propose. EU rule: AI is never the decision maker.
+
+
+# ---------------------------------------------------------------- incidents + checkpoints
+
+
+class ListStatus(str, Enum):
+    draft = "draft"          # proposed (by AI or a person), not yet approved
+    approved = "approved"    # approved by a human for this incident
+    library = "library"      # saved after review; reused for the next incident of this type
+
+
+class CheckpointDef(BaseModel):
+    id: str                                  # e.g. "earthed"
+    label: str
+    confirmed_by_cells: list[str]            # who may confirm this step
+    notify: list[str] = Field(default_factory=list)   # who must be told once it is passed
+    notify_within_min: int | None = None     # lag after which an alert fires
+    created_by: Actor = Actor.human
+    created_by_level: RoleLevel | None = None
+    approved: bool = True                    # AI-proposed steps start unapproved
+
+
+class CheckpointList(BaseModel):
+    incident_type: str                       # e.g. "line_down_on_road"
+    label: str
+    steps: list[CheckpointDef]
+    status: ListStatus = ListStatus.library
+    created_by: Actor = Actor.human
+    approved_by: str | None = None
+
+
+class StepState(BaseModel):
+    step_id: str
+    passed_at: datetime | None = None
+    evidence_message_ids: list[str] = Field(default_factory=list)
+    confirmed_by: str | None = None          # person/cell; must be allowed by confirmed_by_cells
+    notified: dict[str, datetime] = Field(default_factory=dict)   # party -> when told
+
+
+class Incident(BaseModel):
+    id: str
+    incident_type: str
+    asset_ids: list[str]
+    opened_at: datetime
+    owner_cell: str
+    checklist: CheckpointList
+    steps: list[StepState] = Field(default_factory=list)
+
+
+# ---------------------------------------------------------------- channel health
+
+
+class ChannelHealth(str, Enum):
+    online = "online"        # heartbeat within 5 min: silence means "nothing new"
+    late = "late"            # one heartbeat missed
+    down = "down"            # two or more missed: facts from it become uncertain
+
+
+class Heartbeat(BaseModel):
+    """Every channel reader and every field device says 'I am online' every 5 minutes."""
+
+    source: str              # "teams", "whatsapp", "jabber", "device:<team>", ...
+    at: datetime
+
+
 class AlignmentAction(BaseModel):
     """Suggested message. A human approves; the system never sends on its own."""
 

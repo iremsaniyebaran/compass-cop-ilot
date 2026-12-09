@@ -1,0 +1,38 @@
+{
+  "_comment": "Checkpoint library for recurring incident types. Written and approved by people (field operator or admin); AI may only propose draft steps. Draft examples to verify with Elia's real procedures.",
+  "lists": [
+    {
+      "incident_type": "line_down_on_road",
+      "label": "Conductor down on a road",
+      "steps": [
+        {"id": "opened", "label": "Line opened at both ends", "confirmed_by_cells": ["NCC", "CCP"], "notify": ["police", "fire"], "notify_within_min": 10},
+        {"id": "located", "label": "Location confirmed by patrol", "confirmed_by_cells": ["CCNO", "CC-Sud"], "notify": ["police", "CCC"], "notify_within_min": 15},
+        {"id": "earthed", "label": "Line earthed", "confirmed_by_cells": ["CCI", "CCNO", "CC-Sud"], "notify": ["fire", "police"], "notify_within_min": 5},
+        {"id": "site_safe", "label": "Fire out / site safe", "confirmed_by_cells": ["CCNO", "CC-Sud", "CCI"], "notify": ["CCI"]},
+        {"id": "conductor_removed", "label": "Conductor removed from the road", "confirmed_by_cells": ["CCNO", "CC-Sud", "CCI"], "notify": ["police", "CCC"], "notify_within_min": 10},
+        {"id": "road_open", "label": "Road reopened", "confirmed_by_cells": ["CCNO", "CC-Sud"], "notify": ["CCC"]},
+        {"id": "repair_planned", "label": "Repair planned and in handover", "confirmed_by_cells": ["CCI"], "notify": ["night shift"]}
+      ]
+    },
+    {
+      "incident_type": "iced_substation",
+      "label": "Substation iced, cannot switch",
+      "steps": [
+        {"id": "technician_on_site", "label": "Technician on site", "confirmed_by_cells": ["CC-Sud", "CCNO"], "notify": ["CCI"]},
+        {"id": "heating_on_site", "label": "Heat guns / generator on site", "confirmed_by_cells": ["CC-Sud", "CCNO", "CCI"], "notify": ["CCP"]},
+        {"id": "thawed", "label": "Disconnectors thawed and tested", "confirmed_by_cells": ["CC-Sud", "CCNO"], "notify": ["CCP"], "notify_within_min": 10},
+        {"id": "reenergised", "label": "Circuit back in service", "confirmed_by_cells": ["CCP", "NCC", "CC-Sud", "CCNO"], "notify": ["DSO", "neighbour TSO", "CCC"], "notify_within_min": 15}
+      ]
+    },
+    {
+      "incident_type": "customer_outage",
+      "label": "Loss of supply to a DSO area",
+      "steps": [
+        {"id": "outage_confirmed", "label": "Outage confirmed with DSO", "confirmed_by_cells": ["CCNO", "CC-Sud"], "notify": ["CCC", "CCP"], "notify_within_min": 10},
+        {"id": "customers_counted", "label": "Customer count confirmed in writing by DSO", "confirmed_by_cells": ["CCNO", "CC-Sud"], "notify": ["CCC"], "notify_within_min": 10},
+        {"id": "critical_customers", "label": "Critical customers checked (hospitals, industry)", "confirmed_by_cells": ["CCNO", "CC-Sud"], "notify": ["NCCN liaison"]},
+        {"id": "restored", "label": "All customers re-supplied (DSO confirms)", "confirmed_by_cells": ["CCNO", "CC-Sud"], "notify": ["CCC", "NCCN liaison"], "notify_within_min": 15}
+      ]
+    }
+  ]
+}

@@ -23,6 +23,10 @@ Reads crisis-room exports (NL/FR/EN), builds one sourced picture, infers what ea
 14. **Unanswered outside questions are first-class.** Track who asked, since when, and who owns the answer.
 15. **A newcomer must understand everything from one page** (`CatchUp`): situation in ~5 lines, turning points and corrections, decisions at risk, open questions and obligations, what was said outside. Every line sourced.
 
+16. **AI is never the decision maker (EU rule).** AI reads and proposes; rules compute; humans decide. Any AI-created checkpoint step is a draft (`approved=False`) and does not count until a human approves it. Every approval records who and when.
+17. **Checkpoints answer "which stage is the team at?"** Recurring incident types have fixed lists in `config/checkpoints.json`. Field operators (level 1) may add steps to their incident; cells (level 2) confirm steps in their area; admins (level 3) create lists, approve field-added steps and save lists to the library (`core/checkpoints.py`). A passed step whose `notify` parties were not told within `notify_within_min` is an alert.
+18. **Channel health:** every reader and field device sends a heartbeat every 5 minutes (`core/channel_health.py`). online ≤5 min, late 5–10, down >10. Facts from a down channel become `uncertain`; teams that depend on it may have missed updates; suggest another channel. The dataset has no heartbeats: simulate them in the demo (S3: Teams down 11:20–14:05).
+
 ## Mentor feedback (9 Dec) and the S1 evidence
 - "How do you know information is up to date?" → freshness. S1: 220.142 back 18:48; ORES at 19:22 still thinks Arlon-Bastogne is out and keeps crews on alert.
 - "Government says things too; what about events outside your control?" → source classes, obligations, mismatches. S1: NCCN 18:00 update says load-shedding tranche 7 activated (only prepared), corrected 18:25; FOD Economie asks for a 30-minute update rhythm; E40 fire brigade waited 16:57 → 17:41 for "line earthed".

@@ -14,6 +14,8 @@ We measure Elia's 7 metrics plus **decision-minutes on wrong information**.
 ### Built for the questions a crisis room really asks
 - **Is this still up to date?** Every fact is *current*, *uncertain* (no word within its expected update interval) or *expired* (superseded, corrected, or past its ETA), with who can confirm it.
 - **Not only our own chat.** Authorities (NCCN, FOD Economie, the minister's cabinet, governors), partners (DSOs, neighbouring TSOs, fire, police), outside events (weather, cyber, sabotage) and the media each count differently. Authority requests become tracked obligations with deadlines; outside parties who are out of date or wrong get a suggested correction; media never changes the picture on its own.
+- **Which stage is the team at?** Recurring incidents (conductor on a road, iced substation, customer outage...) follow a checkpoint list; each step says who confirms it and who must be told. Field operators and admins create checkpoints; AI only proposes drafts, and a person decides.
+- **Is the channel alive?** Every channel and field phone sends an "I'm online" heartbeat every 5 minutes, so silence can be told apart from a dead channel.
 - **I just walked in.** One page explains the whole crisis: the situation now, the turning points and corrections, what is at risk, what is still open, and what has been said outside. Every line is sourced.
 
 ## Quick start
@@ -36,7 +38,7 @@ pytest
 | `align/` | beliefs, decisions at risk, minimal message set, metrics |
 | `sim/` | our answer keys and evaluation runs |
 | `web/` | wall + phone UI |
-| `config/` | editable rules: `regions.json` (language, DSO, Elia cell per region), `sources.json` (organisation → source class), `freshness.json` (expected update interval per fact type) |
+| `config/` | editable rules: `regions.json` (language, DSO, Elia cell per region), `sources.json` (organisation → source class), `freshness.json` (expected update interval per fact type), `checkpoints.json` (checkpoint library per incident type) |
 | `prompts/` | model prompts as files |
 | `data/` | Elia dataset (gitignored) |
 
@@ -61,6 +63,9 @@ Write `ingest/<channel>.py` with a `read(path, scenario, root) -> list[Message]`
 | Teams reader + roster resolution (role, cell, organisation, source class) | ✅ |
 | Freshness rules (current / uncertain / expired) | ✅ |
 | Source classes (authority / partner / world / public) | ✅ |
+| Incident checkpoints: library, stage, late notifications, permissions (AI drafts only) | ✅ |
+| Role levels (field / cell / admin) | ✅ (rules) · ⬜ (UI) |
+| Channel health from 5-minute heartbeats | ✅ |
 | Obligations + unanswered outside questions | ⬜ |
 | External mismatch + suggested correction | ⬜ |
 | "I just walked in" page | ⬜ |
