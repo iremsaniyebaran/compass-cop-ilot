@@ -83,6 +83,9 @@ def build(ctx: Context, at: datetime, grid: Grid | None = None) -> list[Alert]:
     elia_cells = {canonical_cell(m.sender_cell) for m in ctx.messages.values()
                   if m.source_class is SourceClass.elia and m.sender_cell}
     for s in stale(ctx, at):
+        said_in_public = ctx.messages.get(s.belief_claim.message_id)
+        if not s.heard and said_in_public is not None and said_in_public.source_class is SourceClass.public:
+            continue          # a public source's own words are watched as external mismatches (feature 12)
         state = states.get((s.asset_id, s.attribute))
         name = asset_name(grid, s.asset_id)
         lang = party_lang(ctx, s.cell, region_lang(grid, s.asset_id))

@@ -22,11 +22,18 @@ def _config() -> dict:
     return json.loads(CONFIG.read_text(encoding="utf-8"))
 
 
+CUSTOMERS = {"nl": "{n} klanten zonder stroom", "fr": "{n} clients sans courant", "en": "{n} customers without power"}
+THOUSANDS = {"nl": ".", "fr": " ", "en": ","}
+
+
 def say(attribute: str, value: str, unit: str | None, lang: str) -> str:
-    """'earthed' + 'yes' -> 'geaard' (nl); numbers keep their unit."""
+    """'earthed' + 'yes' -> 'geaard' (nl); customer counts in words; other numbers keep their unit."""
     words = _config()["values"].get(attribute, {}).get(value)
     if words:
         return words.get(lang) or words["en"]
+    if attribute == "customers_off" and value.isdigit():
+        n = f"{int(value):,}".replace(",", THOUSANDS.get(lang, ","))
+        return CUSTOMERS.get(lang, CUSTOMERS["en"]).format(n=n)
     return f"{value} {unit}".strip() if unit else value
 
 

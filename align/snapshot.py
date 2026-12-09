@@ -12,6 +12,7 @@ Alerts added here on top of align/alerts.py (06-07):
   obligation_due     an outside party asked and is still waiting past its due time (amber; red past 30 min
                      or for an authority).
   channel_down       a channel missed two heartbeats: facts from it may be out of date.
+Feature 12 adds external_mismatch and update_needed (align/outbound_check.py).
 """
 
 from __future__ import annotations
@@ -25,6 +26,7 @@ from align.incidents import incidents as find_incidents
 from align.language import party_lang
 from align.obligations import obligations as find_obligations
 from align.obligations import red_after
+from align.outbound_check import alerts as outside_alerts
 from core.assets import Grid
 from core.channel_health import status
 from core.checkpoints import lagging_notifications
@@ -146,7 +148,13 @@ def snapshot(data: ScenarioData, at: datetime) -> Snapshot:
               if not (a.kind == "stale_team"
                       and any(a.id.startswith(f"stale_team:{asset}:") and a.id.endswith(f":{cell}")
                               for asset, cell in covered))]
-    alerts += late + _obligation_alerts(data, at) + _channel_alerts(data, at, channels)
+    outside, mismatches = outside_alerts(ctx, at, data.grid)
+    # an open external mismatch replaces the stale-team card of the same party on the same fact
+    truths = {c.id: c for c in ctx.claims}
+    said = {f"stale_team:{t.asset_id}:{t.attribute}:{x.party}" for x in mismatches
+            if (x.resolved_at is None or x.resolved_at > at) and (t := truths.get(x.truth_claim_ids[0]))}
+    alerts = [a for a in alerts if a.kind != "stale_team" or a.id not in said]
+    alerts += late + outside + _obligation_alerts(data, at) + _channel_alerts(data, at, channels)
     alerts.sort(key=lambda a: (a.severity is not Severity.red, a.created_at, a.id))
     dues = find_obligations(ctx, data.questions, at)
     answered = {d.obligation.id.removeprefix("obligation:"): d.obligation.answered_at for d in dues}
@@ -154,4 +162,5 @@ def snapshot(data: ScenarioData, at: datetime) -> Snapshot:
     return Snapshot(
         scenario=data.scenario, at=at, assets=picture(ctx, at, region_cells(data.grid)), alerts=alerts,
         incidents=incs, obligations=[d.obligation for d in dues], channels=channels, questions=questions,
+        mismatches=mismatches,
     )

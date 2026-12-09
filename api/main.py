@@ -23,7 +23,7 @@ from pydantic import BaseModel, Field
 from align.approvals import Actor, act_on_draft
 from api.service import NotReady, Service, scenarios
 from core.checkpoints import can_confirm, library
-from core.schema import Channel, Message, RoleLevel, Snapshot, SourceClass
+from core.schema import CatchUp, Channel, Message, RoleLevel, Snapshot, SourceClass
 from ingest.common import BRUSSELS, data_root
 
 DEV_ORIGINS = ["http://localhost:5173"]
@@ -134,9 +134,10 @@ def get_geo(scenario: str, svc: Svc) -> dict:
     return {"type": "FeatureCollection", "features": features}
 
 
-@app.get("/api/catchup")
-def get_catchup(scenario: str) -> JSONResponse:
-    return _error(501, "not_implemented", "The 'I just walked in' page comes with feature 13.")
+@app.get("/api/catchup", response_model=CatchUp)
+def get_catchup(svc: Svc, scenario: str, at: datetime | None = None) -> CatchUp:
+    """'I just walked in' (feature 13): the crisis on one page at `at`, every line with its sources."""
+    return svc.catchup(_known(scenario), at)
 
 
 @app.get("/api/scorecard")

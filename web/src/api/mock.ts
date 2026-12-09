@@ -2,6 +2,8 @@
 // Team-written: invented places (Testville, Otherburg...), invented messages. No Elia text.
 import type {
   Alert,
+  CatchUp,
+  CatchUpLine,
   AssetState,
   DataSource,
   Draft,
@@ -145,6 +147,44 @@ function point(asset_id: string, name: string, kv: number, coordinates: [number,
 const live = <T,>(rows: Timed<T>[], at: string) =>
   rows.filter((r) => before(r.from, at) && !(r.until && before(r.until, at)))
 
+// 'I just walked in' mock: each line shows from `from` (and until `until`), like the replay would.
+type MockLine = CatchUpLine & { from: string; until?: string }
+const L = (text: string, ids: number[], from: string, extra: Partial<CatchUpLine> & { until?: string } = {}): MockLine => ({
+  text, message_ids: ids.map(mid), at: null, owner: null, flag: null, from: t(from), ...extra,
+  until: extra.until ? t(extra.until) : undefined,
+})
+const CATCHUP: Record<Exclude<keyof CatchUp, 'scenario' | 'as_of'>, MockLine[]> = {
+  situation: [
+    L('380.901 (conductor down on a road): Line earthed at 16:57; still to tell: Fire & rescue.', [3], '16:57', { owner: 'CCNO', flag: 'red', until: '17:41' }),
+    L('380.901 (conductor down on a road): Line earthed at 16:57.', [3], '17:41'),
+    L('Offshore: generation lost 1.6 GW (since 15:20, high confidence).', [6], '15:20'),
+    L('Testville-Sud substation partly in service, one transformer iced (since 16:45, medium confidence).', [8], '16:45'),
+    L('Kempenveld: 12,000 customers without power (since 17:05, low confidence).', [9, 10], '17:05'),
+    L('2 things need action now (see Still open).', [3, 7], '17:10', { flag: 'red', until: '17:41' }),
+  ],
+  turning_points: [
+    L('Offshore loss corrected: 2.4 GW → 1.6 GW (NCC).', [6, 5], '15:20', { at: t('15:20'), flag: 'corrected' }),
+    L('380.901: Line opened at both ends.', [1], '15:50', { at: t('15:50') }),
+    L('380.901: Line earthed.', [3], '16:57', { at: t('16:57') }),
+    L('150.71: back in service.', [11], '17:30', { at: t('17:28') }),
+  ],
+  decisions_at_risk: [
+    L('Fire brigade keeps 30 m away and cannot extinguish the car (Fire & rescue still waiting: Line earthed).', [3, 2], '17:02', { owner: 'CCNO', flag: 'red', until: '17:41' }),
+    L('Load transfer plan for Testville-Sud (CC-Sud is working with old information).', [11, 12], '17:40', { owner: 'CCP', flag: 'amber' }),
+  ],
+  still_open: [
+    L('Fire & rescue still waiting: Line earthed', [3, 2], '17:02', { owner: 'CCNO', flag: 'red', until: '17:41' }),
+    L('FOD Economie asked: update every 30 minutes (due 17:10)', [7], '16:40', { owner: 'CCC', flag: 'red' }),
+    L('Conflict: Kempenveld customers out', [9, 10], '17:12', { owner: 'CCP', flag: 'amber' }),
+    L('Open question: is the second transformer at Testville-Sud iced too?', [8], '16:45', { owner: 'CC-Sud', flag: 'amber' }),
+  ],
+  said_outside: [
+    L('We said: press line 2.4 GW; the picture then: 1.6 GW', [5, 6], '15:20', { at: t('15:05'), flag: 'contradicts the picture' }),
+    L('Test Gazette says “21,000 households without power”', [10], '17:15', { at: t('17:15'), flag: 'amber' }),
+    L('To Press: Update: about 1.6 GW of offshore wind is temporarily unavailable', [6], '17:30', { at: t('17:30') }),
+  ],
+}
+
 const decided = new Map<string, Pick<Draft, 'status' | 'approved_by' | 'approved_at' | 'text'>>()
 
 export const mockSource: DataSource = {
@@ -173,6 +213,14 @@ export const mockSource: DataSource = {
   },
   async geo() {
     return MOCK_GEO
+  },
+  async catchup(scenario, at) {
+    const when = at ?? t('21:00')
+    const pick = (rows: MockLine[]) => live(rows, when).map(({ from: _f, until: _u, ...x }) => x)
+    return {
+      scenario, as_of: when, situation: pick(CATCHUP.situation).slice(0, 5), turning_points: pick(CATCHUP.turning_points),
+      decisions_at_risk: pick(CATCHUP.decisions_at_risk), still_open: pick(CATCHUP.still_open), said_outside: pick(CATCHUP.said_outside),
+    }
   },
   async act(_scenario, kind, d, role, at, text) {
     decided.set(d.id, {

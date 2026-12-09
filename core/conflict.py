@@ -4,7 +4,9 @@ Deterministic rules on claims known at a moment `at` (replay-safe):
 
 conflict      same asset + attribute, different values, both still standing (not expired), from different
               cells, both stated explicitly. The same value in another language or format is no conflict
-              (rule 5); a later confirmed value or a correction is an update, not a conflict.
+              (rule 5); a later confirmed value or a correction is an update, not a conflict. A value that only
+              outside parties state against the confirmed picture is an external mismatch (feature 12), not
+              a conflict.
 correction    a claim marked as correction replaces earlier, different values (2.8 GW -> 1.9 GW).
 stale team    a cell or partner whose last word on a fact (said or heard) differs from the confirmed picture,
               and who has not said or been told the current value since. Inferred beliefs ("we are going to
@@ -90,19 +92,31 @@ def _picture_claims(ctx: Context, at: datetime) -> list[Claim]:
 
 def conflicts(ctx: Context, at: datetime) -> list[Conflict]:
     sources = ctx.picture_sources()
+    truths = _truth(ctx, at)
     out = []
     for (asset, attr), cs in _groups(_picture_claims(ctx, at)).items():
         standing = [c for c in cs if c.assertion is Assertion.explicit
                     and freshness(c, ctx.claims, at, sources) is not Freshness.expired]
         sides: list[Claim] = []                          # latest claim per distinct value
         cells_per_side: list[set[str]] = []
+        elia_side: list[bool] = []                       # an Elia cell stands behind the value
         for c in sorted(standing, key=lambda c: (c.recorded_at, c.id), reverse=True):
             i = next((n for n, s in enumerate(sides) if same_value(attr, c.value, c.unit, s.value, s.unit)), None)
+            m = ctx.messages.get(c.message_id)
+            elia = m is not None and m.source_class is SourceClass.elia
             if i is None:
                 sides.append(c)
                 cells_per_side.append({ctx.sender_cell(c)})
+                elia_side.append(elia)
             else:
                 cells_per_side[i].add(ctx.sender_cell(c))
+                elia_side[i] = elia_side[i] or elia
+        truth = truths.get((asset, attr))
+        if truth is not None:                            # outside-only values against the picture: feature 12
+            keep = [n for n in range(len(sides)) if elia_side[n]
+                    or same_value(attr, sides[n].value, sides[n].unit, truth.value, truth.unit)]
+            sides = [sides[n] for n in keep]
+            cells_per_side = [cells_per_side[n] for n in keep]
         # a conflict needs two values and two cells behind them (one cell hesitating is not a conflict)
         if len(sides) >= 2 and len(set().union(*cells_per_side)) >= 2:
             out.append(Conflict(asset, attr, sides, at))

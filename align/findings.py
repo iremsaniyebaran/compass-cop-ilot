@@ -6,6 +6,7 @@ Minimal version for features 06-07 (feature 14 adds the scorecard). Category map
   outbound_check                                  -> outbound_inconsistent
   late_notification, party outside Elia            -> outdated_partner
   obligation_due                                  -> unanswered_request
+  external_mismatch                               -> external_mismatch
 Each finding cites every evidence message the alert showed while it was open, as {channel, time, source_file}.
 """
 
@@ -25,6 +26,8 @@ def _category(a: Alert) -> str | None:
         return "outbound_inconsistent"
     if a.kind == "obligation_due":
         return "unanswered_request"
+    if a.kind == "external_mismatch":
+        return "external_mismatch"
     if a.kind in ("stale_team", "customer_callback", "late_notification"):
         party = a.id.split(":")[-1]
         return None if canonical_cell(party) in elia_cells() else "outdated_partner"

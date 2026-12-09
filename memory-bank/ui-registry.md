@@ -15,3 +15,4 @@ Her yeni arayüz bileşeni bittiğinde buraya bir kayıt eklenir: bileşen adı,
 | `MessagePanel` | `web/src/components/MessagePanel.tsx` | `ids`, `title`, `onClose` | `.drawer` | Sağdan açılan kaynak paneli; mesaj olduğu gibi. |
 | `EditDraftDialog` | `web/src/components/EditDraftDialog.tsx` | `draft`, `onSave(text)`, `onCancel` | `.dialog` | "Save and approve" / "Cancel". |
 | `LiveInputDialog` | `web/src/components/LiveInputDialog.tsx` | `at`, `onSave(LiveMessage)`, `onCancel` | `.dialog`, `.field` | "Live input": ad, hücre (boş = Elia dışı), mesaj; "Add message" / "Cancel". Hiçbir şey gönderilmez. |
+| `CatchUpSection` | `web/src/components/CatchUpSection.tsx` | `title`, `lines: CatchUpLine[]`, `onOpen(ids, title)`, `className?` | `.panel`, `.cu-*` (`catchup.css`), `--c-red/amber` | I just walked in bölümü: işaret, saat, metin, sahip rozeti, kaynak çipleri (2 + "+N"); boşsa "Nothing here." |
