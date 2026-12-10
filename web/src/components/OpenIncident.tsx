@@ -30,7 +30,12 @@ export default function OpenIncident({ scenario, role, at, onDone, onError }: Pr
   if (types.length === 0) return null
   return (
     <form className="open-incident" onSubmit={(e) => { e.preventDefault(); open() }}>
-      <span className="dim">Open an incident</span>
+      <span className="open-incident-help">
+        <strong>Open an incident</strong>
+        <span className="dim"> · something happened that is not on the list yet (a pylon fell, a caller reports an
+          outage). Pick the type, then write the line number, the station or the place. Its checklist appears and you
+          can tick the steps.</span>
+      </span>
       <select aria-label="Incident type" value={type} onChange={(e) => setType(e.target.value)}>
         <option value="">Type…</option>
         {types.map((t) => (
@@ -39,7 +44,7 @@ export default function OpenIncident({ scenario, role, at, onDone, onError }: Pr
           </option>
         ))}
       </select>
-      <input aria-label="Asset or place" placeholder="Line, station or place" value={place}
+      <input aria-label="Asset or place" placeholder="e.g. 380.141, Bastogne 220 kV or Nevele pylon 23" value={place}
         onChange={(e) => setPlace(e.target.value)} />
       <button type="submit" className="btn small" disabled={!type || !place.trim()}>Open</button>
     </form>

@@ -48,3 +48,4 @@
 .open-incident input { flex: 1; min-width: 10em; }
 .incident-list { display: grid; gap: var(--sp-3); padding: var(--sp-3); align-content: start; }
 .incident-list > li { list-style: none; border-bottom: 1px solid var(--line); padding-bottom: var(--sp-2); }
+.open-incident-help { flex-basis: 100%; font-size: var(--fs-xs); }
