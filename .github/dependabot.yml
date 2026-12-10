@@ -1,0 +1,26 @@
+# Dependency updates as pull requests (docs/security.md S1.5). CI (tests, audit, secret scan) checks each one;
+# a person merges. Python: after a bump, regenerate the lock files (commands at the top of requirements*.lock).
+version: 2
+updates:
+  - package-ecosystem: pip
+    directory: "/"
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+  - package-ecosystem: npm
+    directory: "/web"
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule:
+      interval: weekly
+  - package-ecosystem: docker
+    directory: "/"
+    schedule:
+      interval: weekly
+  - package-ecosystem: docker
+    directory: "/web"
+    schedule:
+      interval: weekly

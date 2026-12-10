@@ -1,0 +1,14 @@
+{
+  "_comment": "Organisation sign-in (docs/security.md S1.1, api/oidc.py). Copy to config/oidc_roles.json (gitignored) and put the real Entra group object ids. Several groups: the highest level wins. break_glass: user object ids (oid) of the emergency accounts; they become crisis management and every use is a security alert.",
+  "groups": {
+    "00000000-0000-0000-0000-000000000001": {"cell": "Main crisis room", "level": 3},
+    "00000000-0000-0000-0000-000000000002": {"cell": "CCNO", "level": 2},
+    "00000000-0000-0000-0000-000000000003": {"cell": "CC-Sud", "level": 2},
+    "00000000-0000-0000-0000-000000000004": {"cell": "CCC", "level": 2},
+    "00000000-0000-0000-0000-000000000005": {"cell": "CCI", "level": 2},
+    "00000000-0000-0000-0000-000000000006": {"cell": "CCP", "level": 2},
+    "00000000-0000-0000-0000-000000000007": {"cell": "Field North", "level": 1},
+    "00000000-0000-0000-0000-000000000008": {"cell": "Field South", "level": 1}
+  },
+  "break_glass": ["00000000-0000-0000-0000-0000000000ff"]
+}

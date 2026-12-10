@@ -1,0 +1,206 @@
+"""Encrypted backup and verified restore (docs/security.md -> S1.7).
+
+Goal: if the COP-ilot machine dies during a crisis, another machine runs it again within 15 minutes, from
+the backup and the extraction cache, with no internet.
+
+  python -m core.backup keygen                      # once: prints a new key; put it in .env as COPILOT_BACKUP_KEY
+  python -m core.backup create                      # runs/*/ledger.sqlite + findings + cache/ -> backups/*.cpb
+  python -m core.backup restore backups/X.cpb --to restored/   # decrypt, check every file, verify every chain
+
+- Each ledger is copied with SQLite's online backup (consistent while the API writes) and its hash chain is
+  walked before it goes in; a broken chain is still saved (evidence) but marked, and logged as an alert.
+- The bundle is AES-256-GCM encrypted (authenticated: a changed byte makes the restore fail). AES-256 stays
+  strong against quantum computers. Key: COPILOT_BACKUP_KEY (base64, 32 bytes), never in a file in the repo.
+- Restore never writes over a live folder: it needs an empty or new target. It checks each file against the
+  manifest's SHA-256 and walks each ledger's chain (core/ledger.py verify): exit 1 on any problem.
+"""
+
+from __future__ import annotations
+
+import argparse
+import base64
+import hashlib
+import io
+import json
+import os
+import sqlite3
+import sys
+import tarfile
+import tempfile
+from datetime import UTC, datetime
+from pathlib import Path
+
+from cryptography.exceptions import InvalidTag
+from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+
+from core import seclog
+from core.ledger import Ledger
+
+ROOT = Path(__file__).resolve().parent.parent
+MAGIC = b"COPILOT-BACKUP-1\n"
+KEY_ENV = "COPILOT_BACKUP_KEY"
+
+
+class BackupError(Exception):
+    pass
+
+
+def new_key() -> str:
+    return base64.b64encode(AESGCM.generate_key(bit_length=256)).decode("ascii")
+
+
+def load_key(raw: str | None = None) -> bytes:
+    raw = raw if raw is not None else os.environ.get(KEY_ENV)
+    if not raw:
+        raise BackupError(f"No backup key. Make one with `python -m core.backup keygen` and set {KEY_ENV}.")
+    try:
+        key = base64.b64decode(raw, validate=True)
+    except ValueError:
+        raise BackupError(f"{KEY_ENV} is not base64.") from None
+    if len(key) != 32:
+        raise BackupError(f"{KEY_ENV} must be 32 bytes (AES-256).")
+    return key
+
+
+def _sha(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
+
+
+def _ledger_copy(path: Path) -> bytes:
+    """A consistent copy of a live SQLite file (online backup API), as bytes."""
+    with tempfile.TemporaryDirectory() as tmp:
+        dst = Path(tmp) / "copy.sqlite"
+        src_db = sqlite3.connect(f"file:{path.as_posix()}?mode=ro", uri=True)
+        dst_db = sqlite3.connect(dst)
+        try:
+            src_db.backup(dst_db)
+        finally:
+            dst_db.close()
+            src_db.close()
+        return dst.read_bytes()
+
+
+def _chain(data: bytes) -> dict:
+    with tempfile.TemporaryDirectory() as tmp:
+        p = Path(tmp) / "check.sqlite"
+        p.write_bytes(data)
+        with Ledger(p) as led:
+            ok, n, where = led.verify()
+            return {"ok": ok, "rows": n, "head": led.head(), "broken_at": where}
+
+
+def create(runs_dir: Path, cache_dir: Path, out_dir: Path, key: bytes, now: datetime | None = None) -> Path:
+    files: dict[str, bytes] = {}
+    ledgers: dict[str, dict] = {}
+    for led_path in sorted(runs_dir.glob("*/ledger.sqlite")):
+        scenario = led_path.parent.name
+        data = _ledger_copy(led_path)
+        ledgers[scenario] = _chain(data)
+        if not ledgers[scenario]["ok"]:
+            seclog.event("chain_broken", "alert", scenario=scenario, where=ledgers[scenario]["broken_at"],
+                         during="backup")
+        files[f"runs/{scenario}/ledger.sqlite"] = data
+        findings = led_path.parent / "findings.json"
+        if findings.exists():
+            files[f"runs/{scenario}/findings.json"] = findings.read_bytes()
+    if cache_dir.exists():
+        for f in sorted(p for p in cache_dir.rglob("*") if p.is_file()):
+            files[f"cache/{f.relative_to(cache_dir).as_posix()}"] = f.read_bytes()
+    if not files:
+        raise BackupError(f"Nothing to back up in {runs_dir} or {cache_dir}.")
+    stamp = (now or datetime.now(UTC)).strftime("%Y%m%dT%H%M%SZ")
+    manifest = {"format": 1, "created_at": stamp, "ledgers": ledgers,
+                "files": {name: _sha(data) for name, data in files.items()}}
+    buf = io.BytesIO()
+    with tarfile.open(fileobj=buf, mode="w:gz") as tar:
+        for name, data in [("manifest.json", json.dumps(manifest, indent=1).encode("utf-8")), *files.items()]:
+            info = tarfile.TarInfo(name)
+            info.size, info.mtime, info.mode = len(data), 0, 0o600
+            tar.addfile(info, io.BytesIO(data))
+    nonce = os.urandom(12)
+    sealed = MAGIC + nonce + AESGCM(key).encrypt(nonce, buf.getvalue(), MAGIC)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    out = out_dir / f"copilot-{stamp}.cpb"
+    out.write_bytes(sealed)
+    seclog.event("backup_created", "info", file=out.name, ledgers=len(ledgers), files=len(files))
+    return out
+
+
+def restore(bundle: Path, target: Path, key: bytes) -> dict:
+    """Decrypt, check, write to `target` (empty or new). Returns the manifest's ledger part, re-verified."""
+    if target.exists() and any(target.iterdir()):
+        raise BackupError(f"{target} is not empty: restore into a new folder, then move it in place.")
+    raw = bundle.read_bytes()
+    if not raw.startswith(MAGIC):
+        raise BackupError("Not a COP-ilot backup.")
+    nonce, sealed = raw[len(MAGIC):len(MAGIC) + 12], raw[len(MAGIC) + 12:]
+    try:
+        plain = AESGCM(key).decrypt(nonce, sealed, MAGIC)
+    except InvalidTag:
+        seclog.event("backup_rejected", "alert", file=bundle.name, reason="wrong key or changed bytes")
+        raise BackupError("The backup could not be decrypted: wrong key, or the file was changed.") from None
+    with tarfile.open(fileobj=io.BytesIO(plain), mode="r:gz") as tar:
+        members = {m.name: tar.extractfile(m).read() for m in tar.getmembers() if m.isfile()}
+    manifest = json.loads(members.pop("manifest.json"))
+    problems = []
+    for name, digest in manifest["files"].items():
+        data = members.get(name)
+        if data is None or _sha(data) != digest:
+            problems.append(f"{name}: missing or changed")
+        elif ".." in Path(name).parts or Path(name).is_absolute():
+            problems.append(f"{name}: unsafe path")
+    extra = set(members) - set(manifest["files"])
+    problems += [f"{name}: not in the manifest" for name in sorted(extra)]
+    checked = {}
+    for name, data in members.items():
+        if name.endswith("ledger.sqlite"):
+            scenario = Path(name).parent.name
+            checked[scenario] = _chain(data)
+            if not checked[scenario]["ok"]:
+                problems.append(f"{name}: chain broken at {checked[scenario]['broken_at']}")
+    if problems:
+        seclog.event("backup_rejected", "alert", file=bundle.name, reason="; ".join(problems)[:300])
+        raise BackupError("The backup did not pass its checks:\n  " + "\n  ".join(problems))
+    for name, data in members.items():
+        dest = target / name
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        dest.write_bytes(data)
+    seclog.event("backup_restored", "info", file=bundle.name, ledgers=len(checked))
+    return checked
+
+
+def main(argv: list[str] | None = None) -> int:
+    from dotenv import load_dotenv
+
+    load_dotenv()
+    ap = argparse.ArgumentParser(description="Encrypted COP-ilot backup and verified restore (S1.7).")
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    sub.add_parser("keygen", help="print a new AES-256 key (put it in .env as COPILOT_BACKUP_KEY)")
+    c = sub.add_parser("create", help="back up runs/ ledgers and findings, and cache/")
+    c.add_argument("--runs", type=Path, default=ROOT / "runs")
+    c.add_argument("--cache", type=Path, default=ROOT / "cache")
+    c.add_argument("--out", type=Path, default=ROOT / "backups")
+    r = sub.add_parser("restore", help="decrypt, check and write a backup into an empty folder")
+    r.add_argument("bundle", type=Path)
+    r.add_argument("--to", type=Path, required=True)
+    a = ap.parse_args(argv)
+    try:
+        if a.cmd == "keygen":
+            print(new_key())
+            return 0
+        if a.cmd == "create":
+            out = create(a.runs, a.cache, a.out, load_key())
+            print(f"backup written: {out}")
+            return 0
+        ledgers = restore(a.bundle, a.to, load_key())
+        for s, v in sorted(ledgers.items()):
+            print(f"{s}: chain OK, {v['rows']} rows, head {v['head'][:16]}")
+        print(f"restored into {a.to}; move runs/ and cache/ from there into place, then start the API")
+        return 0
+    except BackupError as e:
+        print(f"backup: {e}", file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

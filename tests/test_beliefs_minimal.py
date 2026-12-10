@@ -128,6 +128,7 @@ def test_align_api_lists_the_plan_and_records_its_approval(tmp_path):
     app.dependency_overrides[get_service] = lambda: svc
     try:
         client = TestClient(app)
+        assert client.post("/api/session", json={"name": "Admin", "cell": "Main crisis room", "level": 3}).status_code == 200
         body = client.get("/api/align", params={"scenario": "S1", "at": "2027-01-19T19:22:00+01:00"}).json()
         # the API has no roster here: Creos never wrote, so its name maps to no cell and it gets its own message
         assert body["gaps"] == 3 and len(body["messages"]) == 3 and body["decided"] == {}

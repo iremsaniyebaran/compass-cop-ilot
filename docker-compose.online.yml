@@ -1,0 +1,13 @@
+# Gives the API a way out to the internet (docs/security.md S1.3). Only for model calls (COPILOT_EXTRACT=1, live
+# messages) or the organisation's sign-in (COPILOT_AUTH=oidc). Without this file the API has no route out at all.
+#
+#   docker compose -f docker-compose.yml -f docker-compose.online.yml up --build
+#
+# The API itself still calls only https hosts on COPILOT_MODEL_HOSTS (core/egress.py); in production put Elia's
+# egress proxy/firewall in front so only the model endpoint and the identity provider are reachable.
+services:
+  api:
+    networks: [backend, egress]
+
+networks:
+  egress: {}

@@ -1,7 +1,8 @@
 # COP-ilot API (feature 21). Built by docker-compose.yml; see docs/on-prem.md.
 # The source stays in /app and is installed in editable mode: config/, prompts/ and the rules read files relative to
 # the repository root, so a plain (non-editable) install would not find them.
-FROM python:3.12-slim
+# base image pinned by digest (docs/security.md S1.5); Dependabot proposes updates
+FROM python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
@@ -9,7 +10,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /app
 
-COPY pyproject.toml README.md ./
+COPY pyproject.toml README.md requirements.lock ./
 COPY core ./core
 COPY ingest ./ingest
 COPY align ./align
@@ -17,7 +18,9 @@ COPY sim ./sim
 COPY api ./api
 COPY config ./config
 COPY prompts ./prompts
-RUN pip install -e . \
+# the locked versions only, every file checked against its hash; then the app itself without resolving again
+RUN pip install --require-hashes -r requirements.lock \
+    && pip install --no-deps -e . \
     && mkdir -p data cache runs \
     && useradd --system --no-create-home --uid 10001 copilot \
     && chown copilot cache runs

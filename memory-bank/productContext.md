@@ -54,12 +54,12 @@ Severity: `red` (eylem şart), `amber` (kontrol et). Düşük kesinlikli çıkar
 | `/phone` | Telefon | Seviye 1 | 15 |
 | `/catchup` | I just walked in | herkes | 13 |
 | `/scorecard` | Karne | jüri, ekip | 14 |
-Yönlendirme: rol seçilmemişse her route `/`'a gider (`/scorecard` ve `/catchup` hariç). Rol seçimi `localStorage["copilot.role"] = {"level":3,"cell":"Main crisis room","name":"…"}`. Seçimden sonra: Seviye 3 → `/wall`, Seviye 2 → `/cell/<cell>`, Seviye 1 → `/phone`.
+Yönlendirme: rol seçilmemişse her route `/?next=<istenen sayfa>`'ya gider (güvenlik S1.2: API oturumsuz veri vermez; `/scorecard` ve `/catchup` dahil), rol seçilince istenen sayfaya döner; `?mock=1` rolsüz açılır. Kurumsal giriş açıkken (`COPILOT_AUTH=oidc`) "Who are you?" sadece "Sign in with your organisation account. Your role comes from your groups." + "Sign in" düğmesi gösterir; rol sunucudan gelir. Rol seçimi `localStorage["copilot.role"] = {"level":3,"cell":"Main crisis room","name":"…"}`. Seçimden sonra: Seviye 3 → `/wall`, Seviye 2 → `/cell/<cell>`, Seviye 1 → `/phone`.
 
 ## API (FastAPI, `api/`)
 | Uç | Döner | Not |
 |---|---|---|
-| `GET /api/health` | `{"status":"ok"}` | |
+| `GET /api/health` | `{"status":"ok"}` | oturumsuz. **Diğer bütün uçlar oturum ister** (401 `no_session`); kim neyi okur: `systemPatterns.md` → Okuma yetkisi |
 | `GET /api/scenarios` | `[{"id":"S1","label":"Winter storm","date":"2027-01-19","start":"13:45","end":"21:00"}, …S2 "Substation fire" 2027-02-11 07:35–13:00, S3 "Cyber + sabotage" 2027-02-25 08:50–16:30]` | |
 | `GET /api/snapshot?scenario=S1&at=<ISO>` | `Snapshot` | `at` yoksa senaryo sonu |
 | `GET /api/messages/{id}` | `Message` | kaynak paneli |
@@ -68,7 +68,10 @@ Yönlendirme: rol seçilmemişse her route `/`'a gider (`/scorecard` ve `/catchu
 | `GET /api/align?scenario=S1&at=<ISO>` | `{"gaps","messages":[AlignmentAction],"decided":{id:{status,by,at}}}` | en az mesaj (19); plan mesajı `POST /api/actions` (`approve_draft` vb., `target_id` = mesaj id) |
 | `GET /api/scorecard` | `{"S1":{…},"S2":{…},"S3":{…}}` | |
 | `POST /api/session` | `{"name","cell","level"}` + HttpOnly `copilot_session` çerezi | "Who are you?": gövde `{"name","cell","level","pin"?}`; sunucu rolü denetler ve imzalar (`docs/security.md` S0.1). Hatalar: 403 `bad_role`, 401 `pin_required` / `bad_pin` (yalnız `COPILOT_ADMIN_PIN` tanımlıysa, seviye 3) |
-| `GET /api/session`, `DELETE /api/session` | rol / `{"ok":true}` | oturumu oku / bitir; oturum yoksa 401 `no_session` |
+| `GET /api/session`, `DELETE /api/session` | rol / `{"ok":true}` | oturumu oku / bitir; oturum yoksa 401 `no_session`. Çerez `Path=/` (replay WebSocket'i de taşır, S1.2) |
+| `GET /api/auth/mode` | `{"mode":"demo"\|"oidc"}` | oturumsuz; "Who are you?" hangi ekranı göstereceğini buradan bilir (S1.1) |
+| `GET /api/auth/login`, `GET /api/auth/callback` | 302 | kurumsal giriş (OIDC, kod + PKCE); dönüş `/?signin=ok` ya da `/?signin=<hata kodu>`. `oidc` modunda `POST /api/session` 403 `oidc_only` |
+| `GET /api/integrity?scenario=S1` | `{"ok","rows","head","broken_at"}` | ledger hash zincirini şimdi yürür; seviye ≥ 2; kopukluk güvenlik uyarısı |
 | `POST /api/actions` | `{"ok":true,"approval_id":…}` | **oturum gerekir** (yoksa 401 `no_session`); gövde: `{"scenario","kind":"approve_draft|edit_draft|reject_draft|confirm_step|add_step|approve_step|set_eta|open_incident","target_id","payload":{}}`; aktör gövdeden değil oturumdan (gövdedeki `actor` yok sayılır); yetki kuralları `systemPatterns.md` |
 | `POST /api/messages/live` | `Message` | canlı mesaj girişi (`channel=live`); **oturum, seviye ≥ 2**; `text` ≤ 4000. Kaynak kuralı `systemPatterns.md` → Yetki |
 | `WS /ws/replay?scenario=S1&speed=60&from=<ISO>` | her saniye `Snapshot` | speed: 1, 10, 60, 300 |

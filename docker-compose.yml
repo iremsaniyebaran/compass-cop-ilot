@@ -7,6 +7,15 @@
 # e.g. from mkcert) is used, otherwise nginx makes a self-signed one. Containers run without root rights they don't
 # need. Optional: COPILOT_SESSION_SECRET (sessions survive a restart), COPILOT_ADMIN_PIN (crisis management PIN).
 #
+# No way out (docs/security.md S1.3): the API sits on an internal network with no route to the internet, so in the
+# default offline replay nothing can leave, whatever the code does. Calling a model (COPILOT_EXTRACT=1, live messages)
+# or signing in with the organisation's account (COPILOT_AUTH=oidc) needs a way out; add it on purpose:
+#
+#   docker compose -f docker-compose.yml -f docker-compose.online.yml up --build
+#
+# and keep the model hosts to the allow-list (COPILOT_MODEL_HOSTS). In production the way out goes through Elia's
+# egress proxy/firewall, which allows only the model endpoint and the identity provider.
+#
 # The dataset, the extraction cache and the runs stay on this machine (mounted folders, never baked into an image).
 services:
   api:
@@ -20,10 +29,19 @@ services:
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}            # instead of the above when COPILOT_MODEL=gemini-...
       COPILOT_SESSION_SECRET: ${COPILOT_SESSION_SECRET:-}   # empty: random per start (sign in again after a restart)
       COPILOT_ADMIN_PIN: ${COPILOT_ADMIN_PIN:-}             # empty: no PIN for crisis management (demo)
+      COPILOT_MODEL_HOSTS: ${COPILOT_MODEL_HOSTS:-api.anthropic.com,generativelanguage.googleapis.com}
+      COPILOT_SECURITY_LOG: runs/security.jsonl             # security events, one JSON per line (S1.6)
+      COPILOT_AUTH: ${COPILOT_AUTH:-demo}                   # oidc = organisation sign-in (S1.1, docs/security.md)
+      OIDC_ISSUER: ${OIDC_ISSUER:-}
+      OIDC_CLIENT_ID: ${OIDC_CLIENT_ID:-}
+      OIDC_CLIENT_SECRET: ${OIDC_CLIENT_SECRET:-}
+      OIDC_REDIRECT_URI: ${OIDC_REDIRECT_URI:-}
+      OIDC_REQUIRE_MFA: ${OIDC_REQUIRE_MFA:-1}
     volumes:
       - ${DATASET_DIR:-./data/1_dataset_for_teams}:/app/data/1_dataset_for_teams:ro
       - ./cache:/app/cache
       - ./runs:/app/runs
+    networks: [backend]                 # internal only: no route out (S1.3)
     read_only: true                     # writable: only the mounted cache/ and runs/, and /tmp
     tmpfs:
       - /tmp
@@ -49,8 +67,13 @@ services:
     # nginx needs to bind 80/443 and drop to its worker user; nothing else
     cap_drop: [ALL]
     cap_add: [NET_BIND_SERVICE, CHOWN, SETUID, SETGID]
+    networks: [default, backend]        # published ports on default; reaches the API on backend
     security_opt:
       - no-new-privileges:true
     depends_on:
       api:
         condition: service_healthy
+
+networks:
+  backend:
+    internal: true

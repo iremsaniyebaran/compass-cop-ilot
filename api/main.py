@@ -17,13 +17,15 @@ from fastapi import Cookie, Depends, FastAPI, Query, Request, Response, WebSocke
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, RedirectResponse
 from pydantic import BaseModel, Field
 
 from align.approvals import Actor, act_on_draft
-from api import auth
+from api import auth, oidc, scope
 from api.service import NotReady, Service, scenarios
+from core import seclog, textsafe, trust
 from core.checkpoints import can_confirm, library
+from core.ledger import Ledger
 from core.parties import field_region
 from core.schema import CatchUp, Channel, Message, RoleLevel, Snapshot, SourceClass
 from core.values import normalise
@@ -66,21 +68,48 @@ async def _not_ready(_: Request, e: NotReady) -> JSONResponse:
     return _error(404, "scenario_not_ready", f"Scenario {s} isn't prepared yet. Run: python -m core.pipeline {s}")
 
 
+def _client(request: Request) -> str | None:
+    """A keyed pseudonym of the caller's address for the security log (nginx passes X-Real-IP)."""
+    return seclog.client_ref(request.headers.get("x-real-ip") or (request.client.host if request.client else None))
+
+
+def _who(request: Request) -> dict:
+    sess = getattr(request.state, "session", None)
+    if sess is None:
+        return {}
+    return {"sid": sess.sid, "cell": sess.actor.cell, "level": int(sess.actor.level)}
+
+
 @app.exception_handler(auth.SessionError)
-async def _session(_: Request, e: auth.SessionError) -> JSONResponse:
-    return _error(403 if e.code == "bad_role" else 401, e.code, e.message)
+async def _session(request: Request, e: auth.SessionError) -> JSONResponse:
+    status = 403 if e.code in ("bad_role", "oidc_only") else 401
+    refused = request.url.path == "/api/session" and request.method == "POST"      # a role that was not given
+    seclog.event("session_refused" if refused else "auth_failed",
+                 code=e.code, path=request.url.path, client=_client(request))
+    return _error(status, e.code, e.message)
 
 
-def current_session(copilot_session: Annotated[str | None, Cookie()] = None) -> auth.Session:
-    """The signed session (docs/security.md -> S0.1). Writes take the actor from here, never from the body."""
-    return auth.read(copilot_session)
+@app.exception_handler(oidc.OidcError)
+async def _oidc(request: Request, e: oidc.OidcError) -> JSONResponse:
+    status = {"oidc_off": 404, "oidc_not_configured": 503, "oidc_no_role": 403}.get(e.code, 401)
+    return _error(status, e.code, e.message)
+
+
+def current_session(request: Request, copilot_session: Annotated[str | None, Cookie()] = None) -> auth.Session:
+    """The signed session (docs/security.md -> S0.1). Every endpoint but health and sign-in needs one (S1.2);
+    writes take the actor from here, never from the body."""
+    session = auth.read(copilot_session)
+    request.state.session = session
+    return session
 
 
 Sess = Annotated[auth.Session, Depends(current_session)]
 
 
 @app.exception_handler(PermissionError)
-async def _forbidden(_: Request, e: PermissionError) -> JSONResponse:
+async def _forbidden(request: Request, e: PermissionError) -> JSONResponse:
+    seclog.event("forbidden", action=str(e) or None, path=request.url.path, client=_client(request),
+                 **_who(request))
     return _error(403, "forbidden", "Your role can't do this. Ask crisis management.")
 
 
@@ -95,7 +124,7 @@ def _known(scenario: str) -> str:
     return scenario
 
 
-# ------------------------------------------------------------------ read
+# ------------------------------------------------------------------ read (who may read what: api/scope.py)
 
 
 @app.get("/api/health")
@@ -104,62 +133,89 @@ def health() -> dict[str, str]:
 
 
 @app.get("/api/scenarios")
-def get_scenarios() -> list[dict]:
+def get_scenarios(_: Sess) -> list[dict]:
     return scenarios()
 
 
+def scoped_snapshot(svc: Service, scenario: str, at: datetime | None, actor: Actor) -> Snapshot:
+    data = svc.data(scenario)
+    return scope.scope_snapshot(svc.snapshot(scenario, at), actor, data.grid)
+
+
 @app.get("/api/snapshot", response_model=Snapshot)
-def get_snapshot(svc: Svc, scenario: str, at: datetime | None = None) -> Snapshot:
-    return svc.snapshot(_known(scenario), at)
+def get_snapshot(svc: Svc, session: Sess, scenario: str, at: datetime | None = None) -> Snapshot:
+    return scoped_snapshot(svc, _known(scenario), at, session.actor)
 
 
 @app.get("/api/messages/{message_id:path}", response_model=Message)
-def get_message(message_id: str, svc: Svc) -> Message:
-    """Message ids contain '#' (S1/teams/General#34): clients must URL-encode it (%23)."""
+def get_message(message_id: str, svc: Svc, session: Sess) -> Message:
+    """Message ids contain '#' (S1/teams/General#34): clients must URL-encode it (%23).
+    A field team opens only its own region's sources, with contact details masked (S1.2)."""
     scenario = message_id.split("/", 1)[0]
     if scenario not in {s["id"] for s in scenarios()}:
         raise ApiError(404, "not_found", "Source message not found.")
     m = svc.data(scenario).ctx.messages.get(message_id)
     if m is None:
         raise ApiError(404, "not_found", "Source message not found.")
-    return m
+    actor = session.actor
+    if not scope.may_read_message(m, actor, scoped_snapshot(svc, scenario, None, actor)):
+        raise PermissionError("read_message")
+    return scope.scope_message(m, actor)
 
 
 @app.get("/api/geo")
-def get_geo(scenario: str, svc: Svc) -> dict:
+def get_geo(scenario: str, svc: Svc, _: Sess) -> dict:
     """GeoJSON of the assets the scenario talks about (one feature per asset, properties.asset_id)."""
     return svc.geo(_known(scenario))
 
 
 @app.get("/api/align")
-def get_align(svc: Svc, scenario: str, at: datetime | None = None) -> dict:
+def get_align(svc: Svc, session: Sess, scenario: str, at: datetime | None = None) -> dict:
     """Fewest messages (feature 19): '{gaps} gaps, {n} messages', each with a draft a person approves."""
+    scope.needs_cell_level(session.actor)
     return svc.align(_known(scenario), at)
 
 
 @app.get("/api/catchup", response_model=CatchUp)
-def get_catchup(svc: Svc, scenario: str, at: datetime | None = None) -> CatchUp:
+def get_catchup(svc: Svc, session: Sess, scenario: str, at: datetime | None = None) -> CatchUp:
     """'I just walked in' (feature 13): the crisis on one page at `at`, every line with its sources."""
+    scope.needs_cell_level(session.actor)
     return svc.catchup(_known(scenario), at)
 
 
 @app.get("/api/grid")
-def get_grid(svc: Svc) -> dict:
+def get_grid(svc: Svc, _: Sess) -> dict:
     """The whole network (slim GeoJSON) for the map background."""
     return svc.grid_context()
 
 
 @app.get("/api/checkpoints")
-def get_checkpoints() -> list[dict]:
+def get_checkpoints(_: Sess) -> list[dict]:
     """The checkpoint library: incident types a person can open in the app, with their steps."""
     return [{"incident_type": t, "label": cl.label, "steps": [{"id": s.id, "label": s.label} for s in cl.steps]}
             for t, cl in library().items()]
 
 
 @app.get("/api/scorecard")
-def get_scorecard(svc: Svc) -> dict:
+def get_scorecard(svc: Svc, _: Sess) -> dict:
     """Scorecard (feature 14): per scenario 'not_run', or Elia's 7 measures + decision-minutes."""
     return svc.scorecard()
+
+
+@app.get("/api/integrity")
+def get_integrity(svc: Svc, session: Sess, scenario: str) -> dict:
+    """Walk the ledger's hash chain now (docs/security.md S0.4): {ok, rows, head, broken_at}. A break is a
+    security alert."""
+    scope.needs_cell_level(session.actor)
+    path = svc.ledger_path(_known(scenario))
+    if not path.exists():
+        raise NotReady(scenario)
+    with Ledger(path) as led:
+        ok, n, where = led.verify()
+        head = led.head()
+    if not ok:
+        seclog.event("chain_broken", "alert", scenario=scenario, where=where, sid=session.sid)
+    return {"ok": ok, "rows": n, "head": head[:16], "broken_at": None if ok else where}
 
 
 # ------------------------------------------------------------------ session (docs/security.md -> S0.1)
@@ -177,13 +233,57 @@ def _secure(request: Request) -> bool:
     return request.url.scheme == "https" or request.headers.get("x-forwarded-proto") == "https"
 
 
+def _set_session(response: Response, request: Request, token: str) -> None:
+    """Path=/ so the replay WebSocket (/ws/replay) carries it too (S1.2)."""
+    response.set_cookie(auth.COOKIE, token, max_age=auth.TTL_S, httponly=True, samesite="strict",
+                        secure=_secure(request), path="/")
+    response.delete_cookie(auth.COOKIE, path="/api")       # a phase-0 cookie (Path=/api) would shadow it
+
+
+@app.get("/api/auth/mode")
+def get_auth_mode() -> dict:
+    """'demo': pick a role on "Who are you?". 'oidc': sign in with the organisation's account (S1.1)."""
+    return {"mode": auth.mode()}
+
+
 @app.post("/api/session")
 def post_session(body: SessionIn, request: Request, response: Response) -> dict:
     """'Who are you?': the server checks the role and signs it. The browser never sees the token (HttpOnly)."""
+    if auth.mode() == "oidc":
+        raise auth.SessionError("oidc_only", "Sign in with your organisation account.")
     token = auth.issue(body.name, body.cell, body.level, body.pin)
-    response.set_cookie(auth.COOKIE, token, max_age=auth.TTL_S, httponly=True, samesite="strict",
-                        secure=_secure(request), path="/api")
+    _set_session(response, request, token)
+    seclog.event("session_issued", "info", via="demo", sid=auth.read(token).sid, cell=body.cell.strip(),
+                 level=body.level, client=_client(request))
     return {"name": body.name.strip(), "cell": body.cell.strip(), "level": body.level}
+
+
+@app.get("/api/auth/login")
+def oidc_login(request: Request) -> RedirectResponse:
+    url, state = oidc.start()
+    r = RedirectResponse(url, status_code=302)
+    r.set_cookie(oidc.STATE_COOKIE, state, max_age=oidc.STATE_TTL_S, httponly=True, samesite="lax",
+                 secure=_secure(request), path="/api/auth")
+    return r
+
+
+@app.get("/api/auth/callback")
+def oidc_callback(request: Request, code: str = "", state: str = "", error: str = "",
+                  copilot_oidc: Annotated[str | None, Cookie()] = None) -> RedirectResponse:
+    """The provider sends the person back here. Errors go back to "Who are you?" with a short code."""
+    if error or not code:
+        seclog.event("oidc_refused", code="provider_error", client=_client(request))
+        r = RedirectResponse("/?signin=failed", status_code=302)
+    else:
+        try:
+            token, _ = oidc.finish(code, state, copilot_oidc, _client(request))
+        except oidc.OidcError as e:
+            r = RedirectResponse(f"/?signin={e.code}", status_code=302)
+        else:
+            r = RedirectResponse("/?signin=ok", status_code=302)
+            _set_session(r, request, token)
+    r.delete_cookie(oidc.STATE_COOKIE, path="/api/auth")
+    return r
 
 
 @app.get("/api/session")
@@ -194,7 +294,8 @@ def get_session(session: Sess) -> dict:
 
 @app.delete("/api/session")
 def delete_session(response: Response) -> dict:
-    response.delete_cookie(auth.COOKIE, path="/api")
+    response.delete_cookie(auth.COOKIE, path="/")
+    response.delete_cookie(auth.COOKIE, path="/api")       # a phase-0 cookie, if the browser still has one
     return {"ok": True}
 
 
@@ -305,10 +406,15 @@ def post_live(body: LiveIn, svc: Svc, session: Sess) -> Message:
     data = svc.data(scenario)
     n = sum(1 for m in data.ctx.messages.values() if m.channel is Channel.live)
     sent_at = (body.at or data.end + timedelta(minutes=1)).astimezone(BRUSSELS)
+    text = textsafe.clean(body.text)          # no hidden or direction-flipping characters (S1.4)
+    if not text.strip():
+        raise ApiError(422, "invalid", "Something in this request is invalid.")
     m = Message(id=f"{scenario}/live/{n}", scenario=scenario, channel=Channel.live, sent_at=sent_at,
-                sender=body.sender.strip(), sender_cell=cell, source_class=source, text=body.text,
+                sender=textsafe.clean(body.sender).strip(), sender_cell=cell, source_class=source, text=text,
                 conversation=f"live, entered by {actor.name} ({actor.cell})", source_file="live")
     result = svc.extractor(data.grid).extract(m) if data.grid else None     # no API access: no claims, logged
+    if result is not None:
+        result = trust.limit_unverified(result, m)      # an unverified sender adds weak reports only (S1.4)
     with svc.ledger(scenario) as led:
         led.add_messages([m])
         if result:
@@ -324,8 +430,17 @@ def post_live(body: LiveIn, svc: Svc, session: Sess) -> Message:
 @app.websocket("/ws/replay")
 async def replay(ws: WebSocket, svc: Svc, scenario: str, speed: int = 60,
                  start: Annotated[datetime | None, Query(alias="from")] = None, interval: float = 1.0) -> None:
-    """Every `interval` seconds (1 s), a Snapshot; scenario time moves `speed` seconds per tick."""
+    """Every `interval` seconds (1 s), a Snapshot; scenario time moves `speed` seconds per tick.
+    Needs the session cookie like every read; a field team gets its own region's picture (S1.2)."""
     await ws.accept()
+    try:
+        actor = auth.read(ws.cookies.get(auth.COOKIE)).actor
+    except auth.SessionError as e:
+        seclog.event("auth_failed", code=e.code, path="/ws/replay",
+                     client=seclog.client_ref(ws.headers.get("x-real-ip") or (ws.client.host if ws.client else None)))
+        await ws.send_json({"error": e.code, "message": e.message})
+        await ws.close(code=1008)
+        return
     try:
         data = svc.data(_known(scenario))
     except (NotReady, ApiError) as e:
@@ -336,7 +451,8 @@ async def replay(ws: WebSocket, svc: Svc, scenario: str, speed: int = 60,
     t = (start or data.start).astimezone(BRUSSELS)
     try:
         while True:
-            await ws.send_text(svc.snapshot(scenario, min(t, data.end)).model_dump_json())
+            snap = scope.scope_snapshot(svc.snapshot(scenario, min(t, data.end)), actor, data.grid)
+            await ws.send_text(snap.model_dump_json())
             if t >= data.end:
                 break
             await asyncio.sleep(max(0.0, interval))

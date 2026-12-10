@@ -147,7 +147,9 @@ def client(tmp_path):
 
     svc = Service(runs_dir=tmp_path, grid_loader=lambda: GRID, cache_dir=tmp_path / "cache", client_factory=no_key)
     app.dependency_overrides[get_service] = lambda: svc
-    yield TestClient(app)
+    c = TestClient(app)
+    login(c, "Admin", "Main crisis room", 3)           # every read needs a session (S1.2); tests switch roles
+    yield c
     app.dependency_overrides.clear()
 
 
@@ -295,7 +297,9 @@ def test_scorecard_matches_the_evaluator_and_keeps_blind_scenarios_blind(tmp_pat
                   geojson_loader=lambda: {"features": []})
     app.dependency_overrides[get_service] = lambda: svc
     try:
-        card = TestClient(app).get("/api/scorecard").json()
+        c = TestClient(app)
+        login(c, "Jury", "CCNO", 2)
+        card = c.get("/api/scorecard").json()
     finally:
         app.dependency_overrides.clear()
     assert card["S2"] == {"status": "not_run"} and card["S3"] == {"status": "not_run"}

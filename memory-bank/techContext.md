@@ -20,6 +20,8 @@
 | python-docx | 1.2.0 | basın, NCCN formu |
 | beautifulsoup4 | 4.15 | basın html (özellik 01'de eklenir) |
 | python-dotenv | 1.2 | `.env` |
+| joserfc | 1.8 | kurumsal girişte (OIDC) kimlik sağlayıcının imzalı ID belirtecini doğrulama (`api/oidc.py`, güvenlik S1.1; kullanıcı onayı 2026-12-10) |
+| cryptography | 46+ (kilitte 51) | şifreli yedek, AES-256-GCM (`core/backup.py`, S1.7; joserfc de kullanır) |
 | react / react-dom | 19.3.1 | arayüz |
 | react-router | 8.5.3 | route'lar |
 | maplibre-gl | 6.21.0 | harita |
@@ -49,6 +51,11 @@
 | `COPILOT_EFFORT` | sunucu | çıkarım için `low` (S1'de ölçmeden yükseltme) |
 | `COPILOT_SESSION_SECRET` | sunucu, isteğe bağlı | oturum imzası (HMAC-SHA256); boşsa her açılışta rastgele (yeniden başlatınca web kayıtlı rolle sessizce yeniden oturum açar). `docs/security.md` S0.1 |
 | `COPILOT_ADMIN_PIN` | sunucu, isteğe bağlı | kriz yönetimi (seviye 3) PIN'i; boş = PIN yok (demo, "giriş yok" kararı) |
+| `COPILOT_MODEL_HOSTS` | sunucu, isteğe bağlı | modelin çağrılabileceği https sunucuları (virgüllü); varsayılan `api.anthropic.com,generativelanguage.googleapis.com`; on-prem'de kendi model sunucusu. Liste dışı çağrı reddedilir ve güvenlik uyarısı (S1.3) |
+| `COPILOT_SECURITY_LOG` | sunucu, isteğe bağlı | güvenlik olay günlüğü; varsayılan `runs/security.jsonl` (S1.6) |
+| `COPILOT_BACKUP_KEY` | yedeği alan makine | AES-256 anahtarı (base64); `python -m core.backup keygen` üretir (S1.7) |
+| `COPILOT_AUTH` | sunucu, isteğe bağlı | `demo` (varsayılan, rol seçimi) ya da `oidc` (kurumsal giriş, S1.1) |
+| `OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET`, `OIDC_REDIRECT_URI`, `OIDC_ROLE_MAP`, `OIDC_REQUIRE_MFA` | sunucu, sadece `oidc` | Entra ID uygulama kaydı; grup → rol eşlemesi `config/oidc_roles.json` (gitignore; örnek `config/oidc_roles.example.json`); MFA varsayılan zorunlu |
 | `COPILOT_HTTPS_PORT` | docker compose | varsayılan `8443`; `COPILOT_PORT` (8080) buraya yönlendirir. Sertifika `certs/tls.crt` + `tls.key` (gitignore), yoksa nginx kendinden imzalı üretir |
 Web tarafında env yok; API adresi Vite proxy ile.
 
@@ -65,6 +72,9 @@ Web tarafında env yok; API adresi Vite proxy ile.
 | `uvicorn api.main:app --reload --port 8000` | API |
 | `cd web && npm install && npm run dev` | arayüz `http://localhost:5173` |
 | `cd web && npm run lint && npm run build` | web lint + build |
+| `python -m core.ledger verify runs/S1/ledger.sqlite` | hash zincirini doğrula (güvenlik S0.4) |
+| `python -m core.backup keygen` / `create` / `restore <dosya> --to <boş klasör>` | şifreli yedek ve doğrulanmış geri yükleme (S1.7) |
+| `uv pip compile pyproject.toml --universal --generate-hashes --python-version 3.12 -o requirements.lock` (+ `--extra dev -o requirements-dev.lock`) | bağımlılık değişince kilit dosyalarını yenile (S1.5); `uv` sadece geliştirici aracı |
 
 ## Kurulum sırası
 01: `api/`, `web/` (`npm create vite@latest web -- --template react-ts`, sonra `react-router`, `maplibre-gl`, `vite-plugin-pwa`, `@fontsource/ibm-plex-sans`, `@fontsource/ibm-plex-mono`), `ruff`, `beautifulsoup4`, CI. 04: Claude. 10: MapLibre. 15: PWA.
@@ -132,7 +142,8 @@ Arka plan harita karosu **yok** (internetsiz çalışsın): stil sadece `backgro
 `VitePWA({ registerType: "autoUpdate", manifest: { name: "COP-ilot", short_name: "COP-ilot", theme_color: "#0E1116", background_color: "#0E1116", display: "standalone", icons: [192, 512 png] } })`. Son `Snapshot` `localStorage["copilot.lastSnapshot"]`'ta; ağ yoksa ondan gösterilir.
 Uygulandı (15): `workbox.navigateFallback: "/index.html"`, `navigateFallbackDenylist: [/^\/api/, /^\/ws/]`, `maximumFileSizeToCacheInBytes` 3 MB (MapLibre paketi ~1,4 MB); `main.tsx` → `registerSW({ immediate: true })` (`virtual:pwa-register`, tsconfig `types`: `vite-plugin-pwa/client`). Simgeler `web/public/pwa-192.png`, `pwa-512.png` (token renkleri; Python ile üretildi). Service worker geliştirmede kapalı: denemek için `npm run build` + `.claude/launch.json` → `web-preview` (port 4173).
 
-## CI (`.github/workflows/ci.yml`, özellik 01'de eklenir)
+## CI (`.github/workflows/ci.yml`, özellik 01'de eklenir; güvenlik Faz 1'de genişledi)
+Güncel hali dosyanın kendisi. Faz 1 (S1.5) farkları: Action'lar commit özetine sabit; Python `pip install --require-hashes -r requirements-dev.lock` + `pip install --no-deps -e .`; üçüncü iş `supply-chain`: gitleaks (sır taraması), `pip-audit` (kilitli sürümler), `npm audit --audit-level=high`, CycloneDX SBOM (yapıt olarak saklanır). Dependabot: `.github/dependabot.yml` (pip, npm, actions, docker; haftalık). Docker imajları özetle sabit (`Dockerfile`, `web/Dockerfile`). İlk hali:
 ```yaml
 name: ci
 on:

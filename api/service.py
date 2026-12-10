@@ -58,7 +58,7 @@ class Service:
         self.runs_dir = runs_dir
         self.grid_loader = grid_loader
         self.cache_dir = cache_dir
-        self.client_factory = client_factory      # None: the real Anthropic client (core.extract._client)
+        self.client_factory = client_factory      # None: the provider of COPILOT_MODEL (Claude or Gemini)
         self.geojson_loader = geojson_loader
         self._grid_context: dict | None = None
         self.keys_dir = keys_dir
@@ -94,10 +94,10 @@ class Service:
             return self._data[scenario]
 
     def extractor(self, grid_: Grid):
-        from core.extract import Extractor, _client
+        from core.extract import Extractor
 
-        return Extractor(grid_, cache_dir=self.cache_dir, runs_dir=self.runs_dir,
-                         client_factory=self.client_factory or _client)
+        # None lets the Extractor pick the provider's client (COPILOT_MODEL=gemini-... -> Gemini)
+        return Extractor(grid_, cache_dir=self.cache_dir, runs_dir=self.runs_dir, client_factory=self.client_factory)
 
     def forget(self, scenario: str) -> None:
         """Drop cached state after a write (live message, approval)."""
