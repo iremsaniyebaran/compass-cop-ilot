@@ -16,7 +16,7 @@ maplibregl.setWorkerUrl(workerUrl)
 
 // read when a map starts (not at import: the theme is set after the modules load); Elia look = light basemap
 const basemap = () => `https://tiles.openfreemap.org/styles/${document.documentElement.dataset.theme === 'elia' ? 'positron' : 'dark'}`
-const STATUS_TEXT: Record<string, string> = { out: 'Out', partial: 'Partial', in_service: 'In service', unknown: 'Status unknown' }
+const STATUS_TEXT: Record<string, string> = { out: 'Out', partial: 'Partial', in_service: 'In service', unknown: 'Status unknown', field: 'Reported from the field' }
 
 type Props = {
   geo: GeoJson
@@ -75,7 +75,7 @@ export default function GridMap({ geo, status, selected, focus, onSelect }: Prop
     pickStyle().then(({ style, labels }) => {
       if (cancelled) return
       const color = ['match', ['get', 'status'], 'out', css('--c-red'), 'partial', css('--c-amber'),
-        'in_service', css('--c-green'), css('--c-grey')] as unknown as string
+        'in_service', css('--c-green'), 'field', css('--c-blue'), css('--c-grey')] as unknown as string
       const known = ['!=', ['get', 'status'], 'unknown'] as unknown as maplibregl.FilterSpecification
       const m = new maplibregl.Map({
         container, style, center: [4.45, 50.6], zoom: 6.6, minZoom: 5.5, maxZoom: 13,
@@ -174,9 +174,14 @@ export default function GridMap({ geo, status, selected, focus, onSelect }: Prop
     })
   }, [geo, status])
 
-  // fit to the scenario's assets once they arrive
+  // fit to the scenario's assets once they arrive (again only when the set of features changes, e.g. a field
+  // team opened an incident somewhere new: a fresh snapshot with the same features must not move the view)
+  const fitKey = useRef('')
   useEffect(() => {
     if (geo.features.length === 0) return
+    const key = geo.features.map((f) => f.properties.asset_id).join('|')
+    if (key === fitKey.current) return
+    fitKey.current = key
     const b = new maplibregl.LngLatBounds()
     for (const f of geo.features) {
       if (f.geometry.type === 'Point') b.extend(f.geometry.coordinates)
@@ -227,6 +232,7 @@ export default function GridMap({ geo, status, selected, focus, onSelect }: Prop
         <StatusDot color="amber" label="Partial" />
         <StatusDot color="green" label="In service" />
         <StatusDot color="grey" label="Unknown" />
+        <StatusDot color="blue" label="From the field" />
         <span className="map-legend-grid">Elia grid</span>
       </div>
     </div>

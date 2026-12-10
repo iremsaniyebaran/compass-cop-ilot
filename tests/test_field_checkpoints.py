@@ -112,3 +112,27 @@ def test_a_step_the_field_may_not_confirm_goes_to_crisis_management(client):  # 
 
 def test_a_cell_may_not_report_on_another_regions_incident(client):  # noqa: F811
     assert act(client, "confirm_step", f"{INC}:repair_planned", cell="Field South").status_code == 403
+
+
+def test_an_incident_opened_in_the_app_has_a_place_on_the_map(client):  # noqa: F811
+    # a town in free text -> that town (from the grid's own station list, no outside service)
+    assert act(client, "open_incident", "pole_down:pylon 23 near Otherburg church").status_code == 200
+    # the phone's GPS wins over the text
+    assert act(client, "open_incident", "customer_outage:somewhere on the E40",
+               payload={"lat": 50.95, "lon": 3.9, "accuracy": 12}).status_code == 200
+    # a position far from Belgium is refused
+    assert act(client, "open_incident", "pole_down:x", payload={"lat": 40.0, "lon": 3.9}).status_code == 422
+    snap = client.get("/api/snapshot", params={"scenario": "S1", "at": AT}).json()
+    by_id = {i["id"]: i for i in snap["incidents"]}
+    town = by_id["pole_down:pylon 23 near Otherburg church"]["location"]
+    assert town["source"] == "place" and town["label"] == "Otherburg" and town["lat"] and town["lon"]
+    gps = by_id["customer_outage:somewhere on the E40"]["location"]
+    assert gps == {"lon": 3.9, "lat": 50.95, "source": "gps", "label": "GPS ±12 m"}
+
+
+def test_no_place_is_guessed_from_everyday_words():
+    from core.assets import Grid
+    g = Grid(places={"boom": ("Boom", 4.37, 51.09), "nevele": ("Nevele", 3.54, 51.04)})
+    assert g.place("a boom fell on the line") is None
+    assert g.place("Nevele pylon 23") == ("Nevele", 3.54, 51.04)
+    assert g.place("nevelestraat 4") is None                        # whole words only

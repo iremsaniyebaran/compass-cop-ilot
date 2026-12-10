@@ -26,6 +26,11 @@ export default function IncidentStatus({ inc, at, names }: { inc: Incident; at: 
       <span className={late ? 'incident-late' : 'dim'}>
         {inc.eta ? `Expected end ${hhmm(inc.eta)}${late ? ' (passed)' : ''} · ${inc.eta_by ?? ''}` : 'No expected end yet'}
       </span>
+      {inc.location && (
+        <span className="dim">
+          Location: {inc.location.source === 'gps' ? `phone ${inc.location.label}` : inc.location.source === 'place' ? `near ${inc.location.label} (from the text)` : inc.location.label}
+        </span>
+      )}
       <span className="dim mono">
         {inc.owner_cell} · last update {hhmm(inc.updated_at ?? inc.opened_at)}
         {inc.opened_by ? ` · opened by ${inc.opened_by}` : ''}

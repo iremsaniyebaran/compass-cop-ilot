@@ -19,7 +19,7 @@ from core.assets import Grid
 from core.checkpoints import library
 from core.context import Context
 from core.parties import canonical_cell, cells_for, elia_cells, field_region, party_kind
-from core.schema import Claim, ClaimKind, Incident, SourceClass, StepState
+from core.schema import Claim, ClaimKind, Incident, IncidentLocation, SourceClass, StepState
 from core.values import normalise, same_value
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -147,6 +147,28 @@ def _in_app(approvals: list[dict] | None, at: datetime) -> tuple[dict[str, dict]
     return steps, etas, opened, reports
 
 
+def _location(grid: Grid | None, asset_id: str, opened: dict) -> IncidentLocation | None:
+    """Where an incident opened in the app is, without any outside service: the phone's GPS if it sent one,
+    else a known substation, else the first town or station name in the text the person wrote."""
+    try:
+        p = json.loads(opened.get("payload") or "{}")
+    except ValueError:
+        p = {}
+    if isinstance(p.get("lat"), (int, float)) and isinstance(p.get("lon"), (int, float)):
+        acc = p.get("accuracy")
+        label = f"GPS ±{round(acc)} m" if isinstance(acc, (int, float)) else "GPS"
+        return IncidentLocation(lon=float(p["lon"]), lat=float(p["lat"]), source="gps", label=label)
+    if grid is None:
+        return None
+    a = grid.assets.get(asset_id)
+    if a is not None and a.lon is not None and a.lat is not None:
+        return IncidentLocation(lon=a.lon, lat=a.lat, source="asset", label=a.name)
+    hit = grid.place(asset_id)
+    if hit is not None:
+        return IncidentLocation(lon=hit[1], lat=hit[2], source="place", label=hit[0])
+    return None
+
+
 def _clock(text: str, said_at: datetime) -> datetime | None:
     """'19:30' said at `said_at` -> the next such moment: '07:00' said in the evening is tomorrow morning;
     a time just passed (up to 6 h) is not an expected end at all."""
@@ -226,6 +248,7 @@ def incidents(ctx: Context, at: datetime, grid: Grid | None = None, approvals: l
                     eta, eta_by, eta_at = when, ctx.sender_cell(c), c.recorded_at
         updated = max([opened_at] + [st.passed_at for st in states if st.passed_at] + ([eta_at] if eta_at else []))
         out.append(Incident(
+            location=_location(grid, asset_id, opened_by) if opened_by else None,
             id=inc_id, incident_type=itype, asset_ids=[asset_id], opened_at=opened_at,
             owner_cell=_owner(ctx, grid, asset_id, opening, checklist.steps, opened_by["actor_cell"] if opened_by else None),
             checklist=checklist, steps=states, opened_by=_by(opened_by) if opened_by else None,

@@ -1,6 +1,6 @@
 // Status dot (uiSystem.md -> Bileşenler): 10 px circle in a token colour, always followed by text,
 // because colour alone never carries meaning.
-export type StatusColor = 'red' | 'amber' | 'green' | 'grey'
+export type StatusColor = 'red' | 'amber' | 'green' | 'grey' | 'blue'
 
 type Props = {
   color: StatusColor

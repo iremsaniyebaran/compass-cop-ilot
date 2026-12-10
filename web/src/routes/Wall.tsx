@@ -21,6 +21,7 @@ import TopBar from '../components/TopBar.tsx'
 import ThemeSwitch from '../components/ThemeSwitch.tsx'
 import { party, plain } from '../api/plain.ts'
 import { readTheme } from '../api/theme.ts'
+import { withIncidents } from '../api/places.ts'
 import { Link } from 'react-router'
 import '../styles/wall.css'
 import '../styles/wall-simple.css'
@@ -187,10 +188,12 @@ export default function Wall({ mock = false }: Props) {
   }
 
   const names = useMemo(() => Object.fromEntries(geo.features.map((f) => [f.properties.asset_id, f.properties.name ?? f.properties.asset_id])), [geo])
-  const status = useMemo(
-    () => Object.fromEntries((snap?.assets ?? []).filter((a) => a.attribute === 'status').map((a) => [a.asset_id, a.value])),
-    [snap],
-  )
+  const status = useMemo(() => {
+    const out: Record<string, string> = Object.fromEntries((snap?.assets ?? []).filter((a) => a.attribute === 'status').map((a) => [a.asset_id, a.value]))
+    for (const i of snap?.incidents ?? []) if (i.location && !(i.asset_ids[0] in out)) out[i.asset_ids[0]] = 'field'
+    return out
+  }, [snap])
+  const mapGeo = useMemo(() => withIncidents(geo, snap?.incidents), [geo, snap])
   const alerts = snap?.alerts ?? []
   // Do now: the first three of the server's order (life safety, red, amber; newest first), one per step or fact
   const doNow: Alert[] = []
@@ -336,7 +339,7 @@ export default function Wall({ mock = false }: Props) {
 
           <section className="ws-right">
             <div className={`ws-map ${drawer ? 'small' : ''}`}>
-              <GridMap geo={geo} status={status} selected={selected} focus={mapFocus} onSelect={(id) => {
+              <GridMap geo={mapGeo} status={status} selected={selected} focus={mapFocus} onSelect={(id) => {
                 pickOnMap(id)
                 setDrawer('assets')
               }} />
@@ -462,7 +465,7 @@ export default function Wall({ mock = false }: Props) {
 
       <main className="wall-main">
         <div className={`wall-left ${tab === 'beliefs' ? 'grid-first' : ''}`}>
-          <GridMap geo={geo} status={status} selected={selected} focus={mapFocus} onSelect={pickOnMap} />
+          <GridMap geo={mapGeo} status={status} selected={selected} focus={mapFocus} onSelect={pickOnMap} />
           <div className="panel table-panel">
             <div className="panel-tabs" role="tablist" aria-label="Table">
               <button type="button" role="tab" className="btn small" aria-selected={tab === 'assets'} aria-pressed={tab === 'assets'} onClick={() => setTab('assets')}>

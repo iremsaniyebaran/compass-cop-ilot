@@ -399,6 +399,11 @@ def _check_incident_action(body: ActionIn, actor: Actor, snap) -> bool:
         itype, _, place = body.target_id.partition(":")
         if itype not in library() or not place.strip():
             raise ApiError(404, "not_found", "Unknown incident type or no place given.")
+        lat, lon = body.payload.get("lat"), body.payload.get("lon")
+        if lat is not None or lon is not None:          # the phone's GPS: numbers, roughly Belgium and around
+            ok = all(isinstance(v, (int, float)) and not isinstance(v, bool) for v in (lat, lon))
+            if not ok or not (49.0 <= lat <= 52.0 and 2.0 <= lon <= 7.0):
+                raise ApiError(422, "bad_location", "The position is not in or near Belgium.")
         return False
     inc_id = body.target_id.rpartition(":")[0] if body.kind == "confirm_step" else body.target_id
     incident = next((i for i in snap.incidents if i.id == inc_id), None)

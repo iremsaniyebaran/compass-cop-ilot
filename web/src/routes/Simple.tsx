@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router'
 import { hhmm, longDate } from '../api/format.ts'
 import { knows, plain } from '../api/plain.ts'
+import { withIncidents } from '../api/places.ts'
 import { readRole, saveClock, scenarioRange } from '../api/session.ts'
 import { useData } from '../api/source.tsx'
 import type { Alert, GeoJson, Role } from '../api/types.ts'
@@ -39,10 +40,12 @@ export default function SimplePage() {
 
   const names = useMemo(() => Object.fromEntries(geo.features.map((f) => [f.properties.asset_id, f.properties.name ?? f.properties.asset_id])), [geo])
   const name = (id: string) => names[id] ?? id.replace(/^system:/, '')
-  const status = useMemo(
-    () => Object.fromEntries((snap?.assets ?? []).filter((a) => a.attribute === 'status').map((a) => [a.asset_id, a.value])),
-    [snap],
-  )
+  const status = useMemo(() => {
+    const out: Record<string, string> = Object.fromEntries((snap?.assets ?? []).filter((a) => a.attribute === 'status').map((a) => [a.asset_id, a.value]))
+    for (const i of snap?.incidents ?? []) if (i.location && !(i.asset_ids[0] in out)) out[i.asset_ids[0]] = 'field'
+    return out
+  }, [snap])
+  const mapGeo = useMemo(() => withIncidents(geo, snap?.incidents), [geo, snap])
 
   // cards: the Wall's order, one card per step or fact
   const groups: Alert[][] = []
@@ -168,7 +171,7 @@ export default function SimplePage() {
 
         <section className="sw-right">
           <div className="sw-map">
-            <GridMap geo={geo} status={status} selected={focusId} focus={focus} onSelect={() => undefined} />
+            <GridMap geo={mapGeo} status={status} selected={focusId} focus={focus} onSelect={() => undefined} />
           </div>
           <div className="sw-list panel">
             <div className="sw-list-head">

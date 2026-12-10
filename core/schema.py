@@ -19,6 +19,7 @@ from __future__ import annotations
 
 from datetime import datetime
 from enum import Enum, IntEnum
+from typing import Literal
 
 from pydantic import BaseModel, Field
 
@@ -340,6 +341,13 @@ class StepState(BaseModel):
     reported_at: datetime | None = None
 
 
+class IncidentLocation(BaseModel):
+    lon: float
+    lat: float
+    source: Literal["gps", "place", "asset"]  # phone position, a town/station name in the text, a known substation
+    label: str                               # "GPS ±12 m", "Nevele", "Bastogne 220 kV"
+
+
 class Incident(BaseModel):
     id: str
     incident_type: str
@@ -352,6 +360,7 @@ class Incident(BaseModel):
     eta: datetime | None = None              # expected end: set in the app, else the latest ETA said in a message
     eta_by: str | None = None                # who gave the ETA (person and team, or the cell that said it)
     updated_at: datetime | None = None       # last step, ETA or opening: "last update" for anyone who calls
+    location: IncidentLocation | None = None  # where an incident opened in the app is: phone GPS or a place name
 
 
 # ---------------------------------------------------------------- channel health
