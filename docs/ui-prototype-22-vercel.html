@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>COP-ilot – UI prototype D (Vercel style)</title>
+<!-- Static prototype for feature 22, option D (Vercel-style dashboard). Mock numbers only, no dataset text. -->
+<style>
+:root{--elia-orange:#FF7300;--elia-slate:#394D55;--on-orange:#1E2A30;--bg:#FAFAFA;--card:#fff;--line:#EAEAEA;--text:#111;--text-dim:#666;--c-red:#C62828;--c-amber:#9A6700;--amber-dot:#E0B000;--c-green:#1E7A46}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-family:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;font-size:14px}
+.mono{font-family:"IBM Plex Mono",ui-monospace,Consolas,monospace}
+.dim{color:var(--text-dim)}
+header{background:var(--card);border-bottom:1px solid var(--line)}
+.h1{max-width:1180px;margin:0 auto;padding:14px 24px;display:flex;align-items:center;gap:12px}
+.stripe{width:22px;height:6px;border-radius:3px;background:var(--elia-orange)}
+.slash{color:#CCC;font-size:20px;font-weight:300}
+.sel{display:inline-flex;align-items:center;gap:6px;font-weight:500}
+.avatar{width:22px;height:22px;border-radius:50%;background:var(--elia-slate);color:#fff;font-size:11px;display:inline-flex;align-items:center;justify-content:center}
+.tabs{max-width:1180px;margin:0 auto;padding:0 24px;display:flex;gap:4px}
+.tabs a{padding:10px 12px;color:var(--text-dim);cursor:pointer;border-bottom:2px solid transparent}
+.tabs a.on{color:var(--text);border-bottom-color:var(--text)}
+.wrap{max-width:1180px;margin:0 auto;padding:32px 24px}
+.title{display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:24px}
+.title h1{font-size:30px;font-weight:600;margin:0;letter-spacing:-.02em}
+.btn{border-radius:6px;padding:8px 14px;font-weight:500;font-size:14px;cursor:pointer;font-family:inherit;border:1px solid var(--line);background:var(--card);color:var(--text)}
+.btn.pri{background:var(--elia-orange);border-color:var(--elia-orange);color:var(--on-orange);font-weight:600}
+.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;margin-bottom:24px}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:18px}
+.stat .l{color:var(--text-dim);font-size:13px}
+.stat .v{font-size:32px;font-weight:600;margin:6px 0 4px;letter-spacing:-.02em}
+.stat .d{font-size:12px}
+.spark{display:flex;align-items:flex-end;gap:3px;height:28px;margin-top:10px}
+.spark i{flex:1;background:#E8ECEE;border-radius:2px}
+.cols{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.card .hd{padding:14px 18px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;font-weight:600}
+.item{display:grid;grid-template-columns:12px minmax(0,1fr) auto;gap:14px;align-items:center;padding:14px 18px;border-bottom:1px solid var(--line)}
+.item:last-child{border-bottom:none}
+.dot{width:9px;height:9px;border-radius:50%}
+.it{font-weight:500}
+.sub{font-size:12px;color:var(--text-dim);margin-top:3px}
+.cell{display:flex;justify-content:space-between;align-items:center;padding:11px 18px;border-bottom:1px solid var(--line)}
+.cell:last-child{border-bottom:none}
+.st{display:inline-flex;align-items:center;gap:6px;font-size:13px}
+.red{color:var(--c-red)}.amb{color:var(--c-amber)}.grn{color:var(--c-green)}
+</style>
+</head>
+<body>
+<header>
+  <div class="h1"><span class="stripe"></span><b>COP-ilot</b><span class="slash">/</span><span class="sel">S1 Winter storm ▾</span><span class="slash">/</span><span class="sel mono">17:10 ▾</span><span style="margin-left:auto" class="sel"><span class="avatar">MR</span>Main crisis room · Level 3</span></div>
+  <div class="tabs"><a class="on">Overview</a><a>Incidents</a><a>Who knows what</a><a>Channels</a><a>Sources</a><a>Scorecard</a></div>
+</header>
+
+<div class="wrap">
+  <div class="title"><h1>Overview</h1><div style="display:flex;gap:8px"><button class="btn">I just walked in</button><button class="btn pri">Review 2 drafts</button></div></div>
+
+  <div class="grid">
+    <div class="stat"><div class="l">Actions needed</div><div class="v red">2</div><div class="d dim">1 overdue</div>
+      <div class="spark"><i style="height:20%"></i><i style="height:40%"></i><i style="height:30%"></i><i style="height:60%"></i><i style="height:50%"></i><i style="height:80%;background:var(--elia-orange)"></i></div></div>
+    <div class="stat"><div class="l">Cells out of sync</div><div class="v amb">3</div><div class="d dim">of 9 cells</div>
+      <div class="spark"><i style="height:10%"></i><i style="height:30%"></i><i style="height:50%"></i><i style="height:40%"></i><i style="height:60%"></i><i style="height:55%;background:var(--elia-orange)"></i></div></div>
+    <div class="stat"><div class="l">Decision-minutes at risk</div><div class="v">689</div><div class="d dim">baseline without COP-ilot</div>
+      <div class="spark"><i style="height:15%"></i><i style="height:35%"></i><i style="height:45%"></i><i style="height:70%"></i><i style="height:85%"></i><i style="height:100%;background:var(--elia-orange)"></i></div></div>
+    <div class="stat"><div class="l">Channels online</div><div class="v grn">6/7</div><div class="d dim">EECOMM late 7 min</div>
+      <div class="spark"><i style="height:100%"></i><i style="height:100%"></i><i style="height:100%"></i><i style="height:85%"></i><i style="height:85%"></i><i style="height:85%;background:var(--elia-orange)"></i></div></div>
+  </div>
+
+  <div class="cols">
+    <div class="card">
+      <div class="hd">Needs action <span class="dim" style="font-weight:400;font-size:13px">AI drafts, a person approves</span></div>
+      <div class="item"><span class="dot" style="background:var(--c-red)"></span><div><div class="it">Fire brigade thinks line 380.901 is live</div><div class="sub mono">earthed 16:57 · Teams · CCI · not told for 13 min</div></div><button class="btn pri">Review draft</button></div>
+      <div class="item"><span class="dot" style="background:var(--c-red)"></span><div><div class="it">FOD Economie asked for an update 32 min ago</div><div class="sub mono">due 17:10 · Call · FOD Economie</div></div><button class="btn">Assign</button></div>
+      <div class="item"><span class="dot" style="background:var(--amber-dot)"></span><div><div class="it">Press line says 2.4 GW, confirmed 1.6 GW</div><div class="sub mono">corrected 15:20 · Teams · NCC</div></div><button class="btn">Align</button></div>
+      <div class="item"><span class="dot" style="background:var(--amber-dot)"></span><div><div class="it">Second transformer at Testville-Sud iced too?</div><div class="sub mono">one field report · 16:45 · CC-Sud</div></div><button class="btn">Ask</button></div>
+    </div>
+    <div class="card">
+      <div class="hd">Who knows what <span class="dim" style="font-weight:400;font-size:13px">9 cells</span></div>
+      <div class="cell"><span>Main crisis room</span><span class="st grn">● Up to date</span></div>
+      <div class="cell"><span>CCI · Infrastructure</span><span class="st grn">● Up to date</span></div>
+      <div class="cell"><span>CCP · Power system</span><span class="st grn">● Up to date</span></div>
+      <div class="cell"><span>CCC · Communication</span><span class="st amb">● Outdated figure</span></div>
+      <div class="cell"><span>FOD Economie</span><span class="st amb">● Waiting 32 min</span></div>
+      <div class="cell"><span>Fire and rescue</span><span class="st red">● Wrong value</span></div>
+    </div>
+  </div>
+</div>
+</body>
+</html>
