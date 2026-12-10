@@ -116,7 +116,9 @@
 
 /* map */
 .map { position: relative; }
-.map-canvas { position: absolute; inset: 0; }
+/* MapLibre's own .maplibregl-map { position: relative } loads after this file and won the tie: the canvas box
+   collapsed to 0 px and the map was blank. The parent selector makes ours win. */
+.map > .map-canvas { position: absolute; inset: 0; }
 .map-legend {
   position: absolute; left: var(--sp-2); bottom: var(--sp-2); display: flex; gap: var(--sp-3); font-size: var(--fs-xs);
   background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 2px var(--sp-2);
