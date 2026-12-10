@@ -204,6 +204,28 @@ def _decision_alerts(data: ScenarioData, at: datetime, alerts: list[Alert], foun
     return out
 
 
+def _field_alerts(data: ScenarioData, incs: list) -> list[Alert]:
+    """An incident a person opened in the app (a field team: "pylon down at Bastogne") is news for the crisis room
+    until its checklist is done: one red card, so it reaches the Wall's "Do now", not only the Incidents tab."""
+    out = []
+    for inc in incs:
+        if not inc.opened_by:
+            continue
+        done = sum(1 for st in inc.steps if st.passed_at)
+        total = len(inc.checklist.steps)
+        if total and done >= total:
+            continue
+        where = ", ".join(asset_name(data.grid, a) for a in inc.asset_ids)
+        out.append(Alert(
+            id=f"field_report:{inc.id}", kind="field_report", severity=Severity.red,
+            title=f"New from the field: {inc.checklist.label.lower()} at {where}",
+            what_changed=(f"Opened by {inc.opened_by} at {inc.opened_at:%H:%M}. {done} of {total} checkpoints done; "
+                          f"owner: {inc.owner_cell}."),
+            who_should_act=inc.owner_cell, evidence_message_ids=[], created_at=inc.opened_at,
+        ))
+    return out
+
+
 # parties whose waiting is a safety matter: a fire brigade kept 30 m away, police closing a motorway
 SAFETY_PARTIES = {"fire", "police", "Fire & rescue", "Police"}
 PER_PARTY = ("late_notification", "stale_team")      # one card per party: grouped per step / fact on the screen
@@ -223,6 +245,7 @@ def _prioritise(ctx, alerts: list[Alert], obligation_msg: dict[str, str], at: da
         asker = ctx.sender_cell(obligation_msg[a.id]) if a.id in obligation_msg else None
         safety = (party in SAFETY_PARTIES or asker in SAFETY_PARTIES) and (
             a.severity is Severity.red or at - a.created_at <= SAFETY_FRESH)
+        safety = safety or (a.kind == "field_report" and at - a.created_at <= SAFETY_FRESH)   # just reported on site
         priority = 0 if safety else 1 if a.severity is Severity.red else 2
         group = a.id.rsplit(":", 1)[0] if party else None
         out.append(a.model_copy(update={"priority": priority, "group": group}))
@@ -246,6 +269,7 @@ def snapshot(data: ScenarioData, at: datetime) -> Snapshot:
             if (x.resolved_at is None or x.resolved_at > at) and (t := truths.get(x.truth_claim_ids[0]))}
     alerts = [a for a in alerts if a.kind != "stale_team" or a.id not in said]
     alerts += late + outside + _obligation_alerts(data, at) + _channel_alerts(data, at, channels)
+    alerts += _field_alerts(data, incs)
     found = risks(ctx, at)
     alerts = _decision_alerts(data, at, alerts, found)
     dues = find_obligations(ctx, data.questions, at)
