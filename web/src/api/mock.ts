@@ -307,6 +307,12 @@ export const mockSource: DataSource = {
       decisions_at_risk: pick(CATCHUP.decisions_at_risk), still_open: pick(CATCHUP.still_open), said_outside: pick(CATCHUP.said_outside),
     }
   },
+  async incidentAction() {
+    throw new Error('Mock data: connect the API to tick steps or open incidents.')
+  },
+  async checkpointTypes() {
+    return []
+  },
   async act(_scenario, kind, d, role, at, text) {
     decided.set(d.id, {
       status: kind === 'approve_draft' ? 'approved' : kind === 'edit_draft' ? 'edited' : 'rejected',

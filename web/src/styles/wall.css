@@ -116,11 +116,28 @@
 
 /* map */
 .map { position: relative; }
-.map-canvas { position: absolute; inset: 0; }
+/* MapLibre's own .maplibregl-map { position: relative } loads after this file and won the tie: the canvas box
+   collapsed to 0 px and the map was blank. The parent selector makes ours win. */
+.map > .map-canvas { position: absolute; inset: 0; }
 .map-legend {
   position: absolute; left: var(--sp-2); bottom: var(--sp-2); display: flex; gap: var(--sp-3); font-size: var(--fs-xs);
   background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 2px var(--sp-2);
 }
+.map-legend { z-index: 2; align-items: center; }
+.map-legend-grid { display: inline-flex; align-items: center; gap: 6px; color: var(--text-dim); }
+.map-legend-grid::before { content: ''; width: 16px; height: 2px; background: #5b6b85; opacity: 0.8; }
+/* MapLibre controls and hover card in the app's dark theme */
+.map .maplibregl-ctrl-group { background: var(--surface); border: 1px solid var(--line); box-shadow: none; }
+.map .maplibregl-ctrl-group button + button { border-top: 1px solid var(--line); }
+.map .maplibregl-ctrl-group button .maplibregl-ctrl-icon { filter: invert(1); }
+.map .maplibregl-ctrl-attrib { background: rgba(14, 17, 22, 0.7); color: var(--text-dim); font-size: 10px; }
+.map .maplibregl-ctrl-attrib a { color: var(--text-dim); }
+.map-popup .maplibregl-popup-content {
+  background: var(--surface); color: var(--text); border: 1px solid var(--line); border-radius: var(--radius);
+  padding: var(--sp-2) var(--sp-3); font-size: var(--fs-s); box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4);
+}
+.map-popup .maplibregl-popup-content div { color: var(--text-dim); font-family: var(--mono); font-size: var(--fs-xs); }
+.map-popup .maplibregl-popup-tip { display: none; }
 
 /* replay bar */
 .replay { display: flex; align-items: center; gap: var(--sp-3); height: 56px; border-top: 1px solid var(--line); }

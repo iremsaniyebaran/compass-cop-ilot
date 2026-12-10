@@ -24,6 +24,10 @@ Settings (environment variables): `COPILOT_SCENARIOS` (default `S1`; e.g. `S1,S2
 
 ## Data stays at Elia
 
+- **Map background.** When the network allows it, the browser loads a dark basemap from OpenFreeMap
+  (OpenStreetMap data; only map tiles for the area on screen are requested, no crisis data). Elia can host the
+  same tiles itself. With no network the map shows Elia's own grid as the background and keeps working.
+
 - **Inputs are exports, not live connections.** COP-ilot reads files the crisis room already produces (Teams and
   WhatsApp exports, e-mail, call notes, the logging workbook, EECOMM snapshots). It does not log in to Teams,
   WhatsApp or the crisis tool, and it never writes to them.

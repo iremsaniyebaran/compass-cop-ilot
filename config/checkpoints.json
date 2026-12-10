@@ -326,6 +326,164 @@
           ]
         }
       ]
+    },
+    {
+      "incident_type": "pole_down",
+      "label": "Pylon or pole down",
+      "steps": [
+        {
+          "id": "crew_on_site",
+          "label": "Crew on site",
+          "confirmed_by_cells": [
+            "CCNO",
+            "CC-Sud",
+            "CCI"
+          ],
+          "notify": [
+            "CCI"
+          ]
+        },
+        {
+          "id": "site_safe",
+          "label": "Site made safe (line opened and earthed)",
+          "confirmed_by_cells": [
+            "CCNO",
+            "CC-Sud",
+            "CCI"
+          ],
+          "notify": [
+            "CCC"
+          ]
+        },
+        {
+          "id": "pole_raised",
+          "label": "Pylon or pole raised / replaced",
+          "confirmed_by_cells": [
+            "CCNO",
+            "CC-Sud",
+            "CCI"
+          ],
+          "notify": [
+            "CCI"
+          ]
+        },
+        {
+          "id": "cables_connected",
+          "label": "Conductors reconnected",
+          "confirmed_by_cells": [
+            "CCNO",
+            "CC-Sud",
+            "CCI"
+          ],
+          "notify": [
+            "CCP"
+          ]
+        },
+        {
+          "id": "power_restored",
+          "label": "Circuit back in service",
+          "confirmed_by_cells": [
+            "CCP",
+            "NCC",
+            "CCNO",
+            "CC-Sud"
+          ],
+          "notify": [
+            "DSO",
+            "CCC"
+          ],
+          "notify_within_min": 15
+        }
+      ]
+    },
+    {
+      "incident_type": "blackout_restoration",
+      "label": "Blackout: system restoration (draft, verify with Elia's restoration plan, NC ER)",
+      "steps": [
+        {
+          "id": "blackout_confirmed",
+          "label": "Blackout confirmed and restoration plan activated",
+          "confirmed_by_cells": [
+            "NCC",
+            "CCP"
+          ],
+          "notify": [
+            "all cells",
+            "NCCN liaison",
+            "FOD Economie",
+            "neighbour TSO"
+          ],
+          "notify_within_min": 15
+        },
+        {
+          "id": "black_start",
+          "label": "Black-start units started",
+          "confirmed_by_cells": [
+            "NCC"
+          ],
+          "notify": [
+            "CCP",
+            "CCC"
+          ],
+          "notify_within_min": 30
+        },
+        {
+          "id": "islands",
+          "label": "Islands energised from black-start units",
+          "confirmed_by_cells": [
+            "NCC",
+            "CCP"
+          ],
+          "notify": [
+            "DSO",
+            "CCC"
+          ],
+          "notify_within_min": 30
+        },
+        {
+          "id": "synchronised",
+          "label": "Islands synchronised and reconnected to the European grid",
+          "confirmed_by_cells": [
+            "NCC"
+          ],
+          "notify": [
+            "neighbour TSO",
+            "CCC"
+          ],
+          "notify_within_min": 30
+        },
+        {
+          "id": "load_restored",
+          "label": "Load restored region by region (DSOs confirm)",
+          "confirmed_by_cells": [
+            "NCC",
+            "CCNO",
+            "CC-Sud"
+          ],
+          "notify": [
+            "DSO",
+            "NCCN liaison",
+            "FOD Economie",
+            "CCC"
+          ],
+          "notify_within_min": 30
+        },
+        {
+          "id": "normal_operation",
+          "label": "Normal operation and market restored",
+          "confirmed_by_cells": [
+            "NCC",
+            "CCP"
+          ],
+          "notify": [
+            "all cells",
+            "NCCN liaison",
+            "FOD Economie",
+            "Transparency platform / IIP"
+          ],
+          "notify_within_min": 60
+        }
+      ]
     }
   ]
 }

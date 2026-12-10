@@ -53,6 +53,8 @@ export type StepState = {
   evidence_message_ids: string[]
   confirmed_by: string | null
   notified: Record<string, string>
+  /** ticked in the app by a person (field team or cell), not read from a message */
+  by_hand?: boolean
 }
 
 export type Incident = {
@@ -63,7 +65,17 @@ export type Incident = {
   owner_cell: string
   checklist: { incident_type: string; label: string; steps: { id: string; label: string }[] }
   steps: StepState[]
+  opened_by?: string | null
+  /** expected end: set in the app, else the latest ETA an Elia cell said */
+  eta?: string | null
+  eta_by?: string | null
+  updated_at?: string | null
 }
+
+export type CheckpointType = { incident_type: string; label: string; steps: { id: string; label: string }[] }
+
+/** Field and cell actions on incidents (checkpoint library, feature 08 + field input). */
+export type IncidentAction = 'confirm_step' | 'set_eta' | 'open_incident'
 
 export type Obligation = {
   id: string
@@ -204,7 +216,15 @@ export interface DataSource {
   snapshot(scenario: string, at: string | null): Promise<Snapshot>
   message(id: string): Promise<Message>
   geo(scenario: string): Promise<GeoJson>
+  /** The whole network (slim) for the map background; optional (the mock has none). */
+  grid?(): Promise<GeoJson>
   act(scenario: string, kind: DraftAction, draft: Draft, role: Role, at: string, text?: string): Promise<void>
+  /** Tick a step, give the expected end, or open an incident; target: '<incident id>:<step>', '<incident id>',
+   * '<type>:<place>'. Throws with the server's message when refused. */
+  incidentAction(scenario: string, kind: IncidentAction, target: string, role: Role, at: string,
+    payload?: Record<string, string>): Promise<void>
+  /** Incident types a person can open (the checkpoint library). */
+  checkpointTypes(): Promise<CheckpointType[]>
   /** Server-side replay: a Snapshot every second; returns a stop function. Mock: none (local clock). */
   replay?(scenario: string, from: string, speed: number, onSnapshot: (s: Snapshot) => void, onEnd: (error?: string) => void): () => void
   /** A message typed in during the demo (stored and read like any other; nothing is sent). */

@@ -15,7 +15,7 @@ from datetime import datetime, timedelta
 from functools import lru_cache
 from pathlib import Path
 
-from core.parties import canonical_cell
+from core.parties import canonical_cell, field_region
 from core.schema import (
     Actor,
     CheckpointDef,
@@ -83,8 +83,10 @@ def lagging_notifications(incident: Incident, now: datetime) -> list[tuple[str, 
 
 
 def can_confirm(step: CheckpointDef, cell: str) -> bool:
-    """Cell names are compared after alias resolution (config/parties.json), e.g. CISO -> Cyber cell."""
-    return canonical_cell(cell) in {canonical_cell(c) for c in step.confirmed_by_cells}
+    """Cell names are compared after alias resolution (config/parties.json), e.g. CISO -> Cyber cell.
+    A field team may confirm what its regional cell may confirm (Field North -> CCNO): it is the team on site."""
+    allowed = {canonical_cell(c) for c in step.confirmed_by_cells}
+    return canonical_cell(cell) in allowed or field_region(cell) in allowed
 
 
 def add_step(checklist: CheckpointList, step: CheckpointDef, actor: Actor, level: RoleLevel | None) -> CheckpointList:

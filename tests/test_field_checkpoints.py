@@ -1,0 +1,80 @@
+"""Field teams tick checkpoint steps, give the expected end and open incidents in the app (approvals in the
+ledger); the incident shows who did it and when, replay-safe. Owners are always Elia cells."""
+
+import sqlite3
+
+from core.ledger import Ledger
+from tests.test_obligations_api import client  # noqa: F401  (fixture)
+
+AT = "2027-01-19T17:30:00+01:00"
+INC = "line_down_on_road:380.901"
+
+
+def act(api, kind, target, cell="Field North", level=1, payload=None, at=AT):
+    return api.post("/api/actions", json={"scenario": "S1", "kind": kind, "target_id": target, "at": at,
+                                             "actor": {"name": "Ana", "cell": cell, "level": level},
+                                             "payload": payload or {}})
+
+
+def incident(api, at, inc_id=INC):
+    snap = api.get("/api/snapshot", params={"scenario": "S1", "at": at}).json()
+    return next((i for i in snap["incidents"] if i["id"] == inc_id), None)
+
+
+def test_field_team_ticks_a_step_on_its_own_region(client):  # noqa: F811
+    assert incident(client, AT)["owner_cell"] == "CCNO"          # 380.901 is in Flanders: CC Noord's field team
+    r = act(client, "confirm_step", f"{INC}:site_safe")
+    assert r.status_code == 200, r.json()
+    step = next(s for s in incident(client, AT)["steps"] if s["step_id"] == "site_safe")
+    assert step["by_hand"] and step["confirmed_by"] == "Ana (Field North)" and step["passed_at"].startswith("2027-01-19T17:30")
+    earlier = incident(client, "2027-01-19T17:20:00+01:00")
+    assert not any(s["step_id"] == "site_safe" for s in earlier["steps"])          # replay: not yet ticked then
+
+
+def test_other_region_and_unknown_steps_are_refused(client):  # noqa: F811
+    assert act(client, "confirm_step", f"{INC}:site_safe", cell="Field South").status_code == 403
+    assert act(client, "confirm_step", f"{INC}:no_such_step").status_code == 404
+    assert act(client, "confirm_step", "line_down_on_road:999.999:site_safe").status_code == 404
+
+
+def test_expected_end_from_the_field(client):  # noqa: F811
+    assert act(client, "set_eta", INC, payload={"eta": "tomorrow"}).status_code == 422
+    assert act(client, "set_eta", INC, payload={"eta": "19:30"}).status_code == 200
+    inc = incident(client, AT)
+    assert inc["eta"].startswith("2027-01-19T19:30") and inc["eta_by"] == "Ana (Field North)"
+    assert inc["updated_at"].startswith("2027-01-19T17:30")
+
+
+def test_open_an_incident_in_the_app(client):  # noqa: F811
+    assert act(client, "open_incident", "no_such_type:Otherburg").status_code == 404
+    assert act(client, "open_incident", "pole_down:Otherburg pylon 7").status_code == 200
+    snap = client.get("/api/snapshot", params={"scenario": "S1", "at": AT}).json()
+    inc = next(i for i in snap["incidents"] if i["incident_type"] == "pole_down")
+    assert inc["opened_by"] == "Ana (Field North)" and inc["owner_cell"] == "CCNO" and inc["steps"] == []
+    r = act(client, "confirm_step", f"{inc['id']}:crew_on_site")
+    assert r.status_code == 200
+    inc = next(i for i in client.get("/api/snapshot", params={"scenario": "S1", "at": AT}).json()["incidents"]
+               if i["id"] == inc["id"])
+    assert [s["step_id"] for s in inc["steps"]] == ["crew_on_site"]
+
+
+def test_an_old_ledger_gets_the_new_action_kinds_and_stays_append_only(tmp_path):
+    path = tmp_path / "old.sqlite"
+    db = sqlite3.connect(path)
+    db.executescript("""
+        CREATE TABLE approvals (id INTEGER PRIMARY KEY AUTOINCREMENT, scenario TEXT NOT NULL,
+          kind TEXT NOT NULL CHECK (kind IN ('approve_draft','confirm_step')), target_id TEXT NOT NULL,
+          actor_name TEXT NOT NULL, actor_cell TEXT NOT NULL, actor_level INTEGER NOT NULL, at TEXT NOT NULL,
+          payload TEXT NOT NULL DEFAULT '{}');
+        INSERT INTO approvals (scenario, kind, target_id, actor_name, actor_cell, actor_level, at)
+          VALUES ('S1', 'confirm_step', 'x:y', 'A', 'CCNO', 2, '2027-01-19T17:00:00+01:00');
+    """)
+    db.close()
+    with Ledger(path) as led:
+        led.add_approval("S1", "set_eta", "x", "B", "Field North", 1, "2027-01-19T17:01:00+01:00", '{"eta": "19:30"}')
+        assert [a["kind"] for a in led.approvals("S1")] == ["confirm_step", "set_eta"]
+        try:
+            led.db.execute("DELETE FROM approvals")
+            raise AssertionError("delete must be refused")
+        except sqlite3.DatabaseError as e:
+            assert "append-only" in str(e)

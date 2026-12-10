@@ -59,7 +59,7 @@ CREATE TABLE IF NOT EXISTS questions (
 CREATE TABLE IF NOT EXISTS approvals (
   id          INTEGER PRIMARY KEY AUTOINCREMENT,
   scenario    TEXT NOT NULL,
-  kind        TEXT NOT NULL CHECK (kind IN ('approve_draft','edit_draft','reject_draft','confirm_step','add_step','approve_step')),
+  kind        TEXT NOT NULL CHECK (kind IN ('approve_draft','edit_draft','reject_draft','confirm_step','add_step','approve_step','set_eta','open_incident')),
   target_id   TEXT NOT NULL,
   actor_name  TEXT NOT NULL,
   actor_cell  TEXT NOT NULL,

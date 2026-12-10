@@ -56,7 +56,7 @@ CREATE TABLE IF NOT EXISTS questions (
 CREATE TABLE IF NOT EXISTS approvals (
   id          INTEGER PRIMARY KEY AUTOINCREMENT,
   scenario    TEXT NOT NULL,
-  kind        TEXT NOT NULL CHECK (kind IN ('approve_draft','edit_draft','reject_draft','confirm_step','add_step','approve_step')),
+  kind        TEXT NOT NULL CHECK (kind IN ('approve_draft','edit_draft','reject_draft','confirm_step','add_step','approve_step','set_eta','open_incident')),
   target_id   TEXT NOT NULL,
   actor_name  TEXT NOT NULL,
   actor_cell  TEXT NOT NULL,
@@ -95,6 +95,26 @@ class Ledger:
             self.path.parent.mkdir(parents=True, exist_ok=True)
         self.db = sqlite3.connect(str(path))
         self.db.executescript(MIGRATION)
+        self._upgrade_approvals()
+
+    def _upgrade_approvals(self) -> None:
+        """A ledger made before 'set_eta' / 'open_incident' existed: rebuild the approvals table with the new
+        CHECK and copy every row (ids kept). Rows are moved, never changed; the triggers come back with it."""
+        row = self.db.execute("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'approvals'").fetchone()
+        if row is None or "open_incident" in row[0]:
+            return
+        self.db.executescript("""
+            BEGIN;
+            DROP TRIGGER IF EXISTS approvals_no_update;
+            DROP TRIGGER IF EXISTS approvals_no_delete;
+            DROP INDEX IF EXISTS ix_approvals_target;
+            ALTER TABLE approvals RENAME TO approvals_v1;
+            COMMIT;
+        """)
+        self.db.executescript(MIGRATION)
+        self.db.execute("INSERT INTO approvals SELECT * FROM approvals_v1")
+        self.db.execute("DROP TABLE approvals_v1")
+        self.db.commit()
 
     def close(self) -> None:
         self.db.close()

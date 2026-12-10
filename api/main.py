@@ -16,18 +16,22 @@ from typing import Annotated, Literal
 from fastapi import Depends, FastAPI, Query, Request, WebSocket, WebSocketDisconnect
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
 from align.approvals import Actor, act_on_draft
 from api.service import NotReady, Service, scenarios
 from core.checkpoints import can_confirm, library
+from core.parties import field_region
 from core.schema import CatchUp, Channel, Message, RoleLevel, Snapshot, SourceClass
+from core.values import normalise
 from ingest.common import BRUSSELS
 
 DEV_ORIGINS = ["http://localhost:5173"]
 
 app = FastAPI(title="COP-ilot", version="0.2.0")
+app.add_middleware(GZipMiddleware, minimum_size=2048)      # the map background is ~0.9 MB of GeoJSON
 app.add_middleware(CORSMiddleware, allow_origins=DEV_ORIGINS, allow_methods=["GET", "POST"],
                    allow_headers=["Content-Type"])
 
@@ -125,6 +129,19 @@ def get_catchup(svc: Svc, scenario: str, at: datetime | None = None) -> CatchUp:
     return svc.catchup(_known(scenario), at)
 
 
+@app.get("/api/grid")
+def get_grid(svc: Svc) -> dict:
+    """The whole network (slim GeoJSON) for the map background."""
+    return svc.grid_context()
+
+
+@app.get("/api/checkpoints")
+def get_checkpoints() -> list[dict]:
+    """The checkpoint library: incident types a person can open in the app, with their steps."""
+    return [{"incident_type": t, "label": cl.label, "steps": [{"id": s.id, "label": s.label} for s in cl.steps]}
+            for t, cl in library().items()]
+
+
 @app.get("/api/scorecard")
 def get_scorecard(svc: Svc) -> dict:
     """Scorecard (feature 14): per scenario 'not_run', or Elia's 7 measures + decision-minutes."""
@@ -142,14 +159,40 @@ class ActorIn(BaseModel):
 
 class ActionIn(BaseModel):
     scenario: str
-    kind: Literal["approve_draft", "edit_draft", "reject_draft", "confirm_step", "add_step", "approve_step"]
+    kind: Literal["approve_draft", "edit_draft", "reject_draft", "confirm_step", "add_step", "approve_step",
+                  "set_eta", "open_incident"]
     target_id: str
     actor: ActorIn
     payload: dict = Field(default_factory=dict)
     at: datetime | None = None              # the replay moment the person saw (default: scenario end)
 
 
-NEEDED = {"confirm_step": RoleLevel.cell, "add_step": RoleLevel.field, "approve_step": RoleLevel.admin}
+# a field team may confirm steps, give the expected end and open an incident, on its own region's incidents only
+NEEDED = {"confirm_step": RoleLevel.field, "add_step": RoleLevel.field, "approve_step": RoleLevel.admin,
+          "set_eta": RoleLevel.field, "open_incident": RoleLevel.field}
+
+
+def _check_incident_action(body: ActionIn, actor: Actor, snap) -> None:
+    """Validate confirm_step / set_eta / open_incident against the incidents the person sees right now."""
+    if body.kind == "open_incident":
+        itype, _, place = body.target_id.partition(":")
+        if itype not in library() or not place.strip():
+            raise ApiError(404, "not_found", "Unknown incident type or no place given.")
+        return
+    inc_id = body.target_id.rpartition(":")[0] if body.kind == "confirm_step" else body.target_id
+    incident = next((i for i in snap.incidents if i.id == inc_id), None)
+    if incident is None:
+        raise ApiError(404, "not_found", "Incident not found at this moment.")
+    if actor.level == RoleLevel.field and incident.owner_cell != field_region(actor.cell):
+        raise PermissionError(body.kind)                  # a field team acts on its own region only
+    if body.kind == "confirm_step":
+        step = next((s for s in incident.checklist.steps if s.id == body.target_id.rpartition(":")[2]), None)
+        if step is None:
+            raise ApiError(404, "not_found", "Checkpoint step not found.")
+        if not can_confirm(step, actor.cell):
+            raise PermissionError(body.kind)
+    if body.kind == "set_eta" and normalise("eta", str(body.payload.get("eta", "")))[0] != "time":
+        raise ApiError(422, "bad_eta", "Give the expected end as HH:MM.")
 
 
 @app.post("/api/actions")
@@ -168,14 +211,8 @@ def post_action(body: ActionIn, svc: Svc) -> dict:
         else:
             if actor.level < NEEDED[body.kind]:
                 raise PermissionError(body.kind)
-            if body.kind == "confirm_step":
-                incident_type, _, step_id = body.target_id.rpartition(":")
-                steps = {s.id: s for s in library().get(incident_type.split(":")[0]).steps} \
-                    if library().get(incident_type.split(":")[0]) else {}
-                if step_id not in steps:
-                    raise ApiError(404, "not_found", "Checkpoint step not found.")
-                if not can_confirm(steps[step_id], actor.cell):
-                    raise PermissionError(body.kind)
+            if body.kind in ("confirm_step", "set_eta", "open_incident"):
+                _check_incident_action(body, actor, snap)
             approval = led.add_approval(scenario, body.kind, body.target_id, actor.name, actor.cell,
                                         int(actor.level), snap.at.isoformat(), json.dumps(body.payload))
     svc.forget(scenario)

@@ -34,3 +34,17 @@
   .view .btn { height: 48px; }
   .view-body { padding-top: var(--sp-3); gap: var(--sp-3); }
 }
+
+/* field input on incidents: tick a step, expected end, one status line, open an incident */
+.stages li .stage-done { margin-left: auto; height: 28px; }
+.incident-status { display: grid; gap: 2px; font-size: var(--fs-s); margin: 0 0 var(--sp-2); }
+.incident-late { color: var(--c-red); }
+.eta-form, .open-incident { display: flex; flex-wrap: wrap; gap: var(--sp-2); align-items: center; font-size: var(--fs-s); margin-top: var(--sp-2); }
+.eta-form input, .open-incident input, .open-incident select {
+  font: inherit; height: 32px; padding: 0 var(--sp-2); background: var(--surface); color: var(--text);
+  border: 1px solid var(--line); border-radius: var(--radius);
+}
+.open-incident { padding: var(--sp-3) var(--sp-4); border: 1px solid var(--line); border-radius: var(--radius); }
+.open-incident input { flex: 1; min-width: 10em; }
+.incident-list { display: grid; gap: var(--sp-3); padding: var(--sp-3); align-content: start; }
+.incident-list > li { list-style: none; border-bottom: 1px solid var(--line); padding-bottom: var(--sp-2); }

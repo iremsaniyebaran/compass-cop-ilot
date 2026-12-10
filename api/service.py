@@ -60,6 +60,7 @@ class Service:
         self.cache_dir = cache_dir
         self.client_factory = client_factory      # None: the real Anthropic client (core.extract._client)
         self.geojson_loader = geojson_loader
+        self._grid_context: dict | None = None
         self.keys_dir = keys_dir
         self._scores: dict[str, dict] = {}
         self._data: dict[str, ScenarioData] = {}
@@ -89,7 +90,7 @@ class Service:
                     ctx = Context.build(messages, led.claims(), people, led.decisions())
                     self._approvals[scenario] = led.approvals(scenario)
                     self._data[scenario] = ScenarioData(scenario, ctx, self.grid_loader(), led.questions(),
-                                                        simulate(scenario, messages))
+                                                        simulate(scenario, messages), self._approvals[scenario])
             return self._data[scenario]
 
     def extractor(self, grid_: Grid):
@@ -143,6 +144,25 @@ class Service:
                     features.append({"type": "Feature", "geometry": f["geometry"], "properties": props})
                     break
         return {"type": "FeatureCollection", "features": features}
+
+    def grid_context(self) -> dict:
+        """The whole network, slim (lines and substations, 4 decimals): drawn faintly under the scenario's assets
+        so the map reads as Elia's grid. Same data for every scenario; built once."""
+        if self._grid_context is None:
+            features, sites = [], set()
+            for f in self.geojson_loader()["features"]:
+                p, g = f.get("properties", {}), f["geometry"]
+                if g["type"] == "LineString" and p.get("kind") == "line":
+                    coords = [[round(x, 4), round(y, 4)] for x, y in g["coordinates"]]
+                    features.append({"type": "Feature", "geometry": {"type": "LineString", "coordinates": coords},
+                                     "properties": {"kv": p.get("kv")}})
+                elif g["type"] == "Point" and p.get("node_kind") == "substation" and p.get("site_id") not in sites:
+                    sites.add(p.get("site_id"))
+                    x, y = g["coordinates"][:2]
+                    features.append({"type": "Feature", "geometry": {"type": "Point", "coordinates": [round(x, 4), round(y, 4)]},
+                                     "properties": {"kv": p.get("kv")}})
+            self._grid_context = {"type": "FeatureCollection", "features": features}
+        return self._grid_context
 
     def scorecard(self) -> dict:
         """Per scenario: 'not_run' until its pipeline has run; else the 7 measures + decision-minutes."""

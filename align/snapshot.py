@@ -59,6 +59,7 @@ class ScenarioData:
     grid: Grid | None = None
     questions: list[Question] = field(default_factory=list)
     heartbeats: list[Heartbeat] = field(default_factory=list)
+    approvals: list[dict] = field(default_factory=list)      # what people did in the app (ledger), for incidents
 
     @property
     def start(self) -> datetime:
@@ -203,7 +204,7 @@ def _decision_alerts(data: ScenarioData, at: datetime, alerts: list[Alert], foun
 
 def snapshot(data: ScenarioData, at: datetime) -> Snapshot:
     ctx = data.ctx
-    incs = find_incidents(ctx, at, data.grid)
+    incs = find_incidents(ctx, at, data.grid, data.approvals)
     channels = status(data.heartbeats, hb_sources(data.heartbeats), at) if data.heartbeats else {}
     late, covered = _late_alerts(data, at, incs)
     alerts = [a for a in build(ctx, at, data.grid)

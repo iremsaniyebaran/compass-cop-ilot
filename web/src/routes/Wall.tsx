@@ -7,6 +7,8 @@ import { planDraft } from '../api/format.ts'
 import type { AlignMessage, AlignPlan, Alert, DraftAction, GeoJson, LiveMessage, Role, ScenarioInfo, Snapshot } from '../api/types.ts'
 import AlignPanel from '../components/AlignPanel.tsx'
 import BeliefGrid from '../components/BeliefGrid.tsx'
+import IncidentStatus from '../components/IncidentStatus.tsx'
+import OpenIncident from '../components/OpenIncident.tsx'
 import AlertCard from '../components/AlertCard.tsx'
 import AssetTable from '../components/AssetTable.tsx'
 import EditDraftDialog from '../components/EditDraftDialog.tsx'
@@ -39,7 +41,7 @@ export default function Wall({ mock = false }: Props) {
   const [editing, setEditing] = useState<Alert | null>(null)
   const [tick, setTick] = useState(0)
   const [liveOpen, setLiveOpen] = useState(false)
-  const [tab, setTab] = useState<'assets' | 'beliefs'>('assets')
+  const [tab, setTab] = useState<'assets' | 'beliefs' | 'incidents'>('assets')
   const [plan, setPlan] = useState<AlignPlan | null>(null)
   const [editingPlan, setEditingPlan] = useState<AlignMessage | null>(null)
   const serverReplay = playing && !!source.replay
@@ -229,10 +231,27 @@ export default function Wall({ mock = false }: Props) {
               <button type="button" role="tab" className="btn small" aria-selected={tab === 'beliefs'} aria-pressed={tab === 'beliefs'} onClick={() => setTab('beliefs')}>
                 Who knows what
               </button>
+              <button type="button" role="tab" className="btn small" aria-selected={tab === 'incidents'} aria-pressed={tab === 'incidents'} onClick={() => setTab('incidents')}>
+                Incidents{snap ? ` ${snap.incidents.length}` : ''}
+              </button>
             </div>
             {snap && tab === 'assets' && <AssetTable assets={snap.assets} names={names} at={snap.at} selected={selected} onSelect={selectAsset} />}
             {snap && tab === 'beliefs' && (
               <BeliefGrid beliefs={snap.beliefs} names={names} approved={approvedGaps} onOpen={(ids, title) => openSource(ids, title)} />
+            )}
+            {snap && tab === 'incidents' && (
+              <div>
+                {snap.incidents.length === 0 && <p className="empty">No incident open.</p>}
+                <ul className="incident-list">
+                  {snap.incidents.map((inc) => (
+                    <li key={inc.id}><IncidentStatus inc={inc} at={snap.at} names={names} /></li>
+                  ))}
+                </ul>
+                {!mock && (
+                  <OpenIncident scenario={scenario} role={role} at={snap.at} onDone={() => setTick((n) => n + 1)}
+                    onError={setError} />
+                )}
+              </div>
             )}
           </div>
         </div>
