@@ -144,13 +144,15 @@ def _channel_alerts(data: ScenarioData, at: datetime, channels: dict[str, Channe
         if health is not ChannelHealth.down:
             continue
         last = max((h.at for h in data.heartbeats if h.source == source and h.at <= at), default=None)
-        silent = int((at - last).total_seconds() // 60) if last else 0
+        if last is None:
+            continue      # no heartbeat yet (the first minutes of a replay): not an outage, nothing to act on
+        silent = int((at - last).total_seconds() // 60)
         out.append(Alert(
             id=f"channel_down:{source}", kind="channel_down", severity=Severity.red,
             title=f"{source.capitalize()} silent for {silent} min",
             what_changed=(f"No heartbeat from {source} since {last:%H:%M}. Facts from it may be out of date; "
-                          f"use another channel for critical messages." if last else f"No heartbeat from {source}."),
-            evidence_message_ids=[], created_at=last or at,
+                          f"use another channel for critical messages."),
+            evidence_message_ids=[], created_at=last,
         ))
     return out
 

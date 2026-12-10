@@ -21,6 +21,10 @@ from core.score import authority, customer_cells
 AUTHORITY_REASON = "+2 said by"
 
 
+def _with_unit(value: str, unit: str | None) -> str:
+    return f"{value} {unit}" if unit else value
+
+
 def asset_name(grid: Grid | None, asset_id: str) -> str:
     a = grid.assets.get(asset_id) if grid else None
     if a is None or a.kind == "circuit":
@@ -141,8 +145,9 @@ def build(ctx: Context, at: datetime, grid: Grid | None = None) -> list[Alert]:
         add(Alert(
             id=f"outbound_check:{oc.message_id}:{c.asset_id}:{c.attribute}", kind="outbound_check",
             severity=Severity.red, title="Outgoing text contradicts the picture",
-            what_changed=(f"{ctx.chip(oc.message_id)} says {asset_name(grid, c.asset_id)} {c.attribute} {c.value}; "
-                          f"the picture then: {t.value} ({ctx.chip(t.message_id)})"),
+            what_changed=(f"{ctx.chip(oc.message_id)} says {asset_name(grid, c.asset_id)} {c.attribute} "
+                          f"{_with_unit(c.value, c.unit)}; the picture then: {_with_unit(t.value, t.unit)} "
+                          f"({ctx.chip(t.message_id)})"),
             who_should_act=ctx.sender_cell(oc.message_id), evidence_message_ids=[oc.message_id, t.message_id],
             created_at=c.recorded_at,
         ))
