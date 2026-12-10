@@ -21,6 +21,7 @@
 | Kanal sinyali | Her kanal ve saha cihazı 5 dk'da bir; online ≤5, late 5–10, down >10 dk. Demoda simüle. |
 | Blockchain | İptal (kullanıcı kararı). |
 | Puan | Kural tabanlı Yüksek/Orta/Düşük; Admiralty yok. |
+| Arayüz görünümü | GitHub Status düzeni + Elia renkleri (`#FF7300`, `#394D55`), açık tema; backend bitince özellik 22. Elia logosu yok. |
 | Optimizasyon | Greedy; OR-Tools yok. |
 | Çıkarım modeli | `claude-haiku-5-5` (kullanıcı kararı, maliyet). Kalite cevap anahtarıyla ölçülür; yetmezse kritik mesajlar daha güçlü modele. |
 | Arayüz dili | İngilizce (jüri ve Elia). Belgeler Türkçe, kod İngilizce. |
