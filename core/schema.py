@@ -336,6 +336,8 @@ class StepState(BaseModel):
     confirmed_by: str | None = None          # person/cell; must be allowed by confirmed_by_cells
     notified: dict[str, datetime] = Field(default_factory=dict)   # party -> when told
     by_hand: bool = False                    # ticked in the app by a person (field team or cell), not read from a message
+    reported_by: str | None = None           # someone who may not confirm this step said it is done: waits for crisis management
+    reported_at: datetime | None = None
 
 
 class Incident(BaseModel):

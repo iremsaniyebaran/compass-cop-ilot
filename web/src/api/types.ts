@@ -59,6 +59,9 @@ export type StepState = {
   notified: Record<string, string>
   /** ticked in the app by a person (field team or cell), not read from a message */
   by_hand?: boolean
+  /** a field team said it is done but may not confirm it: waits for crisis management */
+  reported_by?: string | null
+  reported_at?: string | null
 }
 
 export type Incident = {

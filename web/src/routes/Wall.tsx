@@ -147,6 +147,17 @@ export default function Wall({ mock = false }: Props) {
     [source, scenario, role, snap],
   )
 
+  // a step a field team said is done but may not confirm: crisis management confirms it (kind step_report)
+  const confirmStep = role.level >= 3
+    ? (alert: Alert) => {
+        if (!snap) return
+        source.incidentAction(scenario, 'confirm_step', alert.id.slice('step_report:'.length), role, snap.at).then(
+          () => setTick((n) => n + 1),
+          (e: unknown) => setError(e instanceof Error && e.message ? e.message : 'Your action was not saved. Try again.'),
+        )
+      }
+    : undefined
+
   useEffect(() => {
     if (!snap) return
     let alive = true
@@ -313,7 +324,7 @@ export default function Wall({ mock = false }: Props) {
                     {isOpen && (
                       <div className="ws-detail">
                         {g.map((a) => (
-                          <AlertCard key={a.id} alert={a} onOpenSource={(ids) => openSource(ids)} onAct={act} onEdit={setEditing} />
+                          <AlertCard key={a.id} alert={a} onOpenSource={(ids) => openSource(ids)} onAct={act} onEdit={setEditing} onConfirmStep={confirmStep} />
                         ))}
                       </div>
                     )}
@@ -443,7 +454,7 @@ export default function Wall({ mock = false }: Props) {
         ) : (
           <div className="donow-row">
             {doNow.map((a) => (
-              <AlertCard key={a.id} alert={a} onOpenSource={(ids) => openSource(ids)} onAct={act} onEdit={setEditing} />
+              <AlertCard key={a.id} alert={a} onOpenSource={(ids) => openSource(ids)} onAct={act} onEdit={setEditing} onConfirmStep={confirmStep} />
             ))}
           </div>
         )}
@@ -495,7 +506,7 @@ export default function Wall({ mock = false }: Props) {
               g.length > 1 ? (
                 <AlertGroup key={g[0].group} alerts={g} onOpenSource={(ids) => openSource(ids)} onAct={act} onEdit={setEditing} />
               ) : (
-                <AlertCard key={g[0].id} alert={g[0]} compact onOpenSource={(ids) => openSource(ids)} onAct={act} onEdit={setEditing} />
+                <AlertCard key={g[0].id} alert={g[0]} compact onOpenSource={(ids) => openSource(ids)} onAct={act} onEdit={setEditing} onConfirmStep={confirmStep} />
               ),
             )}
           </div>

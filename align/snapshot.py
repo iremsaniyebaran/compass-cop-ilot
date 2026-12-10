@@ -226,6 +226,29 @@ def _field_alerts(data: ScenarioData, incs: list) -> list[Alert]:
     return out
 
 
+def _step_reports(data: ScenarioData, incs: list) -> list[Alert]:
+    """A step someone said is done but may not confirm (a field team on a CCC or CISO step): crisis management
+    confirms it with one click (Wall), then the checklist moves on."""
+    out = []
+    for inc in incs:
+        labels = {s.id: s for s in inc.checklist.steps}
+        where = ", ".join(asset_name(data.grid, a) for a in inc.asset_ids)
+        for st in inc.steps:
+            if st.passed_at or not st.reported_by or st.reported_at is None:
+                continue
+            step = labels.get(st.step_id)
+            label = step.label if step else st.step_id
+            who = ", ".join(step.confirmed_by_cells) if step else "another cell"
+            out.append(Alert(
+                id=f"step_report:{inc.id}:{st.step_id}", kind="step_report", severity=Severity.red,
+                title=f"Confirm: {st.reported_by} says '{label}' is done at {where}",
+                what_changed=(f"{inc.checklist.label}: {st.reported_by} marked this step done at {st.reported_at:%H:%M}. "
+                              f"Only {who} or crisis management may confirm it; the checklist waits until then."),
+                who_should_act="Main crisis room", evidence_message_ids=[], created_at=st.reported_at,
+            ))
+    return out
+
+
 # parties whose waiting is a safety matter: a fire brigade kept 30 m away, police closing a motorway
 SAFETY_PARTIES = {"fire", "police", "Fire & rescue", "Police"}
 PER_PARTY = ("late_notification", "stale_team")      # one card per party: grouped per step / fact on the screen
@@ -269,7 +292,7 @@ def snapshot(data: ScenarioData, at: datetime) -> Snapshot:
             if (x.resolved_at is None or x.resolved_at > at) and (t := truths.get(x.truth_claim_ids[0]))}
     alerts = [a for a in alerts if a.kind != "stale_team" or a.id not in said]
     alerts += late + outside + _obligation_alerts(data, at) + _channel_alerts(data, at, channels)
-    alerts += _field_alerts(data, incs)
+    alerts += _field_alerts(data, incs) + _step_reports(data, incs)
     found = risks(ctx, at)
     alerts = _decision_alerts(data, at, alerts, found)
     dues = find_obligations(ctx, data.questions, at)

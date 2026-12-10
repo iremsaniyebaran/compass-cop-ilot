@@ -53,6 +53,7 @@ function assetOf(a: Alert): string | null {
   if (a.kind === 'late_notification' && parts.length >= 5) return parts.slice(2, -2).join(':')
   if (a.kind === 'stale_team' || a.kind === 'customer_callback') return parts.slice(1, -2).join(':') || null
   if (a.kind === 'conflict') return parts.slice(1, -1).join(':') || null
+  if (a.kind === 'step_report' && parts.length >= 4) return parts.slice(2, -1).join(':') || null
   return null
 }
 

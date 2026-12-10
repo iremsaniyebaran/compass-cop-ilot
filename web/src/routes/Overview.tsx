@@ -99,6 +99,13 @@ export default function OverviewPage() {
       (e: unknown) => setProblem(e instanceof Error ? e.message : 'Your action was not saved. Try again.'),
     )
   }
+  const confirmStep = (a: Alert) => {
+    if (!snap) return
+    source.incidentAction(scenario, 'confirm_step', a.id.slice('step_report:'.length), role, snap.at).then(
+      () => setTick((n) => n + 1),
+      (e: unknown) => setProblem(e instanceof Error ? e.message : 'Your action was not saved. Try again.'),
+    )
+  }
   const firstDraft = groups.find((g) => g.some((a) => a.draft && a.draft.status === 'proposed'))
 
   return (
@@ -200,7 +207,9 @@ export default function OverviewPage() {
                             {g[0].who_should_act ? ` · ${party(g[0].who_should_act)}` : ''}
                           </span>
                         </button>
-                        {done ? (
+                        {g[0].kind === 'step_report' && role?.level >= 3 ? (
+                          <button type="button" className="ov-btn primary" onClick={() => confirmStep(g[0])}>Confirm step</button>
+                        ) : done ? (
                           <span className="ov-ok">Approved</span>
                         ) : (
                           <button type="button" className={`ov-btn ${draft ? 'primary' : ''}`} onClick={() => setOpen(isOpen ? null : key(g))}>

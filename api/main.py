@@ -391,13 +391,15 @@ NEEDED = {"confirm_step": RoleLevel.field, "add_step": RoleLevel.field, "approve
           "set_eta": RoleLevel.field, "open_incident": RoleLevel.field}
 
 
-def _check_incident_action(body: ActionIn, actor: Actor, snap) -> None:
-    """Validate confirm_step / set_eta / open_incident against the incidents the person sees right now."""
+def _check_incident_action(body: ActionIn, actor: Actor, snap) -> bool:
+    """Validate confirm_step / set_eta / open_incident against the incidents the person sees right now.
+    True: a field team's "done" on a step it may not confirm; it is kept as a report for crisis management,
+    which may confirm any step (level 3). A cell that may not confirm a step is still refused."""
     if body.kind == "open_incident":
         itype, _, place = body.target_id.partition(":")
         if itype not in library() or not place.strip():
             raise ApiError(404, "not_found", "Unknown incident type or no place given.")
-        return
+        return False
     inc_id = body.target_id.rpartition(":")[0] if body.kind == "confirm_step" else body.target_id
     incident = next((i for i in snap.incidents if i.id == inc_id), None)
     if incident is None:
@@ -408,10 +410,13 @@ def _check_incident_action(body: ActionIn, actor: Actor, snap) -> None:
         step = next((s for s in incident.checklist.steps if s.id == body.target_id.rpartition(":")[2]), None)
         if step is None:
             raise ApiError(404, "not_found", "Checkpoint step not found.")
-        if not can_confirm(step, actor.cell):
+        if not can_confirm(step, actor.cell) and actor.level < RoleLevel.admin:
+            if actor.level == RoleLevel.field:
+                return True                               # the team on site said so: crisis management confirms
             raise PermissionError(body.kind)
     if body.kind == "set_eta" and normalise("eta", str(body.payload.get("eta", "")))[0] != "time":
         raise ApiError(422, "bad_eta", "Give the expected end as HH:MM.")
+    return False
 
 
 @app.post("/api/actions")
@@ -422,6 +427,7 @@ def post_action(body: ActionIn, svc: Svc, session: Sess, keys: Keys) -> dict:
         raise ApiError(422, "invalid", "Something in this request is invalid.")
     snap = svc.snapshot(scenario, body.at)
     draft = None
+    report = False
     if body.kind.endswith("_draft"):
         draft = next((a.draft for a in snap.alerts if a.draft and a.draft.id == body.target_id), None)
         if draft is None and body.target_id.startswith("align-"):
@@ -434,7 +440,7 @@ def post_action(body: ActionIn, svc: Svc, session: Sess, keys: Keys) -> dict:
         if actor.level < level:
             raise PermissionError(body.kind)
         if body.kind in ("confirm_step", "set_eta", "open_incident"):
-            _check_incident_action(body, actor, snap)
+            report = _check_incident_action(body, actor, snap)
     evidence = None
     if body.signature is not None or passkeys.needs_signature(body.kind, level):      # S2.1
         if body.signature is None:
@@ -446,12 +452,13 @@ def post_action(body: ActionIn, svc: Svc, session: Sess, keys: Keys) -> dict:
         if draft is not None:
             approval = act_on_draft(led, scenario, draft, body.kind, actor, snap.at, body.payload.get("text"))
         else:
+            payload = {**body.payload, "report": True} if report else body.payload
             approval = led.add_approval(scenario, body.kind, body.target_id, actor.name, actor.cell,
-                                        int(actor.level), snap.at.isoformat(), json.dumps(body.payload))
+                                        int(actor.level), snap.at.isoformat(), json.dumps(payload))
         if evidence is not None:
             led.add_signature(approval, **evidence)
     svc.forget(scenario)
-    return {"ok": True, "approval_id": approval, "signed": evidence is not None}
+    return {"ok": True, "approval_id": approval, "signed": evidence is not None, "pending": report}
 
 
 @app.post("/api/actions/sign-options")
