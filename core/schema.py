@@ -335,6 +335,7 @@ class StepState(BaseModel):
     evidence_message_ids: list[str] = Field(default_factory=list)
     confirmed_by: str | None = None          # person/cell; must be allowed by confirmed_by_cells
     notified: dict[str, datetime] = Field(default_factory=dict)   # party -> when told
+    by_hand: bool = False                    # ticked in the app by a person (field team or cell), not read from a message
 
 
 class Incident(BaseModel):
@@ -345,6 +346,10 @@ class Incident(BaseModel):
     owner_cell: str
     checklist: CheckpointList
     steps: list[StepState] = Field(default_factory=list)
+    opened_by: str | None = None             # a person who opened it in the app; None when read from messages
+    eta: datetime | None = None              # expected end: set in the app, else the latest ETA said in a message
+    eta_by: str | None = None                # who gave the ETA (person and team, or the cell that said it)
+    updated_at: datetime | None = None       # last step, ETA or opening: "last update" for anyone who calls
 
 
 # ---------------------------------------------------------------- channel health

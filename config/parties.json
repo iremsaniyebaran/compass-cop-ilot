@@ -21,6 +21,7 @@
     "Main crisis room", "CCP", "CCI", "CCC", "CCNO", "CC-Sud", "NCC", "SOC", "IT",
     "Cyber cell", "NCCN liaison", "Field North", "Field South", "Security"
   ],
+  "field_teams": {"Field North": "CCNO", "Field South": "CC-Sud"},
   "cell_aliases": {
     "CISO": "Cyber cell",
     "CM": "Main crisis room",

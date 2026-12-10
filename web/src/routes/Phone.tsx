@@ -1,15 +1,17 @@
 // Phone view /phone (feature 15, productContext.md -> Telefon): one column, only the field team's incidents.
 // Stage list (✓ passed, ● next, ○ waiting; late notification in red), then the cards for the team.
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import { duration, hhmm, minutesBetween } from '../api/format.ts'
 import { FIELD_TEAMS, readRole } from '../api/session.ts'
 import { useData } from '../api/source.tsx'
-import type { Alert, DraftAction, Incident, Role } from '../api/types.ts'
+import type { Alert, DraftAction, Incident, IncidentAction, Role } from '../api/types.ts'
 import { useScenario } from '../api/useScenario.ts'
 import { useSnapshot } from '../api/useSnapshot.ts'
 import AlertCard from '../components/AlertCard.tsx'
 import EditDraftDialog from '../components/EditDraftDialog.tsx'
+import IncidentStatus from '../components/IncidentStatus.tsx'
 import MessagePanel from '../components/MessagePanel.tsx'
+import OpenIncident from '../components/OpenIncident.tsx'
 import SourceChip from '../components/SourceChip.tsx'
 import TopBar from '../components/TopBar.tsx'
 import '../styles/wall.css'
@@ -26,7 +28,7 @@ function fieldCard(inc: Incident, at: string): { text: string; ids: string[]; wh
   return { text, ids: last.evidence_message_ids, when: last.passed_at ?? at }
 }
 
-function Stages({ inc, at }: { inc: Incident; at: string }) {
+function Stages({ inc, at, onDone }: { inc: Incident; at: string; onDone?: (stepId: string) => void }) {
   const state = Object.fromEntries(inc.steps.map((s) => [s.step_id, s]))
   const next = inc.checklist.steps.find((s) => !state[s.id]?.passed_at || (state[s.id].passed_at ?? '') > at)?.id
   return (
@@ -40,11 +42,30 @@ function Stages({ inc, at }: { inc: Incident; at: string }) {
           <li key={s.id} className={cls}>
             <span className="stage-mark" aria-hidden="true">{mark}</span>
             <span>{s.label.replace(/\s*\([^)]*\)/g, '')}</span>
-            {done && <span className="mono dim"> {hhmm(st.passed_at)}</span>}
+            {done && <span className="mono dim"> {hhmm(st.passed_at)}{st.by_hand ? ` · ${st.confirmed_by}` : ''}</span>}
+            {!done && onDone && (
+              <button type="button" className="btn small stage-done" onClick={() => onDone(s.id)}
+                aria-label={`Mark done: ${s.label}`}>
+                Done
+              </button>
+            )}
           </li>
         )
       })}
     </ol>
+  )
+}
+
+/** The expected end, given by the team on site (HH:MM). */
+function EtaForm({ onSet }: { onSet: (eta: string) => void }) {
+  const [eta, setEta] = useState('')
+  const id = useId()
+  return (
+    <form className="eta-form" onSubmit={(e) => { e.preventDefault(); if (eta) onSet(eta) }}>
+      <label className="dim" htmlFor={id}>Expected end</label>
+      <input id={id} type="time" value={eta} onChange={(e) => setEta(e.target.value)} />
+      <button type="submit" className="btn small" disabled={!eta}>Set</button>
+    </form>
   )
 }
 
@@ -57,6 +78,16 @@ export default function PhonePage({ mock = false }: { mock?: boolean }) {
   const { snap, offlineAt, error } = useSnapshot(scenario, at, tick)
   const [panel, setPanel] = useState<string[] | null>(null)
   const [editing, setEditing] = useState<Alert | null>(null)
+
+  const [problem, setProblem] = useState<string | null>(null)
+  const refresh = () => {
+    setProblem(null)
+    setTick((n) => n + 1)
+  }
+  const step = (kind: IncidentAction, target: string, payload?: Record<string, string>) => {
+    if (!snap) return
+    source.incidentAction(scenario, kind, target, role, snap.at, payload).then(refresh, (e: Error) => setProblem(e.message))
+  }
 
   const act = (alert: Alert, kind: DraftAction, text?: string) => {
     if (!alert.draft || !snap) return
@@ -78,6 +109,7 @@ export default function PhonePage({ mock = false }: { mock?: boolean }) {
         {mock && <p className="banner mock">Mock data – this view is not connected to the API yet.</p>}
         {offlineAt && <p className="banner offline">Offline – showing {hhmm(offlineAt)}</p>}
         {error && <p className="banner" role="alert">{error}</p>}
+        {problem && <p className="banner" role="alert">{problem}</p>}
         {cards.map((c) => (
           <article key={c.text} className="card done phone-card">
             <h3>{c.text}</h3>
@@ -93,7 +125,9 @@ export default function PhonePage({ mock = false }: { mock?: boolean }) {
           incidents.map((inc) => (
             <section key={inc.id} className="panel phone-stage">
               <h2 className="section-title">Stage · {inc.asset_ids[0]}</h2>
-              <Stages inc={inc} at={now} />
+              <IncidentStatus inc={inc} at={now} />
+              <Stages inc={inc} at={now} onDone={(id) => step('confirm_step', `${inc.id}:${id}`)} />
+              <EtaForm onSet={(eta) => step('set_eta', inc.id, { eta })} />
               {late.filter((a) => a.what_changed.startsWith(inc.asset_ids[0])).map((a) => (
                 <p key={a.id} className="stage-late">
                   {a.title.split(' still waiting')[0]} waiting {duration(minutesBetween(a.created_at, now))}
@@ -103,6 +137,7 @@ export default function PhonePage({ mock = false }: { mock?: boolean }) {
             </section>
           ))
         )}
+        {snap && <OpenIncident scenario={scenario} role={role} at={snap.at} onDone={refresh} onError={setProblem} />}
         {mine.map((a) => <AlertCard key={a.id} alert={a} compact onOpenSource={setPanel} onAct={act} onEdit={setEditing} />)}
       </main>
       {panel && <MessagePanel ids={panel} title="Sources" onClose={() => setPanel(null)} />}

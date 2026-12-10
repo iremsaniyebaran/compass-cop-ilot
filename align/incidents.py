@@ -10,16 +10,17 @@ step is next and which party was told late, replay-safe.
 from __future__ import annotations
 
 import json
-from datetime import datetime
+from datetime import datetime, timedelta
 from functools import lru_cache
 from pathlib import Path
 
+from align.who_needs import regions
 from core.assets import Grid
 from core.checkpoints import library
 from core.context import Context
-from core.parties import cells_for, party_kind
+from core.parties import canonical_cell, cells_for, elia_cells, field_region, party_kind
 from core.schema import Claim, ClaimKind, Incident, SourceClass, StepState
-from core.values import same_value
+from core.values import normalise, same_value
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -89,32 +90,129 @@ def _told(ctx: Context, cells: set[str], asset_id: str, step_claim: Claim, at: d
     return None
 
 
-def incidents(ctx: Context, at: datetime, grid: Grid | None = None) -> list[Incident]:
+def _region_cell(grid: Grid | None, asset_id: str) -> str | None:
+    a = grid.assets.get(asset_id) if grid else None
+    profile = regions().get(a.region) if a else None
+    return profile.get("elia_cell") if isinstance(profile, dict) else None
+
+
+def _owner(ctx: Context, grid: Grid | None, asset_id: str, opening: Claim | None, steps: list,
+           actor_cell: str | None = None) -> str:
+    """The Elia cell that owns the incident: the asset's regional cell, else the Elia cell that reported it
+    (a field team counts for its region), else the first cell that may confirm its first step.
+    Never an outside party: a tweet or a DSO message can open an incident, it cannot own it."""
+    region = _region_cell(grid, asset_id)
+    if region:
+        return region
+    for cell in (actor_cell, ctx.sender_cell(opening) if opening else None):
+        if not cell:
+            continue
+        if field_region(cell):
+            return field_region(cell)
+        if canonical_cell(cell) in elia_cells():
+            return canonical_cell(cell)
+    return canonical_cell(steps[0].confirmed_by_cells[0]) if steps and steps[0].confirmed_by_cells else "Main crisis room"
+
+
+def _by(a: dict) -> str:
+    return f"{a['actor_name']} ({a['actor_cell']})"
+
+
+def _in_app(approvals: list[dict] | None, at: datetime) -> tuple[dict[str, dict], dict[str, dict], list[dict]]:
+    """What people did in the app up to `at`: first confirmation per step, latest ETA per incident, opened incidents."""
+    steps: dict[str, dict] = {}
+    etas: dict[str, dict] = {}
+    opened: list[dict] = []
+    for a in approvals or []:
+        if datetime.fromisoformat(a["at"]) > at:
+            continue
+        if a["kind"] == "confirm_step":
+            steps.setdefault(a["target_id"], a)
+        elif a["kind"] == "set_eta":
+            etas[a["target_id"]] = a
+        elif a["kind"] == "open_incident":
+            opened.append(a)
+    return steps, etas, opened
+
+
+def _clock(text: str, said_at: datetime) -> datetime | None:
+    """'19:30' said at `said_at` -> the next such moment: '07:00' said in the evening is tomorrow morning;
+    a time just passed (up to 6 h) is not an expected end at all."""
+    kind, minutes = normalise("eta", text)
+    if kind != "time":
+        return None
+    when = said_at.replace(hour=minutes // 60, minute=minutes % 60, second=0, microsecond=0)
+    if when < said_at:
+        if said_at - when <= timedelta(hours=6):
+            return None
+        when += timedelta(days=1)
+    return when
+
+
+def incidents(ctx: Context, at: datetime, grid: Grid | None = None, approvals: list[dict] | None = None) -> list[Incident]:
+    """Incidents recognised from claims, plus what people did in the app (`approvals` from the ledger):
+    incidents they opened, steps they confirmed (a field team on site, a cell) and the expected end they gave."""
     lib = library()
     rules = _config()["steps"]
+    confirmed, etas, opened = _in_app(approvals, at)
+    found: list[tuple[str, str, Claim | None, dict | None]] = [(t, a, c, None) for t, a, c in _detected(ctx, grid, at)]
+    ids = {f"{t}:{a}" for t, a, _, _ in found}
+    for a in opened:                                     # opened in the app: "pylon down at Bastogne 14"
+        itype, _, place = a["target_id"].partition(":")
+        asset_id = (grid.resolve(place) if grid else None) or place
+        if itype in lib and f"{itype}:{asset_id}" not in ids:
+            found.append((itype, asset_id, None, a))
+            ids.add(f"{itype}:{asset_id}")
     out = []
-    for itype, asset_id, opening in _detected(ctx, grid, at):
+    for itype, asset_id, opening, opened_by in found:
         checklist = lib.get(itype)
         if checklist is None:
             continue
+        inc_id = f"{itype}:{asset_id}"
         cs = [c for c in ctx.known(at) if c.asset_id == asset_id and _strong(c)]
         states = []
         for step in checklist.steps:
             rule = rules.get(itype, {}).get(step.id)
             hit = next((c for c in cs if rule and _matches(c, rule)), None)
-            if hit is None:
+            by_hand = confirmed.get(f"{inc_id}:{step.id}")
+            if hit is None and by_hand is None:
                 continue
             notified = {}
-            for party in step.notify:
-                if party_kind(party) != "cell":
-                    continue
-                told = _told(ctx, set(cells_for(party)), asset_id, hit, at)
-                if told is not None:
-                    notified[party] = told
-            states.append(StepState(step_id=step.id, passed_at=hit.recorded_at,
-                                    evidence_message_ids=[hit.message_id], confirmed_by=ctx.sender_cell(hit),
-                                    notified=notified))
-        out.append(Incident(id=f"{itype}:{asset_id}", incident_type=itype, asset_ids=[asset_id],
-                            opened_at=opening.recorded_at, owner_cell=ctx.sender_cell(opening),
-                            checklist=checklist, steps=states))
+            if hit is not None:
+                for party in step.notify:
+                    if party_kind(party) != "cell":
+                        continue
+                    told = _told(ctx, set(cells_for(party)), asset_id, hit, at)
+                    if told is not None:
+                        notified[party] = told
+            hand_at = datetime.fromisoformat(by_hand["at"]) if by_hand else None
+            if hit is not None and (hand_at is None or hit.recorded_at <= hand_at):
+                states.append(StepState(step_id=step.id, passed_at=hit.recorded_at,
+                                        evidence_message_ids=[hit.message_id], confirmed_by=ctx.sender_cell(hit),
+                                        notified=notified))
+            else:
+                states.append(StepState(step_id=step.id, passed_at=hand_at, confirmed_by=_by(by_hand),
+                                        evidence_message_ids=[hit.message_id] if hit else [], notified=notified,
+                                        by_hand=True))
+        opened_at = opening.recorded_at if opening else datetime.fromisoformat(opened_by["at"])
+        eta, eta_by, eta_at = None, None, None
+        if inc_id in etas:
+            e = etas[inc_id]
+            set_at = datetime.fromisoformat(e["at"])
+            eta, eta_by, eta_at = _clock(json.loads(e["payload"]).get("eta", ""), set_at), _by(e), set_at
+        else:          # the latest ETA an Elia cell said about the asset (an outside party's guess is not ours)
+            for c in sorted((c for c in ctx.known(at) if c.asset_id == asset_id and c.attribute == "eta"
+                             and canonical_cell(ctx.sender_cell(c)) in elia_cells()), key=lambda c: c.recorded_at):
+                when = _clock(c.value, c.recorded_at)
+                if when is None and c.valid_until and c.valid_until > c.recorded_at:
+                    when = c.valid_until
+                if when is not None:
+                    eta, eta_by, eta_at = when, ctx.sender_cell(c), c.recorded_at
+        updated = max([opened_at] + [st.passed_at for st in states if st.passed_at] + ([eta_at] if eta_at else []))
+        out.append(Incident(
+            id=inc_id, incident_type=itype, asset_ids=[asset_id], opened_at=opened_at,
+            owner_cell=_owner(ctx, grid, asset_id, opening, checklist.steps, opened_by["actor_cell"] if opened_by else None),
+            checklist=checklist, steps=states, opened_by=_by(opened_by) if opened_by else None,
+            eta=eta, eta_by=eta_by if eta else None, updated_at=updated,
+        ))
     return out

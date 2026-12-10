@@ -35,6 +35,11 @@ def canonical_cell(name: str) -> str:
     return aliases.get(key, key)
 
 
+def field_region(cell: str) -> str | None:
+    """'Field North' -> 'CCNO': the regional cell a field team works for (config/parties.json field_teams)."""
+    return _config().get("field_teams", {}).get(cell.strip())
+
+
 def party_kind(party: str) -> str:
     return _config()["parties"][party]["kind"]
 

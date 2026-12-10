@@ -89,7 +89,7 @@ class Service:
                     ctx = Context.build(messages, led.claims(), people, led.decisions())
                     self._approvals[scenario] = led.approvals(scenario)
                     self._data[scenario] = ScenarioData(scenario, ctx, self.grid_loader(), led.questions(),
-                                                        simulate(scenario, messages))
+                                                        simulate(scenario, messages), self._approvals[scenario])
             return self._data[scenario]
 
     def extractor(self, grid_: Grid):

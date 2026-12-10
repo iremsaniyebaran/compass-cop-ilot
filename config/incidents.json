@@ -7,12 +7,20 @@
                         "keywords": ["ijzel", "bevroren", "gelé", "gelés", "givre", "givré", "iced", "frozen"]},
     "customer_outage": {"attribute": "customers_off"},
     "capacity_loss": {"attribute": "loss_mw"},
-    "cyber_incident": {"keywords": ["ransomware", "phishing", "cyber incident", "cyberattack"]}
+    "cyber_incident": {"keywords": ["ransomware", "phishing", "cyber incident", "cyberattack"]},
+    "pole_down": {"asset_kind": "circuit",
+                  "keywords": ["pylon down", "pylon collapsed", "fallen pylon", "pole down", "tower collapsed", "tower down",
+                               "mast omgevallen", "mast gevallen", "mast ingestort", "omgevallen mast", "ingestorte mast",
+                               "pylône tombé", "pylône effondré", "pylône à terre", "direk düştü"]},
+    "blackout_restoration": {"keywords": ["black start", "black-start", "zwarte start", "national blackout", "system blackout",
+                                          "grid collapse", "panne générale", "black-out général", "algemene stroompanne",
+                                          "restoration plan activated", "herstelplan geactiveerd", "plan de reconstitution"]}
   },
   "steps": {
     "line_down_on_road": {"opened": "status:out", "located": "location:*", "earthed": "earthed:yes"},
     "iced_substation": {"reenergised": "status:in_service"},
     "customer_outage": {"outage_confirmed": "customers_off:*", "customers_counted": "customers_off:*", "restored": "customers_off:0"},
-    "capacity_loss": {"loss_confirmed": "loss_mw:*", "figure_confirmed": "loss_mw:*"}
+    "capacity_loss": {"loss_confirmed": "loss_mw:*", "figure_confirmed": "loss_mw:*"},
+    "pole_down": {"power_restored": "status:in_service"}
   }
 }

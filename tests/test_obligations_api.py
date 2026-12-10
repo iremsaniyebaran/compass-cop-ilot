@@ -171,7 +171,7 @@ def test_api_actions_check_rights_and_record(client):
             "actor": {"name": "Field op", "cell": "Field North", "level": 1}, "payload": {}}
     denied = client.post("/api/actions", json=body)
     assert denied.status_code == 403 and denied.json()["error"] == "forbidden"
-    body["kind"], body["target_id"] = "confirm_step", "line_down_on_road:earthed"
+    body["kind"], body["target_id"] = "confirm_step", "line_down_on_road:380.901:earthed"
     body["actor"] = {"name": "Ivo", "cell": "CCI", "level": 2}
     ok = client.post("/api/actions", json=body)
     assert ok.status_code == 200 and ok.json()["ok"] and ok.json()["approval_id"] >= 1

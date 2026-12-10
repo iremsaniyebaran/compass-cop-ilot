@@ -1,6 +1,6 @@
 // The real data source: the COP-ilot API through the Vite proxy (/api, /ws). productContext.md -> API.
 // Errors follow the contract {"error","message"}; the message is shown as it is.
-import type { AlignPlan, CatchUp, DataSource, Scorecard, Draft, DraftAction, GeoJson, LiveMessage, Message, Role, ScenarioInfo, Snapshot } from './types.ts'
+import type { AlignPlan, CatchUp, CheckpointType, DataSource, Scorecard, Draft, DraftAction, GeoJson, LiveMessage, Message, Role, ScenarioInfo, Snapshot } from './types.ts'
 
 const OFFLINE = "Can't reach the COP-ilot server."
 
@@ -45,6 +45,10 @@ export const apiSource: DataSource = {
   async act(scenario: string, kind: DraftAction, draft: Draft, role: Role, at: string, text?: string) {
     await call('/api/actions', post({ scenario, kind, target_id: draft.id, actor: role, payload: text ? { text } : {}, at }))
   },
+  async incidentAction(scenario, kind, target, role, at, payload) {
+    await call('/api/actions', post({ scenario, kind, target_id: target, actor: role, payload: payload ?? {}, at }))
+  },
+  checkpointTypes: () => call<CheckpointType[]>('/api/checkpoints'),
   replay(scenario, from, speed, onSnapshot, onEnd) {
     const proto = location.protocol === 'https:' ? 'wss' : 'ws'
     const q = new URLSearchParams({ scenario, speed: String(speed), from })
