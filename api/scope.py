@@ -6,7 +6,7 @@
 | scenarios, checkpoint library, grid, geo, scorecard | 401  | yes                    | yes      | yes       |
 | snapshot, replay                             | 401        | own region only        | all      | all       |
 | a source message                             | 401        | own region, contact details masked | all | all |
-| fewest messages, "I just walked in"          | 401        | 403                    | all      | all       |
+| fewest messages, "I just walked in", management report | 401 | 403          | all      | all       |
 
 "Own region" for a field team is the regional cell it works for (config/parties.json field_teams:
 Field North -> CCNO) and the assets in that cell's region (config/regions.json elia_cell). A field team

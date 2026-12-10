@@ -2,7 +2,8 @@
 # The source stays in /app and is installed in editable mode: config/, prompts/ and the rules read files relative to
 # the repository root, so a plain (non-editable) install would not find them.
 # base image pinned by digest (docs/security.md S1.5); Dependabot proposes updates
-FROM python:3.13-slim@sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7afdf9aa630404e82a7
+# Python 3.12: the version CI, the lock files and every test run use (3.13 came in by a Dependabot bump, untested)
+FROM python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \

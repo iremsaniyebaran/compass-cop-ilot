@@ -187,6 +187,11 @@ export type CatchUpLine = {
   flag: string | null
 }
 
+/** Management report (use case 3): one page, every line with its sources. */
+export type ReportLine = { text: string; detail: string | null; tone: 'red' | 'amber' | 'green' | 'info'; evidence_message_ids: string[] }
+export type ReportSection = { key: string; title: string; summary: string; lines: ReportLine[] }
+export type Report = { scenario: string; at: string; headline: string; sections: ReportSection[] }
+
 export type CatchUp = {
   scenario: string
   as_of: string
@@ -235,6 +240,8 @@ export interface DataSource {
   live?(scenario: string, msg: LiveMessage): Promise<Message>
   /** 'I just walked in' at a moment (feature 13). */
   catchup(scenario: string, at: string | null): Promise<CatchUp>
+  /** Management report (use case 3); optional: the mock has none. */
+  report?(scenario: string, at: string | null): Promise<Report>
   /** Elia's 7 measures + decision-minutes per scenario (feature 14). */
   scorecard(): Promise<Scorecard>
   /** Fewest messages that close the gaps at a moment (feature 19). */

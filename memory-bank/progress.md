@@ -10,7 +10,7 @@
 | 01 | İskelet: API + web + CI | C, D | [x] (PR #3) |
 | 02 | Metin okuyucuları (WhatsApp, Jabber, e-posta, çağrı, transkript) | B | [x] (PR #4) |
 | 03 | Excel kayıt defteri + EECOMM okuyucuları | A | [x] (PR #5) |
-| 04 | Claude çıkarımı + önbellek | B | [x] kod (PR #6); gerçek S1 çalıştırması API kredisi bekliyor |
+| 04 | Claude çıkarımı + önbellek | B | [x] (PR #6, #15); gerçek S1 (552 mesaj, ~0,17 $) ve S2 kör (~0,19 $) Claude Haiku ile çıkarıldı (10 Aralık) |
 | 05 | Kayıt (ledger) + varlık durumu | C | [x] (PR #6) |
 | 06 | Etiket, puan, güncellik, çelişki, bayat ekip | C | [x] (PR #7); tam S1 çıkarımında tekrar bakılacak |
 | 07 | Kim bilmeli, taslak, onay, gönderim kaydı, müşteri hatırlatması | C, B | [x] (PR #7); taslaklar şablonla (LLM cilası kredi gelince) |
@@ -24,12 +24,12 @@
 | 15 | Rol seçimi, Hücre ve Telefon görünümleri, PWA | D | [x] (PR #11); telefona kurulum kullanıcıda (https gerekir) |
 | 16 | Cevap anahtarı tamam + 14:21 altın senaryo + not | A | [x] (PR #12); anahtar 1.0-rc: A'nın gözden geçirmesi + S1-O05 mentor teyidi açık |
 | 17 | Risk altındaki kararlar + karar-dakika | B, C | [x] (PR #12) |
-| 18 | Kim ne biliyor (3 renk) | C, D | [ ] kod hazır, arayüz onaylandı, API'ye bağlı (`feat/18-19-beliefs-minimal`) |
-| 19 | En az mesaj önerisi | C | [ ] kod hazır, arayüz onaylandı, API'ye bağlı (aynı dal) |
-| 20 | S2 + S3 kör çalıştırma | A | [ ] model erişimi (kredi) bekliyor; komutlar README → Blind run |
-| 21 | Teslim paketi: Docker Compose, on-prem notu, README testi | E | [ ] kod hazır (`feat/20-21-delivery`); Docker'ı ekipte biri dener; pitch/video elle |
+| 18 | Kim ne biliyor (3 renk) | C, D | [x] (PR #13) |
+| 19 | En az mesaj önerisi | C | [x] (PR #13) |
+| 20 | S2 + S3 kör çalıştırma | A | [ ] S2 yapıldı (10 Aralık: 41 bulgu, izlenebilirlik %100, karne dolu); S3 bekliyor |
+| 21 | Teslim paketi: Docker Compose, on-prem notu, README testi | E | [ ] kod `main`'de (PR #14, güvenlik #21, #23, #24); Docker hiç derlenmedi, ekipte biri dener; pitch/video elle |
 
-**Şu an:** 01–17 `main`'de (PR #3–#12). 18 + 19 `feat/18-19-beliefs-minimal`'da (ızgara ve plan arayüzü onaylandı, API'ye bağlı). API kredisi gelince tam S1 çıkarımı ve değerlendirme. Önceden bitenler (şema, Teams okuyucu, güncellik, kaynak sınıfı, checkpoint, kanal sinyali, S1 anahtarı + değerlendirici): `changelog.md`.
+**Şu an (10 Aralık):** 01–19 ve 21'in kodu `main`'de (PR #3–#24). S1 ve S2 gerçek modelle çıkarıldı. Sonradan eklenenler: saha checkpoint'leri ve olay açma (#18), harita (#18), "Do now" önceliği ve gruplama (#22), güvenlik faz 0–2a (#21, #23, #24). Kalan: S3 kör çalıştırma, yönetim raporu, Docker denemesi, pitch.
 
 ---
 
