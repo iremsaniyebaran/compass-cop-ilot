@@ -11,6 +11,7 @@ import { useData } from '../api/source.tsx'
 import type { Alert, Belief, GeoJson, Role, Snapshot } from '../api/types.ts'
 import { useScenario } from '../api/useScenario.ts'
 import { useSnapshot } from '../api/useSnapshot.ts'
+import ThemeSwitch from '../components/ThemeSwitch.tsx'
 import '../styles/overview.css'
 
 const LANG: Record<string, string> = { nl: 'Dutch', fr: 'French', en: 'English' }
@@ -114,6 +115,7 @@ export default function OverviewPage() {
           <span className="ov-clock mono">{hhmm(snap?.at ?? now)}</span>
           {info && <span className="ov-dim">{longDate(info.date)}</span>}
           <span className="ov-role">{role ? `${role.cell} · Level ${role.level}` : 'Mock data'}</span>
+          <ThemeSwitch className="ov-btn" />
         </div>
         <nav className="ov-tabs" aria-label="Views">
           <span className="on" aria-current="page">Overview</span>

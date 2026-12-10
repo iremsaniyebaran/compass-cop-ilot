@@ -53,6 +53,8 @@
   color: var(--text); text-decoration: none; white-space: nowrap;
 }
 .role-badge:hover { background: var(--surface-2); }
+.topbar-link { font-size: var(--fs-s); color: var(--text-dim); white-space: nowrap; }
+.topbar-link:hover { color: var(--text); }
 
 /* do now */
 .donow-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-4); }

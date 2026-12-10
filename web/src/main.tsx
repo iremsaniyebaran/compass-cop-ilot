@@ -3,6 +3,8 @@ import { createRoot } from 'react-dom/client'
 import { createBrowserRouter, RouterProvider } from 'react-router'
 import { registerSW } from 'virtual:pwa-register'
 import './styles/tokens.css'
+import './styles/theme-elia.css'
+import { applyTheme } from './api/theme.ts'
 import CatchUpRoute from './routes/CatchUpRoute.tsx'
 import ReportRoute from './routes/ReportRoute.tsx'
 import RolePicker from './routes/RolePicker.tsx'
@@ -21,6 +23,8 @@ const router = createBrowserRouter([
   { path: '/report', Component: ReportRoute },
   { path: '/scorecard', Component: ScorecardRoute },
 ])
+
+applyTheme() // classic dark (default) or the Elia look, feature 22
 
 registerSW({ immediate: true }) // installable app, shell available offline (feature 15)
 

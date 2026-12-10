@@ -14,7 +14,8 @@ import StatusDot from './StatusDot.tsx'
 
 maplibregl.setWorkerUrl(workerUrl)
 
-const BASEMAP = 'https://tiles.openfreemap.org/styles/dark'
+// read when a map starts (not at import: the theme is set after the modules load); Elia look = light basemap
+const basemap = () => `https://tiles.openfreemap.org/styles/${document.documentElement.dataset.theme === 'elia' ? 'positron' : 'dark'}`
 const STATUS_TEXT: Record<string, string> = { out: 'Out', partial: 'Partial', in_service: 'In service', unknown: 'Status unknown' }
 
 type Props = {
@@ -43,9 +44,10 @@ async function pickStyle(): Promise<{ style: string | maplibregl.StyleSpecificat
   try {
     const ctrl = new AbortController()
     const timer = setTimeout(() => ctrl.abort(), 2500)
-    const res = await fetch(BASEMAP, { signal: ctrl.signal })
+    const url = basemap()
+    const res = await fetch(url, { signal: ctrl.signal })
     clearTimeout(timer)
-    if (res.ok) return { style: BASEMAP, labels: true }
+    if (res.ok) return { style: url, labels: true }
   } catch {
     // offline: fall through
   }
@@ -120,7 +122,7 @@ export default function GridMap({ geo, status, selected, focus, onSelect }: Prop
             layout: { 'text-field': ['coalesce', ['get', 'name'], ['get', 'asset_id']], 'text-font': ['Noto Sans Regular'],
               'text-size': 11, 'text-offset': [0, 1.2], 'text-anchor': 'top', 'text-max-width': 12,
               'symbol-placement': 'point', 'text-optional': true },
-            paint: { 'text-color': '#e6e9ef', 'text-halo-color': 'rgba(0,0,0,0.85)', 'text-halo-width': 1.5 } })
+            paint: { 'text-color': css('--map-label'), 'text-halo-color': css('--map-halo'), 'text-halo-width': 1.5 } })
         }
         for (const layer of ['lines-hit', 'points', 'points-unknown']) {
           m.on('click', layer, (e: maplibregl.MapMouseEvent & { features?: maplibregl.MapGeoJSONFeature[] }) => {

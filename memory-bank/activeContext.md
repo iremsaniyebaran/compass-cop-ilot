@@ -21,7 +21,7 @@
 | Kanal sinyali | Her kanal ve saha cihazı 5 dk'da bir; online ≤5, late 5–10, down >10 dk. Demoda simüle. |
 | Blockchain | İptal (kullanıcı kararı). |
 | Puan | Kural tabanlı Yüksek/Orta/Düşük; Admiralty yok. |
-| Arayüz görünümü | Elia renkleri (`#FF7300`, `#394D55`), açık tema, Elia logosu yok; düzen D (Vercel) seçildi, ayrı sayfa `/overview`; eski Wall ve `/onizleme` kalıyor (2026-12-10). |
+| Arayüz görünümü | Elia renkleri (`#FF7300`, `#394D55`), açık tema, Elia logosu yok; düzen D (Vercel) seçildi, ayrı sayfa `/overview`; ayrıca tüm uygulama için "Elia look" tema anahtarı (`?theme=elia`), klasik koyu tema varsayılan kalıyor; beğenilirse demoda Elia görünümü (2026-12-10). |
 | Optimizasyon | Greedy; OR-Tools yok. |
 | Çıkarım modeli | `claude-haiku-5-5` (kullanıcı kararı, maliyet). Kalite cevap anahtarıyla ölçülür; yetmezse kritik mesajlar daha güçlü modele. |
 | Arayüz dili | İngilizce (jüri ve Elia). Belgeler Türkçe, kod İngilizce. |

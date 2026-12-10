@@ -1,5 +1,6 @@
 // Shared top bar (productContext.md -> Ortak üst çubuk): name · scenario · clock · channels · role badge.
 import { Link } from 'react-router'
+import ThemeSwitch from './ThemeSwitch.tsx'
 import { hhmm, longDate } from '../api/format.ts'
 import type { ChannelHealth, Role, ScenarioInfo } from '../api/types.ts'
 import ChannelStrip from './ChannelStrip.tsx'
@@ -31,7 +32,8 @@ export default function TopBar({ scenarios, scenario, onScenario, at, channels, 
         {hhmm(at)}
       </time>
       <ChannelStrip channels={channels} />
-      <Link className="hide-phone" to="/overview" title="Light overview (feature 22)">Overview</Link>
+      <ThemeSwitch className="btn small hide-phone" />
+      <Link className="topbar-link hide-phone" to="/overview" title="Light overview (feature 22)">Overview</Link>
       <Link className="role-badge" to="/" title="Switch role">
         {role.cell} · {LEVEL[role.level]}
       </Link>

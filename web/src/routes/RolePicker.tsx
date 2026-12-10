@@ -9,6 +9,7 @@ import { ApiError, authMode, currentSession, signIn } from '../api/client.ts'
 import { CELLS, FIELD_TEAMS, home, readRole, saveRole } from '../api/session.ts'
 import type { Role } from '../api/types.ts'
 import StatusDot from '../components/StatusDot.tsx'
+import ThemeSwitch from '../components/ThemeSwitch.tsx'
 import '../styles/wall.css'
 import '../styles/roles.css'
 
@@ -200,6 +201,8 @@ export default function RolePicker() {
         <Link to="/catchup">I just walked in →</Link>
         <Link to="/scorecard">Scorecard →</Link>
         <Link to="/report">Management report →</Link>
+        <Link to="/overview">Overview →</Link>
+        <ThemeSwitch />
       </nav>
       <p className="roles-api mono" role="status">
         <StatusDot
