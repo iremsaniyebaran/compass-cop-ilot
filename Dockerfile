@@ -21,9 +21,9 @@ COPY prompts ./prompts
 # the locked versions only, every file checked against its hash; then the app itself without resolving again
 RUN pip install --require-hashes -r requirements.lock \
     && pip install --no-deps -e . \
-    && mkdir -p data cache runs \
+    && mkdir -p data cache runs anchors \
     && useradd --system --no-create-home --uid 10001 copilot \
-    && chown copilot cache runs
+    && chown copilot cache runs anchors
 
 COPY deploy/start-api.sh /usr/local/bin/start-api
 RUN chmod +x /usr/local/bin/start-api

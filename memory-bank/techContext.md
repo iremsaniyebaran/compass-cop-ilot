@@ -54,6 +54,7 @@
 | `COPILOT_MODEL_HOSTS` | sunucu, isteğe bağlı | modelin çağrılabileceği https sunucuları (virgüllü); varsayılan `api.anthropic.com,generativelanguage.googleapis.com`; on-prem'de kendi model sunucusu. Liste dışı çağrı reddedilir ve güvenlik uyarısı (S1.3) |
 | `COPILOT_SECURITY_LOG` | sunucu, isteğe bağlı | güvenlik olay günlüğü; varsayılan `runs/security.jsonl` (S1.6) |
 | `COPILOT_BACKUP_KEY` | yedeği alan makine | AES-256 anahtarı (base64); `python -m core.backup keygen` üretir (S1.7) |
+| `COPILOT_ANCHOR_KEY`, `COPILOT_ANCHOR_PUB`, `COPILOT_ANCHOR_DIR`, `COPILOT_ANCHOR_EVERY` | sunucu, isteğe bağlı | zincir başını imzalayan Ed25519 anahtarı (gizli), doğrulama için açık anahtar, çapa deposu (varsayılan `anchors/`, gitignore), aralık (300 sn). `python -m core.anchor keygen` (güvenlik S2.2) |
 | `COPILOT_AUTH` | sunucu, isteğe bağlı | `demo` (varsayılan, rol seçimi) ya da `oidc` (kurumsal giriş, S1.1) |
 | `OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET`, `OIDC_REDIRECT_URI`, `OIDC_ROLE_MAP`, `OIDC_REQUIRE_MFA` | sunucu, sadece `oidc` | Entra ID uygulama kaydı; grup → rol eşlemesi `config/oidc_roles.json` (gitignore; örnek `config/oidc_roles.example.json`); MFA varsayılan zorunlu |
 | `COPILOT_HTTPS_PORT` | docker compose | varsayılan `8443`; `COPILOT_PORT` (8080) buraya yönlendirir. Sertifika `certs/tls.crt` + `tls.key` (gitignore), yoksa nginx kendinden imzalı üretir |
@@ -74,6 +75,7 @@ Web tarafında env yok; API adresi Vite proxy ile.
 | `cd web && npm run lint && npm run build` | web lint + build |
 | `python -m core.ledger verify runs/S1/ledger.sqlite` | hash zincirini doğrula (güvenlik S0.4) |
 | `python -m core.backup keygen` / `create` / `restore <dosya> --to <boş klasör>` | şifreli yedek ve doğrulanmış geri yükleme (S1.7) |
+| `python -m core.anchor keygen` / `stamp` / `verify` | imzalı zincir çapası (S2.2) |
 | `uv pip compile pyproject.toml --universal --generate-hashes --python-version 3.12 -o requirements.lock` (+ `--extra dev -o requirements-dev.lock`) | bağımlılık değişince kilit dosyalarını yenile (S1.5); `uv` sadece geliştirici aracı |
 
 ## Kurulum sırası

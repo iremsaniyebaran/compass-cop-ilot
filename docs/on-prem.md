@@ -52,6 +52,10 @@ per start), `COPILOT_ADMIN_PIN` (crisis management PIN; empty = none, as in the 
   `python -m core.backup restore backups/<file>.cpb --to <empty folder>` checks every file and every hash chain
   before it writes anything; then move `runs/` and `cache/` into place and start the API, also on another machine
   with no internet.
+- **Signed anchors.** With `COPILOT_ANCHOR_KEY` set, the API signs each ledger's chain head every 5 minutes into
+  `anchors/` (put it on WORM storage). `python -m core.anchor verify` (public key only) catches even a ledger rebuilt
+  from scratch with a fresh chain. With anchoring on, the container keeps the ledger across restarts.
+- Network zones and allowed flows: `docs/network.md`. If COP-ilot itself is attacked: `docs/incident-response.md`.
 - Full threat model and roadmap: `docs/security.md`.
 
 ### Data flow and the way out

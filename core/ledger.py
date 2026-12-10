@@ -163,6 +163,17 @@ class Ledger:
         row = self.db.execute("SELECT link FROM chain ORDER BY seq DESC LIMIT 1").fetchone()
         return row[0] if row else GENESIS
 
+    def chain_rows(self) -> int:
+        return self.db.execute("SELECT COUNT(*) FROM chain").fetchone()[0]
+
+    def link_at(self, n: int) -> str | None:
+        """The chain head as it was after the first n rows (GENESIS for 0); None if the chain is shorter.
+        An anchor (core/anchor.py) signed this value: a rewritten history gives another one."""
+        if n == 0:
+            return GENESIS
+        row = self.db.execute("SELECT link FROM chain ORDER BY seq LIMIT 1 OFFSET ?", (n - 1,)).fetchone()
+        return row[0] if row else None
+
     def _link(self, tbl: str, key: tuple) -> None:
         """Chain one row just written (same transaction as the insert)."""
         row = self._row(tbl, key)

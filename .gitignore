@@ -37,3 +37,6 @@ backups/
 
 # organisation sign-in role map (group ids of the real tenant; example: config/oidc_roles.example.json)
 config/oidc_roles.json
+
+# signed chain anchors (docs/security.md S2.2): kept apart, never committed
+anchors/

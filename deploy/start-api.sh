@@ -19,10 +19,10 @@ if [ ! -d "/app/${COPILOT_DATA_DIR:-data/1_dataset_for_teams}" ]; then
   exit 1
 fi
 
-for d in /app/runs /app/cache; do
+for d in /app/runs /app/cache /app/anchors; do
   if ! touch "$d/.write-test" 2>/dev/null; then
     echo "$d is not writable for this container's user (uid $(id -u))."
-    echo "On Linux: mkdir -p runs cache && sudo chown -R 10001 runs cache   (see docs/on-prem.md)"
+    echo "On Linux: mkdir -p runs cache anchors && sudo chown -R 10001 runs cache anchors   (see docs/on-prem.md)"
     exit 1
   fi
   rm -f "$d/.write-test"
@@ -31,7 +31,11 @@ done
 for s in $(echo "$SCENARIOS" | tr ',' ' '); do
   echo "== pipeline $s $FLAGS"
   # A fresh ledger per start: it is derived from the dataset and the extraction cache (rebuilding costs nothing).
-  rm -f "/app/runs/$s/ledger.sqlite"
+  # With signed anchors on (S2.2) the ledger is kept: its history is anchored, and a rebuilt one would lose the
+  # approvals and show up as "rows removed". The pipeline only adds what is missing (INSERT OR IGNORE).
+  if [ -z "${COPILOT_ANCHOR_KEY:-}" ]; then
+    rm -f "/app/runs/$s/ledger.sqlite"
+  fi
   python -m core.pipeline "$s" $FLAGS
 done
 

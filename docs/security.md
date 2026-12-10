@@ -190,10 +190,16 @@ Kod tarafı 2026-12-10'da yapıldı (`feat/security-phase1`). Elia'ya bağlı ka
 
 - **S2.1 İmzalı onaylar:** her onay, kullanıcının cihazındaki anahtarla (WebAuthn/passkey) imzalanır; inkâr edilemez. Klasik imza + Faz 3'te ML-DSA.
 - **S2.2 Dış çapa (anchoring):** zincirin başı (`chain_hash`) her 5 dakikada bir sunucu anahtarıyla imzalanıp ayrı, sadece yazılabilir (WORM) bir depoya ya da Elia'nın zaman damgası hizmetine (RFC 3161) gönderilir. Böylece sunucunun kendisi ele geçirilse bile geçmiş sessizce yeniden yazılamaz.
+  - Uygulanan (2026-12-10, `core/anchor.py`): Ed25519 imzalı çapa kaydı `{scenario, rows, head, alg, key_id, at, sig}`, senaryo başına sadece eklenen `anchors/<S>.jsonl` (`COPILOT_ANCHOR_DIR`; üretimde WORM). API `COPILOT_ANCHOR_KEY` varsa açılışta ve her 5 dakikada bir (`COPILOT_ANCHOR_EVERY`) değişen başları imzalar. Doğrulama sadece açık anahtarla (`COPILOT_ANCHOR_PUB`): her çapa için kayıt "ilk N satırdan sonraki halka" aynı mı (`Ledger.link_at`), imza geçerli mi, sıra doğru mu. `python -m core.anchor keygen|stamp|verify`; `GET /api/integrity` çapaları da döner; uyuşmazlık `anchor_mismatch` uyarısı. Test: saldırgan kaydı baştan kurup zinciri yeniden hesaplasa (kendi zinciri "OK") çapa yakalıyor; gerçek S1'de de denendi. Docker'da çapa açıkken kayıt her açılışta silinmiyor (onaylar kaybolmasın). Kayıtta `alg` var: Faz 3'te ML-DSA yanına eklenir.
+  - Kalan: WORM depo / RFC 3161 hizmeti Elia'da; anahtar HSM ya da anahtar kasasında.
 - **S2.3 Durağan veri şifrelemesi:** disk şifreleme (BitLocker/LUKS) + ledger için SQLCipher 📦 (AES-256; kuantuma karşı yeterli). Anahtar HSM ya da Elia'nın anahtar kasasında.
 - **S2.4 Ağ bölütleme (IEC 62443):** COP-ilot IT bölgesinde; OT/SCADA ağına **hiçbir** bağlantı yok (sistem zaten şebekede işlem yapmaz; bu ağ kuralıyla da garanti edilir). Gelen veri tek yönlü aktarımla.
+  - Uygulanan: bölge ve kanal (zone/conduit) modeli `docs/network.md` (5 bölge, 6 izinli akış, OT'ye akış yok). Kural kod olarak: `tests/test_deploy_policy.py` her PR'da `docker-compose.yml`'yi okur; API'ye port ya da dışarı yol açılırsa, veri seti yazılabilir olursa, bir konteynere host erişimi (privileged, host ağı, Docker soketi) verilirse, web 80/443 dışında bir şey yayınlarsa ya da nginx API dışına yönlendirirse CI kırmızı.
+  - Kalan: host güvenlik duvarı, tek yönlü aktarım (data diode / dosya bırakma), çıkış vekili ve SIEM toplayıcı Elia'da.
 - **S2.5 Saklama ve silme:** kriz kapandıktan sonra ham mesajlar Elia'nın saklama kuralına göre silinir; iddia, karar ve onay kaydı kalır. Silme de zincire "tombstone" kaydı olarak girer (zincir bozulmaz). GDPR Md. 6(1)(c)/(e), DPO teyidi.
 - **S2.6 NIS2 olay müdahalesi:** COP-ilot'un kendisi ele geçirilirse: 24 saatte CCB erken uyarı, 72 saatte bildirim, 1 ayda nihai rapor; runbook ve yılda bir tatbikat.
+  - Uygulanan: `docs/incident-response.md` (İngilizce, Elia için): tetikleyiciler (güvenlik günlüğü olayları), ilk saat (kanıtı dondur: şifreli yedek + zincir + çapa doğrulama + SHA256; sınırla: API'yi durdur, dışarı yolu kes, tüm oturumları bitir), NIS2 ve GDPR bildirim saatleri, anahtar değiştirme, temiz makinede geri yükleme, yıllık tatbikat tablosu (6 senaryo ve geçme ölçütü). Yedek artık güvenlik günlüğünü ve çapaları da içeriyor.
+  - Kalan: CISO ve DPO onayı, ilk tatbikat.
 
 ### Faz 3: En üst seviye ve tam kuantum geçişi
 
@@ -253,7 +259,12 @@ Notlar:
 | S1.6 | Güvenlik günlüğü | 1 | [x] JSON günlük, kişisel veri yok; [~] SIEM aktarımı Elia'da |
 | S1.7 | Şifreli yedek + doğrulanmış geri yükleme | 1 | [x] kod + test + gerçek S1'de denendi |
 | S1.8 | Bağımsız sızma testi | 1 | [~] kapsam hazır (§5.1); testi dış ekip yapar |
-| S2.1–S2.6 | Üretim | 2 | [ ] |
+| S2.1 | Passkey ile imzalı onaylar | 2 | [ ] ikinci yarı (WebAuthn paketi + arayüz) |
+| S2.2 | İmzalı zincir çapası | 2 | [x] kod + test + gerçek S1; [~] WORM depo / RFC 3161 Elia'da |
+| S2.3 | Durağan veri şifrelemesi (SQLCipher) | 2 | [ ] ikinci yarı (paket onayı) |
+| S2.4 | Ağ bölütleme (IEC 62443) | 2 | [x] belge + CI'da kural testi; [~] ağ cihazları Elia'da |
+| S2.5 | Saklama ve silme (tombstone) | 2 | [ ] ikinci yarı (saklama süreleri DPO kararı) |
+| S2.6 | NIS2 olay müdahale runbook'u | 2 | [x] runbook + tatbikat tablosu; [~] CISO/DPO onayı |
 | Faz 3 | Tam kuantum geçişi | 3 | [ ] |
 
 ## Kaynaklar
