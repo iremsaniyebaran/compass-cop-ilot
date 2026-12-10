@@ -99,6 +99,8 @@ Başlangıç 0; artılar: kaynak yetkili rolde (o özelliği teyit edebilen hüc
 | `add_step` | 1 | |
 | `approve_step` (AI taslağı ya da sahadan) | 3 | |
 Yetkisiz istek → 403 `{"error":"forbidden","message":"Your role can't do this. Ask crisis management."}`.
+**Aktör her zaman imzalı oturumdan** (`api/auth.py`, `docs/security.md` S0.1): istek gövdesindeki rol yok sayılır; oturumsuz yazma 401 `no_session`. Rol birleşimleri: seviye 3 = `Main crisis room`, seviye 2 = saha ekibi ve ana oda dışındaki Elia hücreleri (`config/parties.json` `elia_cells`), seviye 1 = saha ekipleri (`field_teams`). `COPILOT_ADMIN_PIN` tanımlıysa seviye 3 PIN ister (tanımsız = demo).
+**Canlı mesajın kaynağı** (S0.2): seviye ≥ 2 girer; mesaj kendi hücresi adına ya da (seviye 3) başka bir Elia hücresinin telefonda söylediği olarak `source_class=elia` sayılır; başka biri bir hücre adı verirse mesaj doğrulanmamış olur (`sender_cell=None`, `source_class=None`), değer teyit edemez. Giren kişi `conversation`'da: `live, entered by <ad> (<hücre>)`.
 
 ## Hata sözleşmesi
 | Durum | API | Arayüz metni |

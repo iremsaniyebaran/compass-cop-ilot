@@ -19,6 +19,15 @@ if [ ! -d "/app/${COPILOT_DATA_DIR:-data/1_dataset_for_teams}" ]; then
   exit 1
 fi
 
+for d in /app/runs /app/cache; do
+  if ! touch "$d/.write-test" 2>/dev/null; then
+    echo "$d is not writable for this container's user (uid $(id -u))."
+    echo "On Linux: mkdir -p runs cache && sudo chown -R 10001 runs cache   (see docs/on-prem.md)"
+    exit 1
+  fi
+  rm -f "$d/.write-test"
+done
+
 for s in $(echo "$SCENARIOS" | tr ',' ' '); do
   echo "== pipeline $s $FLAGS"
   # A fresh ledger per start: it is derived from the dataset and the extraction cache (rebuilding costs nothing).

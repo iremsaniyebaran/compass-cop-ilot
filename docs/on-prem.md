@@ -7,7 +7,7 @@ machine, and what does not.
 
 | Part | Where | Notes |
 |---|---|---|
-| Web app (wall, cell, phone, "I just walked in", scorecard) | nginx container, port 8080 | Static files; forwards `/api` and `/ws` to the API container, so the browser talks to one origin. Installable on phones (PWA). |
+| Web app (wall, cell, phone, "I just walked in", scorecard) | nginx container, https port 8443 (port 8080 redirects) | Static files; forwards `/api` and `/ws` to the API container, so the browser talks to one origin. Installable on phones (PWA). |
 | API + rules | Python container (FastAPI) | Reads the exports, keeps an append-only ledger (SQLite), computes the picture with deterministic rules. |
 | Model (reading messages into structured claims) | Configurable | The only step that uses a language model. See "Model layer". |
 
@@ -15,12 +15,31 @@ Start everything with one command:
 
 ```bash
 DATASET_DIR=/path/to/1_dataset_for_teams docker compose up --build
-# open http://localhost:8080
+# open https://localhost:8443
 ```
 
 Settings (environment variables): `COPILOT_SCENARIOS` (default `S1`; e.g. `S1,S2,S3`), `COPILOT_EXTRACT`
 (`0` = cache only, the default; `1` = call the model for messages not extracted yet), `COPILOT_MODEL`,
-`ANTHROPIC_API_KEY` or `GEMINI_API_KEY` (only with `COPILOT_EXTRACT=1` or live messages), `COPILOT_PORT` (default `8080`).
+`ANTHROPIC_API_KEY` or `GEMINI_API_KEY` (only with `COPILOT_EXTRACT=1` or live messages), `COPILOT_PORT` (default `8080`,
+redirects to https), `COPILOT_HTTPS_PORT` (default `8443`), `COPILOT_SESSION_SECRET` (signs sessions; empty = random
+per start), `COPILOT_ADMIN_PIN` (crisis management PIN; empty = none, as in the demo).
+
+## Security
+
+- **Transport.** TLS 1.3 only. Key exchange: hybrid post-quantum **X25519MLKEM768** (ML-KEM, NIST FIPS 203) with
+  classic X25519 as fallback, so traffic recorded today cannot be decrypted later with a quantum computer. The
+  image build stops if its OpenSSL is older than 3.5. Certificate: `certs/tls.crt` + `certs/tls.key` if present
+  (Elia's own PKI, or `mkcert` for a demo), otherwise self-signed.
+- **Who did what.** The role is checked by the server and signed into an HttpOnly, SameSite=Strict cookie; every
+  approval takes the person from that session, never from the request.
+- **Tamper evidence.** Every ledger row is hash-chained (SHA-256). `python -m core.ledger verify runs/S1/ledger.sqlite`
+  finds a changed, removed or slipped-in row, even if someone edited the file directly.
+- **Containers.** The API runs as a non-root user on a read-only file system (only `cache/` and `runs/` writable);
+  both containers drop Linux capabilities they don't need. On Linux the mounted folders must be writable for
+  uid 10001: `mkdir -p runs cache && sudo chown -R 10001 runs cache`.
+- **Headers and limits.** Content-Security-Policy (only this origin plus the optional basemap), no framing,
+  no referrer, rate limits on sign-in, approvals and live messages.
+- Full threat model and roadmap: `docs/security.md`.
 
 ## Data stays at Elia
 

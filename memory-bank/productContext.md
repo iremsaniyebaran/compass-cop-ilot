@@ -67,8 +67,10 @@ Yönlendirme: rol seçilmemişse her route `/`'a gider (`/scorecard` ve `/catchu
 | `GET /api/catchup?scenario=S1&at=<ISO>` | `CatchUp` | |
 | `GET /api/align?scenario=S1&at=<ISO>` | `{"gaps","messages":[AlignmentAction],"decided":{id:{status,by,at}}}` | en az mesaj (19); plan mesajı `POST /api/actions` (`approve_draft` vb., `target_id` = mesaj id) |
 | `GET /api/scorecard` | `{"S1":{…},"S2":{…},"S3":{…}}` | |
-| `POST /api/actions` | `{"ok":true,"approval_id":…}` | gövde: `{"scenario","kind":"approve_draft|edit_draft|reject_draft|confirm_step|add_step|approve_step","target_id","actor":{"name","cell","level"},"payload":{}}`; yetki kuralları `systemPatterns.md` |
-| `POST /api/messages/live` | `Message` | canlı mesaj girişi (`channel=live`) |
+| `POST /api/session` | `{"name","cell","level"}` + HttpOnly `copilot_session` çerezi | "Who are you?": gövde `{"name","cell","level","pin"?}`; sunucu rolü denetler ve imzalar (`docs/security.md` S0.1). Hatalar: 403 `bad_role`, 401 `pin_required` / `bad_pin` (yalnız `COPILOT_ADMIN_PIN` tanımlıysa, seviye 3) |
+| `GET /api/session`, `DELETE /api/session` | rol / `{"ok":true}` | oturumu oku / bitir; oturum yoksa 401 `no_session` |
+| `POST /api/actions` | `{"ok":true,"approval_id":…}` | **oturum gerekir** (yoksa 401 `no_session`); gövde: `{"scenario","kind":"approve_draft|edit_draft|reject_draft|confirm_step|add_step|approve_step|set_eta|open_incident","target_id","payload":{}}`; aktör gövdeden değil oturumdan (gövdedeki `actor` yok sayılır); yetki kuralları `systemPatterns.md` |
+| `POST /api/messages/live` | `Message` | canlı mesaj girişi (`channel=live`); **oturum, seviye ≥ 2**; `text` ≤ 4000. Kaynak kuralı `systemPatterns.md` → Yetki |
 | `WS /ws/replay?scenario=S1&speed=60&from=<ISO>` | her saniye `Snapshot` | speed: 1, 10, 60, 300 |
 
 ## Ortak üst çubuk (tüm görünümler)

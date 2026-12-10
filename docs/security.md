@@ -108,15 +108,16 @@ Amaç: jüriye gösterilebilir, gerçek açıkları kapatan, 4–6 saatlik iş. 
 
 **S0.1 Sunucu tarafı oturum (G1, G11)** · ~1,5 sa
 - Nasıl: "Who are you?" ekranı aynı kalır, ama rol seçimi `POST /api/session` ile sunucuya gider. Sunucu `{name, cell, level, exp}` içeren bir **HMAC-SHA256 imzalı belirteç** döner (anahtar `COPILOT_SESSION_SECRET` ortam değişkeninden; yoksa açılışta rastgele üretilir, sadece bellekte). Belirteç `HttpOnly; SameSite=Strict` çerezde (https'de `Secure`). `POST /api/actions` aktörü **gövdeden değil belirteçten** okur; gövdedeki `actor` yok sayılır.
-- Demo kararı (sorulacak): seviye 3 rolü için demo PIN'i olsun mu? Olmazsa bile her onay sunucunun imzaladığı oturuma bağlanır ve rol değişikliği kayda geçer.
+- Demo kararı: PIN isteğe bağlı, `COPILOT_ADMIN_PIN` ortam değişkeniyle açılır; boşsa PIN yok ("giriş yok" kararı değişmedi). Not: PIN'siz demoda herkes hâlâ seviye 3 rolünü **seçebilir**; kazanç, rolün sunucuda denetlenmesi, imzalanması ve gövdeden taklit edilememesi. Gerçek kimlik Faz 1 (S1.1).
+- Uygulanan: `POST /api/session` (403 `bad_role`, 401 `pin_required`/`bad_pin`), `GET`/`DELETE /api/session`; çerez `Path=/api`, `HttpOnly`, `SameSite=Strict`, https'te `Secure`; süre 12 saat. Web, oturum düşerse (API yeniden başladı) kayıtlı rolle bir kez sessizce yeniden oturum açar; PIN'li rolde açamaz, kişi rolü yeniden seçer.
 - Bitti sayılır: gövdede `level: 3` gönderen, çerezi seviye 1 olan istek 403 alır (test); geçersiz ya da süresi dolmuş belirteç 401; mevcut 126 test geçer.
 
 **S0.2 Canlı mesajın kaynağı doğrulanır (G2)** · ~45 dk
-- Nasıl: `sender_cell` istekten değil oturumdan gelir. Oturumsuz ya da hücresiz canlı mesaj `source_class=None` ("doğrulanmamış") olur; doğrulanmamış kaynak hiçbir değeri **teyit edemez** (kural katmanında, `can_confirm`). Metin `max_length=4000`.
+- Nasıl: canlı mesaj oturum ister (seviye ≥ 2; saha ekipleri checkpoint'le bildirir). Gönderen hücre ancak kişinin kendi hücresiyse ya da kişi kriz yönetimiyse (telefonda duyduğunu kaydeder) `source_class=elia` sayılır; aksi halde `sender_cell=None`, `source_class=None` ("doğrulanmamış"): değer teyit edemez. Giren kişi mesajın `conversation` alanında. Metin `max_length=4000`.
 - Bitti sayılır: oturumsuz "380.141 earthed" mesajı varlık durumunu `current`'a çevirmez, en fazla soru açar (test).
 
 **S0.3 TLS ve post-kuantum hibrit anahtar değişimi (G3, P6)** · ~1 sa
-- Nasıl: Docker web imajı OpenSSL ≥ 3.5 ile gelen bir nginx imajına alınır (derlemede `nginx -V` ve `openssl version` ile doğrulanır). `listen 443 ssl;`, `ssl_protocols TLSv1.3;`, `ssl_ecdh_curve X25519MLKEM768:X25519;`. 80 → 443 yönlendirme. Sertifika: yerelde kendinden imzalı ya da `mkcert` (makineye kurulan araç, depoya girmez); sertifika ve anahtar bağlanan klasörden okunur, depoya girmez.
+- Nasıl: Docker web imajı `nginx:1.29-alpine`; derleme OpenSSL < 3.5 ise durur (`web/Dockerfile`). `listen 443 ssl;`, `ssl_protocols TLSv1.3;`, `ssl_ecdh_curve X25519MLKEM768:X25519;`. 80 → 443 yönlendirme. Sertifika: `certs/tls.crt` + `certs/tls.key` varsa o (Elia PKI ya da `mkcert localhost`), yoksa açılışta 30 günlük kendinden imzalı P-256 (`web/deploy/10-tls-cert.sh`). `certs/`, `*.pem`, `*.key` gitignore'da. HSTS localhost'ta gönderilmez (yoksa tarayıcı tüm yerel portları https'e zorlar).
 - Neden: güncel Chrome ve Firefox X25519MLKEM768'i varsayılan olarak destekliyor; bugün kaydedilen trafik ileride kuantum bilgisayarla çözülemez. Klasik X25519 da yanında olduğu için ML-KEM'de bir zayıflık çıksa bile bugünkü seviyenin altına inmez.
 - Bitti sayılır: tarayıcı geliştirici araçlarında (Security sekmesi) anahtar değişimi `X25519MLKEM768`; `http://` istekleri https'e yönleniyor; PWA telefonda kurulabiliyor (15'in açık maddesi de kapanır).
 
@@ -208,22 +209,22 @@ Notlar:
 
 ## 7. Kullanıcının/ekibin vermesi gereken kararlar
 
-1. **Faz 0 kapsamı:** S0.1–S0.6'nın hepsi mi, yoksa öncelik sırasıyla zaman yettiği kadar mı? (Önerimiz: sırayla S0.1, S0.2, S0.4, S0.3, S0.5, S0.6.)
-2. **Demo girişi:** seviye 3 için demo PIN'i olsun mu? ("Giriş yok" kararı değişir; `activeContext.md` → Son kararlar.)
-3. **`databaseSchema.md` değişikliği** (`chain` tablosu): ekibe haber verilecek.
-4. **TLS sertifikası:** demo makinesinde `mkcert` kurulsun mu, yoksa kendinden imzalı sertifika ve tarayıcı uyarısı mı?
+1. ~~Faz 0 kapsamı~~: hepsi yapıldı (2026-12-10); S0.3, S0.5, S0.6 Docker'da denenmeli.
+2. **Demo PIN'i:** isteğe bağlı yapıldı (`COPILOT_ADMIN_PIN`, varsayılan kapalı). Demoda açılsın mı? Ekip karar verir.
+3. **`chain` tablosu** eklendi (`databaseSchema.md` güncel): ekibe haber verilmeli.
+4. **TLS sertifikası:** ikisi de destekleniyor; demo makinesinde `mkcert` kurulursa tarayıcı uyarısı çıkmaz.
 5. **Faz 1 paketleri** (📦): `authlib`, `pip-audit`, `pip-tools`/`uv`, SQLCipher, `liboqs-python`; teslimden sonra.
 
 ## 8. İlerleme
 
 | ID | Madde | Faz | Durum |
 |---|---|---|---|
-| S0.1 | Sunucu tarafı oturum | 0 | [ ] |
-| S0.2 | Canlı mesajın kaynağı | 0 | [ ] |
-| S0.3 | TLS + X25519MLKEM768 | 0 | [ ] |
-| S0.4 | Ledger hash zinciri + `verify` | 0 | [ ] |
-| S0.5 | nginx başlıkları + hız sınırı | 0 | [ ] |
-| S0.6 | Konteyner sertleştirme | 0 | [ ] |
+| S0.1 | Sunucu tarafı oturum | 0 | [x] kod + test (`api/auth.py`, `tests/test_security.py`); tarayıcıda denendi |
+| S0.2 | Canlı mesajın kaynağı | 0 | [x] kod + test |
+| S0.3 | TLS + X25519MLKEM768 | 0 | [~] yapılandırma hazır (`web/nginx.conf`, `web/Dockerfile`); **Docker'da derlenip denenmedi** (bu makinede Docker yok) |
+| S0.4 | Ledger hash zinciri + `verify` | 0 | [x] kod + test; gerçek S1'de `OK 655 rows`, değiştirilen kopyada `BROKEN`. Duvar göstergesi yapılmadı (isteğe bağlıydı) |
+| S0.5 | nginx başlıkları + hız sınırı | 0 | [~] CSP üretim derlemesinde denendi (harita, service worker, replay WebSocket çalışıyor, konsolda ihlal yok); nginx'in kendisi Docker'da denenmedi |
+| S0.6 | Konteyner sertleştirme | 0 | [~] `Dockerfile`/`docker-compose.yml` hazır; Docker'da denenmedi |
 | S0.7 | Güvenlik belgesi + sunum cümlesi | 0 | [x] belge (bu dosya) |
 | S1.1–S1.8 | Pilot | 1 | [ ] |
 | S2.1–S2.6 | Üretim | 2 | [ ] |

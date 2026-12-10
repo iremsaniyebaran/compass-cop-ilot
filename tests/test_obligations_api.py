@@ -128,6 +128,13 @@ def test_s3_teams_is_down_during_the_office_it_outage():
 # ------------------------------------------------------------------ 09: API and replay
 
 
+def login(client, name, cell, level, **extra):
+    """Pick a role the way "Who are you?" does: the server signs it into an HttpOnly cookie (S0.1)."""
+    r = client.post("/api/session", json={"name": name, "cell": cell, "level": level, **extra})
+    assert r.status_code == 200, r.json()
+    return r
+
+
 @pytest.fixture
 def client(tmp_path):
     data = e40(at(17, 45))
@@ -168,20 +175,21 @@ def test_api_actions_check_rights_and_record(client):
     alerts = client.get("/api/snapshot", params={"scenario": "S1", "at": "2027-01-19T17:10:00+01:00"}).json()["alerts"]
     late = next(a for a in alerts if a["kind"] == "late_notification" and a["draft"])
     body = {"scenario": "S1", "kind": "approve_step", "target_id": "line_down_on_road:380.901:site_safe",
-            "actor": {"name": "Field op", "cell": "Field North", "level": 1}, "payload": {}}
+            "payload": {}}
+    login(client, "Field op", "Field North", 1)
     denied = client.post("/api/actions", json=body)
     assert denied.status_code == 403 and denied.json()["error"] == "forbidden"
     body["kind"], body["target_id"] = "confirm_step", "line_down_on_road:380.901:earthed"
-    body["actor"] = {"name": "Ivo", "cell": "CCI", "level": 2}
+    login(client, "Ivo", "CCI", 2)
     ok = client.post("/api/actions", json=body)
     assert ok.status_code == 200 and ok.json()["ok"] and ok.json()["approval_id"] >= 1
-    body["actor"]["cell"] = "CCC"
+    login(client, "Ivo", "CCC", 2)
     assert client.post("/api/actions", json=body).status_code == 403                         # CCC may not confirm
     draft_action = {"scenario": "S1", "kind": "approve_draft", "target_id": late["draft"]["id"],
-                    "actor": {"name": "Cell lead", "cell": "CCNO", "level": 2}, "payload": {},
-                    "at": "2027-01-19T17:10:00+01:00"}
+                    "payload": {}, "at": "2027-01-19T17:10:00+01:00"}
+    login(client, "Cell lead", "CCNO", 2)
     assert client.post("/api/actions", json=draft_action).status_code == 403           # fire brigade: outside Elia
-    draft_action["actor"] = {"name": "Admin", "cell": "Main crisis room", "level": 3}
+    login(client, "Admin", "Main crisis room", 3)
     assert client.post("/api/actions", json=draft_action).json()["ok"]
     after = client.get("/api/snapshot", params={"scenario": "S1", "at": "2027-01-19T17:10:00+01:00"}).json()["alerts"]
     done = next(a for a in after if a["draft"] and a["draft"]["id"] == late["draft"]["id"])["draft"]
@@ -193,6 +201,7 @@ def test_api_actions_check_rights_and_record(client):
 
 
 def test_api_live_message_is_stored_even_without_api_access(client):
+    login(client, "Ivo Infra", "CCI", 2)
     r = client.post("/api/messages/live", json={"scenario": "S1", "sender": "Ivo Infra", "sender_cell": "CCI",
                                                  "text": "380.901 conductor removed from the road."})
     assert r.status_code == 200 and r.json()["channel"] == "live"

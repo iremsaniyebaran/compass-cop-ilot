@@ -38,8 +38,11 @@ cd web && npm ci && npm run dev          # web app on http://localhost:5173
 
 ```bash
 DATASET_DIR=/path/to/1_dataset_for_teams docker compose up --build
-# open http://localhost:8080
+# open https://localhost:8443   (http://localhost:8080 redirects there)
 ```
+
+TLS 1.3 with the hybrid post-quantum key exchange X25519MLKEM768. Put a certificate in `certs/` (`tls.crt`,
+`tls.key`, e.g. from `mkcert localhost`) or accept the self-signed one nginx makes. Security: `docs/security.md`.
 
 The API container builds the ledger for `COPILOT_SCENARIOS` (default `S1`) from the mounted dataset and the
 extraction cache, then serves the API; the web container serves the app and forwards `/api` and `/ws`. Nothing

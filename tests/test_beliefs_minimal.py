@@ -133,7 +133,8 @@ def test_align_api_lists_the_plan_and_records_its_approval(tmp_path):
         assert body["gaps"] == 3 and len(body["messages"]) == 3 and body["decided"] == {}
         first = body["messages"][0]
         action = {"scenario": "S1", "kind": "approve_draft", "target_id": first["id"], "at": "2027-01-19T19:22:00+01:00",
-                  "actor": {"name": "Admin", "cell": "Main crisis room", "level": 3}, "payload": {}}
+                  "payload": {}}
+        assert client.post("/api/session", json={"name": "Admin", "cell": "Main crisis room", "level": 3}).status_code == 200
         assert client.post("/api/actions", json=action).json()["ok"]
         after = client.get("/api/align", params={"scenario": "S1", "at": "2027-01-19T19:22:00+01:00"}).json()
         assert after["decided"][first["id"]]["status"] == "approve_draft" and after["decided"][first["id"]]["by"] == "Admin"

@@ -12,6 +12,7 @@
 .roles-level.on { border-color: var(--c-green); box-shadow: inset 4px 0 0 var(--c-green); }
 .roles-level:focus-visible { outline: none; box-shadow: var(--focus); }
 .roles-go { justify-self: start; height: 48px; }
+.roles-error { color: var(--c-red); margin: 0; font-size: var(--fs-s); }
 .roles-links { display: flex; gap: var(--sp-6); font-size: var(--fs-s); }
 .roles-links a { color: var(--c-blue); }
 .roles-api { font-size: var(--fs-xs); margin: 0; }
