@@ -10,6 +10,9 @@ channel (e-mail, press, post, form) that states a fact: publishing it is a decis
   resolved at    when everyone the decision touches knows the confirmed value: the outside parties it was
                  said to or heard from, else its owner; a public text, when a later published text says it
   decision-minutes  resolved (or now) minus at risk since: how long a decision ran on wrong information
+Internal operations (imports, reserves, preparing a plan) are not tracked: the team works from the live
+picture and the alerts cover it. Texts sent out, promises, people dispatched and anything that touches an outside
+party are.
 A decision whose people learn the new value within GRACE_MIN minutes is not at risk (the team that did the
 work, the crew told at once); an open one shows once GRACE_MIN minutes have passed.
 """
@@ -24,7 +27,7 @@ from core.context import EXTERNAL_TEXT_CHANNELS, Context
 from core.parties import canonical_cell, elia_cells
 from core.schema import Channel, Claim, ClaimKind, Decision, DecisionKind, DecisionStatus
 from core.score import authority, customer_cells
-from core.values import same_value
+from core.values import comparable, differs, matches
 
 PUBLISHED = (Channel.press, Channel.social)
 GRACE_MIN = 5          # learning the new value within 5 min is normal reaction time, not a risk
@@ -84,7 +87,7 @@ def _knows_at(ctx: Context, party: str, key: tuple[str, str], after: datetime, a
         if (c.asset_id, c.attribute) != key or c.recorded_at < after:
             continue
         t = truth_then(c.recorded_at)
-        if t is None or not same_value(key[1], c.value, c.unit, t.value, t.unit):
+        if t is None or not matches(key[1], c.value, c.unit, t.value, t.unit):
             continue
         if ctx.sender_cell(c) == party or party in {canonical_cell(x) for x in ctx.recipient_cells(c.message_id)}:
             return c.recorded_at, c.message_id
@@ -95,7 +98,7 @@ def _confirmed(ctx: Context, cs: list[Claim], truth: Claim, t: datetime) -> bool
     """A cell that may confirm the attribute said the current value since it last changed (up to t)."""
     ok = {canonical_cell(x) for x in authority(truth.attribute)}
     for c in reversed([c for c in cs if c.recorded_at <= t]):
-        if not same_value(truth.attribute, c.value, c.unit, truth.value, truth.unit):
+        if differs(truth.attribute, c.value, c.unit, truth.value, truth.unit):
             return False                                # reached the previous value: nobody confirmed this one
         if ctx.sender_cell(c) in ok:
             return True
@@ -103,7 +106,7 @@ def _confirmed(ctx: Context, cs: list[Claim], truth: Claim, t: datetime) -> bool
 
 
 def risks(ctx: Context, at: datetime) -> list[Risk]:
-    strong = [c for c in _picture_claims(ctx, at) if _strong(c)]
+    strong = [c for c in _picture_claims(ctx, at) if _strong(c) and comparable(c.attribute, c.value, c.unit)]
     history: dict[tuple[str, str], list[Claim]] = {}
     for c in strong:
         history.setdefault((c.asset_id, c.attribute), []).append(c)
@@ -114,8 +117,13 @@ def risks(ctx: Context, at: datetime) -> list[Risk]:
 
     out = []
     for d, basis in _decisions(ctx, at):
-        start = ctx.messages[d.message_id].sent_at
+        m = ctx.messages[d.message_id]
+        start = m.sent_at
         parties = _parties(ctx, d)
+        text_out = d.kind is DecisionKind.external_text or d.external or m.channel in PUBLISHED
+        outside = any(x not in elia_cells() for x in parties)
+        if not (text_out or outside) and d.kind is DecisionKind.operation:
+            continue      # an internal operation (imports, reserves, a plan): the team works from the live picture
         customer = any(p in {canonical_cell(x) for x in customer_cells()} for p in parties)
         found = None
         for b in basis:
@@ -124,7 +132,7 @@ def risks(ctx: Context, at: datetime) -> list[Risk]:
             moments = [start] + [c.recorded_at for c in history.get(key, []) if c.recorded_at > start]
             for t in moments:
                 truth = truth_then(t)
-                if truth is None or same_value(key[1], truth.value, truth.unit, b.value, b.unit):
+                if truth is None or not differs(key[1], truth.value, truth.unit, b.value, b.unit):
                     continue
                 if customer and not _confirmed(ctx, history.get(key, []), truth, t):
                     continue                            # customers hear only confirmed news (rule 27)
@@ -148,7 +156,7 @@ def risks(ctx: Context, at: datetime) -> list[Risk]:
             closes = [(c.recorded_at, c.message_id) for c in ctx.known(at)
                       if (c.asset_id, c.attribute) == key and c.recorded_at >= since
                       and ctx.messages[c.message_id].outbound and ctx.messages[c.message_id].channel in PUBLISHED
-                      and (t := truth_then(c.recorded_at)) is not None and same_value(key[1], c.value, c.unit, t.value, t.unit)][:1]
+                      and (t := truth_then(c.recorded_at)) is not None and matches(key[1], c.value, c.unit, t.value, t.unit)][:1]
         resolved, by = max(closes) if closes else (None, None)
         if (resolved or at) - since < timedelta(minutes=GRACE_MIN):
             continue                                    # known in time (or not late yet): no risk

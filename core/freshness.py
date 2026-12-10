@@ -26,8 +26,8 @@ from datetime import datetime, timedelta
 from functools import lru_cache
 from pathlib import Path
 
+from core import values
 from core.schema import Assertion, Certainty, Claim, ClaimKind, Freshness, SourceClass
-from core.values import same_value
 
 CONFIG = Path(__file__).resolve().parent.parent / "config" / "freshness.json"
 
@@ -75,7 +75,7 @@ def freshness(
     ]
 
     def differs(c: Claim) -> bool:
-        return not same_value(claim.attribute, claim.value, claim.unit, c.value, c.unit)
+        return values.differs(claim.attribute, claim.value, claim.unit, c.value, c.unit)
 
     after = [c for c in others if c.recorded_at > claim.recorded_at]
     same_minute = [c for c in others if c.recorded_at == claim.recorded_at]

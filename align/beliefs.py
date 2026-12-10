@@ -25,7 +25,7 @@ from core.conflict import _picture_claims, _strong
 from core.context import Context
 from core.parties import canonical_cell
 from core.schema import Belief, Channel, Claim, ClaimKind, Level, SourceClass
-from core.values import same_value
+from core.values import comparable, differs, matches
 
 MAX_FACTS = 8
 
@@ -34,13 +34,13 @@ def critical_facts(ctx: Context, at: datetime) -> list[tuple[str, str, Claim]]:
     """(asset, attribute, first confirmed claim of the current value) for facts whose value changed, newest first."""
     history: dict[tuple[str, str], list[Claim]] = {}
     for c in _picture_claims(ctx, at):
-        if _strong(c) and c.asset_id is not None:
+        if _strong(c) and c.asset_id is not None and comparable(c.attribute, c.value, c.unit):
             history.setdefault((c.asset_id, c.attribute), []).append(c)
     out = []
     for (asset, attr), cs in history.items():
         values = []
         for c in cs:
-            if not values or not same_value(attr, values[-1].value, values[-1].unit, c.value, c.unit):
+            if not values or differs(attr, values[-1].value, values[-1].unit, c.value, c.unit):
                 values.append(c)
         if len(values) >= 2:
             out.append((values[-1].recorded_at, asset, attr, values[-1]))   # who changed it to the current value
@@ -59,7 +59,7 @@ def beliefs(ctx: Context, at: datetime, grid: Grid | None = None) -> list[Belief
     for asset, attr, truth in critical_facts(ctx, at):
         needed = needed_cells(truth, grid) | {ctx.sender_cell(truth)}
         heard: dict[str, list[tuple[Claim, bool]]] = {}                 # cell -> [(claim, said by the cell?)]
-        for c in (x for x in known if (x.asset_id, x.attribute) == (asset, attr)):
+        for c in (x for x in known if (x.asset_id, x.attribute) == (asset, attr) and comparable(attr, x.value, x.unit)):
             said_by = ctx.sender_cell(c)
             if _team(ctx, said_by, c.message_id):
                 heard.setdefault(said_by, []).append((c, True))
@@ -74,7 +74,7 @@ def beliefs(ctx: Context, at: datetime, grid: Grid | None = None) -> list[Belief
             # a weaker word heard later (unconfirmed, a rumour) does not replace a confirmed value the cell knows
             strong = [(c, s) for c, s in rows if _strong(c) or s]
             last, _ = (strong or rows)[-1]
-            same = [(c, s) for c, s in rows if same_value(attr, c.value, c.unit, last.value, last.unit)]
+            same = [(c, s) for c, s in rows if matches(attr, c.value, c.unit, last.value, last.unit)]
             m = ctx.messages[last.message_id]
             if any(s for _, s in same):
                 level = Level.confirmed
@@ -88,6 +88,6 @@ def beliefs(ctx: Context, at: datetime, grid: Grid | None = None) -> list[Belief
             out.append(Belief(
                 cell=cell, asset_id=asset, attribute=attr, value=last.value, level=level,
                 evidence_message_ids=list(dict.fromkeys(c.message_id for c, _ in same[-2:])), as_of=last.recorded_at,
-                current=same_value(attr, last.value, last.unit, truth.value, truth.unit), needs_to_know=cell in needed,
+                current=matches(attr, last.value, last.unit, truth.value, truth.unit), needs_to_know=cell in needed,
             ))
     return out

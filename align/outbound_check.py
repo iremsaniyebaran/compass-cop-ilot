@@ -35,7 +35,7 @@ from core.schema import (
     Severity,
     SourceClass,
 )
-from core.values import same_value
+from core.values import differs, matches
 
 OUTSIDE = (SourceClass.authority, SourceClass.partner, SourceClass.world, SourceClass.public)
 PUBLISHED = (Channel.press, Channel.social)
@@ -57,7 +57,7 @@ def _party(ctx: Context, c: Claim) -> str:
 def _held(ctx: Context, c: Claim) -> bool:
     """The value was the confirmed picture at some moment up to the claim (then it is out of date, not wrong)."""
     return any(_strong(p) and (p.asset_id, p.attribute) == (c.asset_id, c.attribute)
-               and same_value(c.attribute, p.value, p.unit, c.value, c.unit)
+               and matches(c.attribute, p.value, p.unit, c.value, c.unit)
                for p in _picture_claims(ctx, c.recorded_at))
 
 
@@ -65,11 +65,11 @@ def _resolved_at(ctx: Context, c: Claim, party: str, truth: Claim, at: datetime)
     for later in ctx.known(at):
         if later.recorded_at <= c.recorded_at or (later.asset_id, later.attribute) != (c.asset_id, c.attribute):
             continue
-        if _party(ctx, later) == party and not same_value(c.attribute, later.value, later.unit, c.value, c.unit):
+        if _party(ctx, later) == party and differs(c.attribute, later.value, later.unit, c.value, c.unit):
             return later.recorded_at                      # the party now says something else
         m = ctx.messages[later.message_id]
         if (m.source_class is SourceClass.elia and party in ctx.recipient_cells(m.id)
-                and same_value(c.attribute, later.value, later.unit, truth.value, truth.unit)):
+                and matches(c.attribute, later.value, later.unit, truth.value, truth.unit)):
             return later.recorded_at                      # Elia told the party the confirmed value
     return None
 
@@ -82,7 +82,7 @@ def external_mismatches(ctx: Context, at: datetime) -> list[ExternalMismatch]:
                 or c.assertion is not Assertion.explicit or c.certainty is not Certainty.high):
             continue
         truth = _truth(ctx, c.recorded_at).get((c.asset_id, c.attribute))
-        if truth is None or same_value(c.attribute, c.value, c.unit, truth.value, truth.unit) or _held(ctx, c):
+        if truth is None or not differs(c.attribute, c.value, c.unit, truth.value, truth.unit) or _held(ctx, c):
             continue
         party = _party(ctx, c)
         out.append(ExternalMismatch(
@@ -105,8 +105,8 @@ def updates_needed(ctx: Context, at: datetime) -> list[UpdateNeeded]:
         then, current = _truth(ctx, c.recorded_at).get(key), now.get(key)
         if then is None or current is None:
             continue
-        right_then = same_value(c.attribute, c.value, c.unit, then.value, then.unit)
-        if right_then and not same_value(c.attribute, c.value, c.unit, current.value, current.unit):
+        right_then = matches(c.attribute, c.value, c.unit, then.value, then.unit)
+        if right_then and differs(c.attribute, c.value, c.unit, current.value, current.unit):
             out.append(UpdateNeeded(c.message_id, c, current))
     return out
 
