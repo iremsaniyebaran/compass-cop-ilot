@@ -13,6 +13,7 @@ services:
       COPILOT_EXTRACT: ${COPILOT_EXTRACT:-0}          # 1 = call the model for uncached messages
       COPILOT_MODEL: ${COPILOT_MODEL:-claude-haiku-5-5}
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}      # only needed with COPILOT_EXTRACT=1 or live messages
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}            # instead of the above when COPILOT_MODEL=gemini-...
     volumes:
       - ${DATASET_DIR:-./data/1_dataset_for_teams}:/app/data/1_dataset_for_teams:ro
       - ./cache:/app/cache
