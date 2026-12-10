@@ -9,6 +9,8 @@ the request body: a browser can no longer claim to be crisis management by sendi
   only: sessions then end when the API restarts (the web app signs in again from the saved role).
 - Optional COPILOT_ADMIN_PIN: if set, a crisis-management (level 3) session needs it. Unset = the demo's
   "no login" decision (activeContext.md), but the role is still checked and signed by the server.
+- COPILOT_AUTH=oidc (docs/security.md -> S1.1): the role comes from the organisation's identity provider
+  (api/oidc.py), "Who are you?" can no longer pick one, and a token made by the demo sign-in is refused.
 """
 
 from __future__ import annotations
@@ -73,16 +75,24 @@ def check_role(name: str, cell: str, level: int) -> None:
     raise SessionError("bad_role", "This role and cell don't go together. Pick your role again.")
 
 
-def issue(name: str, cell: str, level: int, pin: str | None = None, now: float | None = None) -> str:
+def mode() -> str:
+    """'demo' (pick a role on "Who are you?") or 'oidc' (the organisation's sign-in, S1.1)."""
+    return "oidc" if (os.environ.get("COPILOT_AUTH") or "").strip().lower() == "oidc" else "demo"
+
+
+def issue(name: str, cell: str, level: int, pin: str | None = None, now: float | None = None,
+          via: str = "demo") -> str:
+    """A signed session token. `via`: 'demo' checks the optional admin PIN; 'oidc' is called by api/oidc.py
+    after the identity provider vouched for the person, so no PIN."""
     check_role(name, cell, level)
     want = os.environ.get("COPILOT_ADMIN_PIN") or ""
-    if level == RoleLevel.admin and want:
+    if via == "demo" and level == RoleLevel.admin and want:
         if not pin:
             raise SessionError("pin_required", "Enter the crisis management PIN.")
         if not hmac.compare_digest(pin.encode("utf-8"), want.encode("utf-8")):
             raise SessionError("bad_pin", "That PIN is not right.")
     body = {"name": name.strip(), "cell": cell.strip(), "level": int(level), "sid": secrets.token_hex(4),
-            "exp": int((now or time.time()) + TTL_S)}
+            "exp": int((now or time.time()) + TTL_S), "via": via}
     payload = json.dumps(body, separators=(",", ":"), sort_keys=True).encode("utf-8")
     return f"{_b64(payload)}.{_sign(payload)}"
 
@@ -102,4 +112,6 @@ def read(token: str | None, now: float | None = None) -> Session:
     body = json.loads(payload)
     if body["exp"] < (now or time.time()):
         raise ended
+    if mode() == "oidc" and body.get("via") != "oidc":
+        raise ended                       # a demo token is no good once the organisation's sign-in is on
     return Session(Actor(body["name"], body["cell"], RoleLevel(body["level"])), body["sid"])

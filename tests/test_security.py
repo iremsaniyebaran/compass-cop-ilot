@@ -65,6 +65,7 @@ def test_actor_in_the_body_is_ignored(client):  # noqa: F811
     draft = _late_draft(client)
     action = {"scenario": "S1", "kind": "approve_draft", "target_id": draft, "at": AT, "payload": {},
               "actor": {"name": "Admin", "cell": "Main crisis room", "level": 3}}       # a forged claim
+    client.cookies.clear()
     no_session = client.post("/api/actions", json=action)
     assert no_session.status_code == 401 and no_session.json()["error"] == "no_session"
     login(client, "Field op", "Field North", 1)
@@ -79,7 +80,7 @@ def test_session_endpoint(client, monkeypatch):  # noqa: F811
     assert r.status_code == 403 and r.json()["error"] == "bad_role"
     r = login(client, "Ana", "CCNO", 2)
     cookie = r.headers["set-cookie"].lower()
-    assert "httponly" in cookie and "samesite=strict" in cookie and "path=/api" in cookie
+    assert "httponly" in cookie and "samesite=strict" in cookie and "path=/;" in cookie
     assert client.get("/api/session").json() == {"name": "Ana", "cell": "CCNO", "level": 2}
     monkeypatch.setenv("COPILOT_ADMIN_PIN", "4821")
     r = client.post("/api/session", json={"name": "Admin", "cell": "Main crisis room", "level": 3})
@@ -99,6 +100,7 @@ def live(client, cell, text="380.901 earthed.", sender="Someone"):  # noqa: F811
 
 
 def test_live_message_needs_a_cell_session_and_cannot_borrow_a_cell(client):  # noqa: F811
+    client.cookies.clear()
     assert live(client, "CCNO").status_code == 401
     login(client, "Field op", "Field North", 1)
     assert live(client, "CCNO").status_code == 403                    # field teams report through checkpoints

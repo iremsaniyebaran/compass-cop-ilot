@@ -15,7 +15,7 @@ from core.assets import Grid
 from core.conflict import conflicts, outbound_contradictions, picture, stale
 from core.context import Context
 from core.parties import canonical_cell
-from core.schema import Alert, AssetState, Claim, Severity, SourceClass
+from core.schema import Alert, AssetState, Channel, Claim, Severity, SourceClass
 from core.score import authority, customer_cells
 
 AUTHORITY_REASON = "+2 said by"
@@ -122,9 +122,12 @@ def build(ctx: Context, at: datetime, grid: Grid | None = None) -> list[Alert]:
             # an Elia cell that only heard the old value, took no decision on it and is not on the fact's
             # notify list does not need a card (rule 27): no alert flood when a channel-wide post changes
             continue
+        # a typed-in message nobody could vouch for is a weak report: it may warn, never in red (S1.4, rule 4)
+        unverified = (said_in_public is not None and said_in_public.channel is Channel.live
+                      and said_in_public.source_class is None)
         add(Alert(
             id=f"stale_team:{s.asset_id}:{s.attribute}:{s.cell}", kind="stale_team",
-            severity=Severity.amber if s.inferred else Severity.red,
+            severity=Severity.amber if s.inferred or unverified else Severity.red,
             title=f"{s.cell} is working with old information", what_changed=what,
             decision_at_risk=risk,
             who_should_act=by, evidence_message_ids=evidence,

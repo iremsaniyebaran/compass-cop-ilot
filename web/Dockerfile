@@ -1,14 +1,15 @@
 # COP-ilot web app (feature 21): build with Vite, serve the static files with nginx.
 # nginx also forwards /api and /ws to the API container, so the browser talks to one origin (no CORS needed).
 # TLS 1.3 with the hybrid post-quantum key exchange X25519MLKEM768 (docs/security.md S0.3).
-FROM node:24-alpine AS build
+FROM node:24-alpine@sha256:0b019592717d952c939500c73f855a8441f7b6d0b9ad4b4cdcaf086c7de477c4 AS build
 WORKDIR /web
 COPY package.json package-lock.json ./
 RUN npm ci --no-audit --no-fund
 COPY . .
 RUN npm run build
 
-FROM nginx:1.29-alpine
+# images pinned by digest (docs/security.md S1.5); Dependabot proposes updates
+FROM nginx:1.29-alpine@sha256:5616878291a2eed594aee8db4dade5878cf7edcb475e59193904b198d9b830de
 # X25519MLKEM768 needs OpenSSL >= 3.5: stop the build here rather than serve without it.
 RUN apk add --no-cache openssl \
  && v="$(openssl version | awk '{print $2}')" && echo "OpenSSL $v" \

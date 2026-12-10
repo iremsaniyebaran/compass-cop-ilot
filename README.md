@@ -46,8 +46,9 @@ TLS 1.3 with the hybrid post-quantum key exchange X25519MLKEM768. Put a certific
 
 The API container builds the ledger for `COPILOT_SCENARIOS` (default `S1`) from the mounted dataset and the
 extraction cache, then serves the API; the web container serves the app and forwards `/api` and `/ws`. Nothing
-calls the model unless `COPILOT_EXTRACT=1`. Details, data handling and the replaceable model layer:
-[`docs/on-prem.md`](docs/on-prem.md).
+calls the model unless `COPILOT_EXTRACT=1`; the API container has no route to the internet unless you add
+`-f docker-compose.online.yml` (model calls, organisation sign-in). Details, data handling, backups and the
+replaceable model layer: [`docs/on-prem.md`](docs/on-prem.md).
 
 ## Blind run of S2 and S3 (feature 20, once)
 
@@ -142,6 +143,8 @@ Write `ingest/<channel>.py` with a `read(path, scenario, root) -> list[Message]`
 | Who knows what (3 colours, 5 levels) · fewest messages (greedy set cover) (features 18, 19) | ✅ |
 | Installable app (PWA), offline last picture (feature 15) | ✅ (phone install to be tried) |
 | On-prem note, Docker Compose (feature 21) | ✅ |
+| Security phase 0: signed sessions, verified live input, hash-chained ledger, TLS 1.3 with ML-KEM, hardened containers | ✅ (Docker to be tried) |
+| Security phase 1: organisation sign-in (OIDC + MFA, optional), who reads what, model egress control, prompt-injection test set, supply chain (locks, audit, SBOM), security log, encrypted backups | ✅ code + tests (real tenant and pen test at Elia) |
 | S2 + S3 blind run (feature 20) | ⬜ (needs model access) |
 
 All data in this project is synthetic. The Elia dataset is not included in this repository.

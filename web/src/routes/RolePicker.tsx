@@ -1,14 +1,29 @@
 // "Who are you?" / (feature 15, productContext.md -> Who are you?). No login: the role lives in this browser,
 // but the server checks it and signs it into an HttpOnly cookie (docs/security.md S0.1). If COPILOT_ADMIN_PIN is
 // set, crisis management also needs the PIN. With the API down the role is kept for offline viewing only.
+// With the organisation sign-in on (COPILOT_AUTH=oidc, docs/security.md S1.1) nobody picks a role: one button
+// goes to the identity provider, and the role comes back from the server.
 import { useEffect, useState } from 'react'
-import { Link, useNavigate } from 'react-router'
-import { ApiError, signIn } from '../api/client.ts'
+import { Link, useNavigate, useSearchParams } from 'react-router'
+import { ApiError, authMode, currentSession, signIn } from '../api/client.ts'
 import { CELLS, FIELD_TEAMS, home, readRole, saveRole } from '../api/session.ts'
 import type { Role } from '../api/types.ts'
 import StatusDot from '../components/StatusDot.tsx'
 import '../styles/wall.css'
 import '../styles/roles.css'
+
+const NEXT = 'copilot.next'
+const SIGNIN_ERRORS: Record<string, string> = {
+  oidc_no_mfa: 'Sign in again with multi-factor authentication.',
+  oidc_no_role: 'Your account has no COP-ilot role. Ask crisis management.',
+  oidc_state: 'This sign-in link expired. Start the sign-in again.',
+  oidc_not_configured: 'Sign-in is not set up on this server. Ask the administrator.',
+}
+
+/** Where to go after "Who are you?": a path on this site only (no //host, no scheme). */
+function safeNext(raw: string | null): string | null {
+  return raw && raw.startsWith('/') && !raw.startsWith('//') && !raw.startsWith('/\\') ? raw : null
+}
 
 const LEVELS: { level: Role['level']; title: string; sub: string }[] = [
   { level: 3, title: 'Crisis management', sub: 'Whole picture, approve outgoing messages' },
@@ -18,6 +33,9 @@ const LEVELS: { level: Role['level']; title: string; sub: string }[] = [
 
 export default function RolePicker() {
   const navigate = useNavigate()
+  const [params] = useSearchParams()
+  const next = safeNext(params.get('next'))
+  const signin = params.get('signin')
   const current = readRole()
   const [level, setLevel] = useState<Role['level'] | null>(current?.level ?? null)
   const [cell, setCell] = useState(current?.level === 2 ? current.cell : '')
@@ -29,13 +47,40 @@ export default function RolePicker() {
   const [pinNeeded, setPinNeeded] = useState(false)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const [mode, setMode] = useState<'demo' | 'oidc'>('demo')
 
   useEffect(() => {
     fetch('/api/health').then(
       (r) => setApi(r.ok ? 'ok' : 'down'),
       () => setApi('down'),
     )
+    authMode().then(
+      (m) => setMode(m.mode),
+      () => undefined,
+    )
   }, [])
+
+  // back from the organisation sign-in: the server has signed the role from the person's groups
+  useEffect(() => {
+    if (signin !== 'ok') return
+    currentSession().then(
+      (role) => {
+        saveRole(role)
+        const after = safeNext(sessionStorage.getItem(NEXT))
+        sessionStorage.removeItem(NEXT)
+        navigate(after ?? home(role), { replace: true })
+      },
+      (e: Error) => setError(e.message),
+    )
+  }, [signin, navigate])
+
+  const signinError = signin && signin !== 'ok' ? (SIGNIN_ERRORS[signin] ?? 'The sign-in did not work. Try again.') : ''
+  const shown = error || signinError
+
+  const organisationSignIn = () => {
+    if (next) sessionStorage.setItem(NEXT, next)
+    window.location.assign('/api/auth/login')
+  }
 
   const where = level === 3 ? 'Main crisis room' : level === 2 ? cell : team
   const ready = level !== null && where && name.trim() && !busy
@@ -60,7 +105,24 @@ export default function RolePicker() {
     }
     setBusy(false)
     saveRole(role)
-    navigate(home(role))
+    navigate(next ?? home(role))
+  }
+
+  if (mode === 'oidc') {
+    return (
+      <main className="roles">
+        <h1 className="roles-title">Who are you?</h1>
+        <p className="dim">Sign in with your organisation account. Your role comes from your groups.</p>
+        {shown && (
+          <p className="roles-error" role="alert">
+            {shown}
+          </p>
+        )}
+        <button type="button" className="btn primary roles-go" onClick={organisationSignIn}>
+          Sign in
+        </button>
+      </main>
+    )
   }
 
   return (

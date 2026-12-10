@@ -17,7 +17,7 @@ class FakeGemini:
     def _generate(self, model, contents, config):
         self.calls += 1
         self.configs.append(config)
-        answer = self.answers[json.loads(contents)["text"]]
+        answer = self.answers[json.loads(contents[contents.index("{"):])["text"]]
         usage = SimpleNamespace(prompt_token_count=2900, candidates_token_count=120, thoughts_token_count=0,
                                 cached_content_token_count=0)
         if answer == "blocked":

@@ -32,3 +32,8 @@ Thumbs.db
 certs/
 *.pem
 *.key
+backups/
+*.cpb
+
+# organisation sign-in role map (group ids of the real tenant; example: config/oidc_roles.example.json)
+config/oidc_roles.json

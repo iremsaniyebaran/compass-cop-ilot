@@ -39,7 +39,39 @@ per start), `COPILOT_ADMIN_PIN` (crisis management PIN; empty = none, as in the 
   uid 10001: `mkdir -p runs cache && sudo chown -R 10001 runs cache`.
 - **Headers and limits.** Content-Security-Policy (only this origin plus the optional basemap), no framing,
   no referrer, rate limits on sign-in, approvals and live messages.
+- **Who reads what.** Every endpoint except the health check needs a session, the replay stream included. A field
+  team sees its own region only, and phone numbers and e-mail addresses are masked for it.
+- **Organisation sign-in (optional).** `COPILOT_AUTH=oidc` switches "Who are you?" to Microsoft Entra ID (or any
+  OpenID provider): authorization code + PKCE, signed ID token checked against the provider's keys, multi-factor
+  sign-in required, role from group membership (`config/oidc_roles.json`, see the example file), break-glass
+  accounts raise a security alert. Settings: `.env.example`.
+- **Security log.** `runs/security.jsonl`: refused and missing sessions, forbidden actions, sign-ins, break-glass
+  use, model refusals, blocked model calls, a broken chain, backups. No names or message text.
+- **Backups.** `python -m core.backup keygen` once (key into `.env` as `COPILOT_BACKUP_KEY`), then
+  `python -m core.backup create`: the ledgers, findings and the extraction cache, AES-256-GCM encrypted.
+  `python -m core.backup restore backups/<file>.cpb --to <empty folder>` checks every file and every hash chain
+  before it writes anything; then move `runs/` and `cache/` into place and start the API, also on another machine
+  with no internet.
 - Full threat model and roadmap: `docs/security.md`.
+
+### Data flow and the way out
+
+```
+ crisis-room exports (read-only mount) ──► API container ──► ledger, cache (runs/, cache/ on the host)
+                                             │   ▲
+          browser ◄── https (TLS 1.3, ML-KEM) ── nginx ──► API (internal network "backend", no route out)
+                                             │
+   only with docker-compose.online.yml:      ▼
+   model endpoint (https, host on COPILOT_MODEL_HOSTS)   identity provider (COPILOT_AUTH=oidc)
+   message text with phone numbers and e-mail addresses replaced by tokens
+```
+
+By default the API container has **no route to the internet** (`internal: true` network): offline replay from the
+cache needs none, so nothing can leave whatever the code does. A model call or the organisation sign-in needs a way
+out, opened on purpose with `docker compose -f docker-compose.yml -f docker-compose.online.yml up --build`. Even then
+the API calls only https hosts on `COPILOT_MODEL_HOSTS` (anything else is refused and logged), and contact details
+are replaced by tokens before a message leaves and put back in the answer. In production, Elia's egress proxy or
+firewall should allow only the model endpoint and the identity provider.
 
 ## Data stays at Elia
 

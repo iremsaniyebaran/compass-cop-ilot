@@ -33,8 +33,15 @@ async function call<T>(path: string, init?: RequestInit): Promise<T> {
 export const signIn = (role: Role, pin?: string) =>
   call<Role>('/api/session', post({ ...role, ...(pin ? { pin } : {}) }))
 
-/** A write needs the signed session. If it ended (API restart), sign in again once with the saved role;
- *  a crisis-management role behind a PIN is not re-signed silently: the person picks the role again. */
+/** The role the server signed (after the organisation sign-in, S1.1); 401 without a session. */
+export const currentSession = () => call<Role>('/api/session')
+
+/** 'demo': pick a role. 'oidc': the organisation's sign-in at /api/auth/login (docs/security.md S1.1). */
+export const authMode = () => call<{ mode: 'demo' | 'oidc' }>('/api/auth/mode')
+
+/** Every read and write needs the signed session (S1.2). If it ended (API restart), sign in again once with the
+ *  saved role; a crisis-management role behind a PIN, or the organisation sign-in, is not re-signed silently:
+ *  the person signs in again. */
 async function withSession<T>(write: () => Promise<T>, role: Role | null): Promise<T> {
   try {
     return await write()
@@ -49,6 +56,8 @@ function post(body: unknown): RequestInit {
   return { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }
 }
 
+const read = <T,>(path: string) => withSession(() => call<T>(path), readRole())
+
 /** Message ids carry '#' and '/' (S1/teams/General#34): encode each part, keep the slashes. */
 const messagePath = (id: string) => `/api/messages/${id.split('/').map(encodeURIComponent).join('/')}`
 
@@ -56,7 +65,7 @@ export const apiSource: DataSource = {
   async scenarios() {
     // offline (feature 15): the scenario list this device saw last, so the last picture can still open
     try {
-      const list = await call<ScenarioInfo[]>('/api/scenarios')
+      const list = await read<ScenarioInfo[]>('/api/scenarios')
       localStorage.setItem('copilot.scenarios', JSON.stringify(list))
       return list
     } catch (e) {
@@ -66,38 +75,60 @@ export const apiSource: DataSource = {
     }
   },
   snapshot: (scenario, at) =>
-    call<Snapshot>(`/api/snapshot?${new URLSearchParams({ scenario, ...(at ? { at } : {}) })}`),
-  message: (id) => call<Message>(messagePath(id)),
-  geo: (scenario) => call<GeoJson>(`/api/geo?${new URLSearchParams({ scenario })}`),
-  grid: () => call<GeoJson>('/api/grid'),
+    read<Snapshot>(`/api/snapshot?${new URLSearchParams({ scenario, ...(at ? { at } : {}) })}`),
+  message: (id) => read<Message>(messagePath(id)),
+  geo: (scenario) => read<GeoJson>(`/api/geo?${new URLSearchParams({ scenario })}`),
+  grid: () => read<GeoJson>('/api/grid'),
   async act(scenario: string, kind: DraftAction, draft: Draft, role: Role, at: string, text?: string) {
     await withSession(() => call('/api/actions', post({ scenario, kind, target_id: draft.id, payload: text ? { text } : {}, at })), role)
   },
   async incidentAction(scenario, kind, target, role, at, payload) {
     await withSession(() => call('/api/actions', post({ scenario, kind, target_id: target, payload: payload ?? {}, at })), role)
   },
-  checkpointTypes: () => call<CheckpointType[]>('/api/checkpoints'),
+  checkpointTypes: () => read<CheckpointType[]>('/api/checkpoints'),
   replay(scenario, from, speed, onSnapshot, onEnd) {
     const proto = location.protocol === 'https:' ? 'wss' : 'ws'
     const q = new URLSearchParams({ scenario, speed: String(speed), from })
-    const ws = new WebSocket(`${proto}://${location.host}/ws/replay?${q}`)
+    let ws: WebSocket
     let stopped = false
-    ws.onmessage = (ev) => {
-      const data = JSON.parse(String(ev.data))
-      if (data && typeof data.error === 'string') onEnd(data.message ?? OFFLINE)
-      else onSnapshot(data as Snapshot)
+    let renewing = false
+    // the session cookie goes with the WebSocket too (S1.2); if it ended, sign in again once and reconnect
+    const open = (retry: boolean) => {
+      const sock = new WebSocket(`${proto}://${location.host}/ws/replay?${q}`)
+      ws = sock
+      const live = () => sock === ws && !stopped
+      sock.onmessage = (ev) => {
+        const data = JSON.parse(String(ev.data))
+        if (data && typeof data.error === 'string') {
+          const role = readRole()
+          if (data.error === 'no_session' && retry && role) {
+            renewing = true
+            signIn(role).then(
+              () => {
+                renewing = false
+                if (!stopped) open(false)
+              },
+              () => {
+                renewing = false
+                if (!stopped) onEnd(data.message ?? OFFLINE)
+              },
+            )
+          } else onEnd(data.message ?? OFFLINE)
+        } else onSnapshot(data as Snapshot)
+      }
+      sock.onerror = () => live() && !renewing && onEnd(OFFLINE)
+      sock.onclose = () => live() && !renewing && onEnd()
     }
-    ws.onerror = () => !stopped && onEnd(OFFLINE)
-    ws.onclose = () => !stopped && onEnd()
+    open(true)
     return () => {
       stopped = true
       ws.close()
     }
   },
-  scorecard: () => call<Scorecard>('/api/scorecard'),
-  align: (scenario, at) => call<AlignPlan>(`/api/align?${new URLSearchParams({ scenario, ...(at ? { at } : {}) })}`),
+  scorecard: () => read<Scorecard>('/api/scorecard'),
+  align: (scenario, at) => read<AlignPlan>(`/api/align?${new URLSearchParams({ scenario, ...(at ? { at } : {}) })}`),
   catchup: (scenario, at) =>
-    call<CatchUp>(`/api/catchup?${new URLSearchParams({ scenario, ...(at ? { at } : {}) })}`),
+    read<CatchUp>(`/api/catchup?${new URLSearchParams({ scenario, ...(at ? { at } : {}) })}`),
   live: (scenario: string, msg: LiveMessage) =>
     withSession(() => call<Message>('/api/messages/live', post({ scenario, ...msg })), readRole()),
 }
