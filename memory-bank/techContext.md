@@ -47,6 +47,9 @@
 | `COPILOT_MODEL` | sunucu | varsayılan `claude-haiku-5-5` (maliyet kararı, 2026-12-09; Opus 5.5 S1–S3 ~37 $, Haiku ~1 $, kaba tahmin). Haiku 5.5'te sunucu taraflı ret yedeği yok, kod kendiliğinden kapatır. |
 | `COPILOT_DATA_DIR` | sunucu | varsayılan `data/1_dataset_for_teams` |
 | `COPILOT_EFFORT` | sunucu | çıkarım için `low` (S1'de ölçmeden yükseltme) |
+| `COPILOT_SESSION_SECRET` | sunucu, isteğe bağlı | oturum imzası (HMAC-SHA256); boşsa her açılışta rastgele (yeniden başlatınca web kayıtlı rolle sessizce yeniden oturum açar). `docs/security.md` S0.1 |
+| `COPILOT_ADMIN_PIN` | sunucu, isteğe bağlı | kriz yönetimi (seviye 3) PIN'i; boş = PIN yok (demo, "giriş yok" kararı) |
+| `COPILOT_HTTPS_PORT` | docker compose | varsayılan `8443`; `COPILOT_PORT` (8080) buraya yönlendirir. Sertifika `certs/tls.crt` + `tls.key` (gitignore), yoksa nginx kendinden imzalı üretir |
 Web tarafında env yok; API adresi Vite proxy ile.
 
 ## Komutlar

@@ -4,15 +4,15 @@ ledger); the incident shows who did it and when, replay-safe. Owners are always 
 import sqlite3
 
 from core.ledger import Ledger
-from tests.test_obligations_api import client  # noqa: F401  (fixture)
+from tests.test_obligations_api import client, login  # noqa: F401  (fixture)
 
 AT = "2027-01-19T17:30:00+01:00"
 INC = "line_down_on_road:380.901"
 
 
 def act(api, kind, target, cell="Field North", level=1, payload=None, at=AT):
+    login(api, "Ana", cell, level)
     return api.post("/api/actions", json={"scenario": "S1", "kind": kind, "target_id": target, "at": at,
-                                             "actor": {"name": "Ana", "cell": cell, "level": level},
                                              "payload": payload or {}})
 
 

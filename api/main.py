@@ -13,7 +13,7 @@ import json
 from datetime import datetime, timedelta
 from typing import Annotated, Literal
 
-from fastapi import Depends, FastAPI, Query, Request, WebSocket, WebSocketDisconnect
+from fastapi import Cookie, Depends, FastAPI, Query, Request, Response, WebSocket, WebSocketDisconnect
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
@@ -21,6 +21,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
 from align.approvals import Actor, act_on_draft
+from api import auth
 from api.service import NotReady, Service, scenarios
 from core.checkpoints import can_confirm, library
 from core.parties import field_region
@@ -63,6 +64,19 @@ async def _api_error(_: Request, e: ApiError) -> JSONResponse:
 async def _not_ready(_: Request, e: NotReady) -> JSONResponse:
     s = str(e)
     return _error(404, "scenario_not_ready", f"Scenario {s} isn't prepared yet. Run: python -m core.pipeline {s}")
+
+
+@app.exception_handler(auth.SessionError)
+async def _session(_: Request, e: auth.SessionError) -> JSONResponse:
+    return _error(403 if e.code == "bad_role" else 401, e.code, e.message)
+
+
+def current_session(copilot_session: Annotated[str | None, Cookie()] = None) -> auth.Session:
+    """The signed session (docs/security.md -> S0.1). Writes take the actor from here, never from the body."""
+    return auth.read(copilot_session)
+
+
+Sess = Annotated[auth.Session, Depends(current_session)]
 
 
 @app.exception_handler(PermissionError)
@@ -148,6 +162,42 @@ def get_scorecard(svc: Svc) -> dict:
     return svc.scorecard()
 
 
+# ------------------------------------------------------------------ session (docs/security.md -> S0.1)
+
+
+class SessionIn(BaseModel):
+    name: str = Field(min_length=1, max_length=80)
+    cell: str = Field(min_length=1, max_length=40)
+    level: int = Field(ge=1, le=3)
+    pin: str | None = Field(default=None, max_length=32)
+
+
+def _secure(request: Request) -> bool:
+    """https directly or behind the nginx proxy (X-Forwarded-Proto): only then the cookie is Secure."""
+    return request.url.scheme == "https" or request.headers.get("x-forwarded-proto") == "https"
+
+
+@app.post("/api/session")
+def post_session(body: SessionIn, request: Request, response: Response) -> dict:
+    """'Who are you?': the server checks the role and signs it. The browser never sees the token (HttpOnly)."""
+    token = auth.issue(body.name, body.cell, body.level, body.pin)
+    response.set_cookie(auth.COOKIE, token, max_age=auth.TTL_S, httponly=True, samesite="strict",
+                        secure=_secure(request), path="/api")
+    return {"name": body.name.strip(), "cell": body.cell.strip(), "level": body.level}
+
+
+@app.get("/api/session")
+def get_session(session: Sess) -> dict:
+    a = session.actor
+    return {"name": a.name, "cell": a.cell, "level": int(a.level)}
+
+
+@app.delete("/api/session")
+def delete_session(response: Response) -> dict:
+    response.delete_cookie(auth.COOKIE, path="/api")
+    return {"ok": True}
+
+
 # ------------------------------------------------------------------ write (a person's decisions only)
 
 
@@ -161,8 +211,8 @@ class ActionIn(BaseModel):
     scenario: str
     kind: Literal["approve_draft", "edit_draft", "reject_draft", "confirm_step", "add_step", "approve_step",
                   "set_eta", "open_incident"]
-    target_id: str
-    actor: ActorIn
+    target_id: str = Field(max_length=200)
+    actor: ActorIn | None = None            # ignored: the actor comes from the signed session (S0.1)
     payload: dict = Field(default_factory=dict)
     at: datetime | None = None              # the replay moment the person saw (default: scenario end)
 
@@ -196,9 +246,11 @@ def _check_incident_action(body: ActionIn, actor: Actor, snap) -> None:
 
 
 @app.post("/api/actions")
-def post_action(body: ActionIn, svc: Svc) -> dict:
+def post_action(body: ActionIn, svc: Svc, session: Sess) -> dict:
     scenario = _known(body.scenario)
-    actor = Actor(body.actor.name, body.actor.cell, RoleLevel(body.actor.level))
+    actor = session.actor
+    if len(json.dumps(body.payload)) > 8000:
+        raise ApiError(422, "invalid", "Something in this request is invalid.")
     snap = svc.snapshot(scenario, body.at)
     with svc.ledger(scenario) as led:
         if body.kind.endswith("_draft"):
@@ -221,22 +273,41 @@ def post_action(body: ActionIn, svc: Svc) -> dict:
 
 class LiveIn(BaseModel):
     scenario: str
-    sender: str = Field(min_length=1)
-    text: str = Field(min_length=1)
-    sender_cell: str | None = None
+    sender: str = Field(min_length=1, max_length=80)
+    text: str = Field(min_length=1, max_length=4000)
+    sender_cell: str | None = Field(default=None, max_length=40)
     at: datetime | None = None
 
 
+def live_source(sender_cell: str | None, actor: Actor) -> tuple[str | None, SourceClass | None]:
+    """Who a live message counts as (docs/security.md -> S0.2). A person may type in their own cell's message;
+    crisis management (level 3) also logs what another Elia cell said on the phone. Anyone else naming a cell
+    gets an unverified message (no cell, no source class): it can raise a question but never confirm a value."""
+    if not sender_cell:
+        return None, None
+    cell = sender_cell.strip()
+    if cell not in auth.elia_cells():
+        return None, None
+    if cell == actor.cell or actor.level == RoleLevel.admin:
+        return cell, SourceClass.elia
+    return None, None
+
+
 @app.post("/api/messages/live", response_model=Message)
-def post_live(body: LiveIn, svc: Svc) -> Message:
-    """A message typed in during the demo. It is stored and read like any other; nothing is sent."""
+def post_live(body: LiveIn, svc: Svc, session: Sess) -> Message:
+    """A message typed in during the demo. It is stored and read like any other; nothing is sent.
+    Who typed it in (from the signed session) is kept next to the message."""
     scenario = _known(body.scenario)
+    actor = session.actor
+    if actor.level < RoleLevel.cell:
+        raise PermissionError("live")
+    cell, source = live_source(body.sender_cell, actor)
     data = svc.data(scenario)
     n = sum(1 for m in data.ctx.messages.values() if m.channel is Channel.live)
     sent_at = (body.at or data.end + timedelta(minutes=1)).astimezone(BRUSSELS)
     m = Message(id=f"{scenario}/live/{n}", scenario=scenario, channel=Channel.live, sent_at=sent_at,
-                sender=body.sender, sender_cell=body.sender_cell, source_class=SourceClass.elia
-                if body.sender_cell else None, text=body.text, source_file="live")
+                sender=body.sender.strip(), sender_cell=cell, source_class=source, text=body.text,
+                conversation=f"live, entered by {actor.name} ({actor.cell})", source_file="live")
     result = svc.extractor(data.grid).extract(m) if data.grid else None     # no API access: no claims, logged
     with svc.ledger(scenario) as led:
         led.add_messages([m])

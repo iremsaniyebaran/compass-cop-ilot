@@ -27,3 +27,8 @@ web/dist/
 .DS_Store
 Thumbs.db
 *.egg-info/
+
+# TLS certificates for docker compose (docs/security.md S0.3)
+certs/
+*.pem
+*.key

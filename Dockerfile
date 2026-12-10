@@ -18,10 +18,14 @@ COPY api ./api
 COPY config ./config
 COPY prompts ./prompts
 RUN pip install -e . \
-    && mkdir -p data cache runs
+    && mkdir -p data cache runs \
+    && useradd --system --no-create-home --uid 10001 copilot \
+    && chown copilot cache runs
 
 COPY deploy/start-api.sh /usr/local/bin/start-api
 RUN chmod +x /usr/local/bin/start-api
 
+# not root (docs/security.md S0.6). On Linux the mounted cache/ and runs/ must be writable for uid 10001.
+USER copilot
 EXPOSE 8000
 CMD ["start-api"]

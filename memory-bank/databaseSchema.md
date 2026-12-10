@@ -9,12 +9,14 @@ messages ─┬─< claims        (message_id)
           └─< questions     (message_id … ilk soran)
 approvals   insan eylemleri (taslak onayı, adım teyidi, adım ekleme/onaylama)
 heartbeats  kanal / cihaz sinyalleri
+chain       hash zinciri: yukarıdaki her satır için bir kayıt (docs/security.md S0.4)
 ```
 
 ## Şema kuralları
 - Zamanlar ISO 8601 metin, `+01:00` dahil; sıralama metin üzerinden doğru çalışır çünkü hepsi aynı ofsette (Ocak–Şubat, CET).
 - `json` sütunu Pydantic `model_dump_json()`; okuma `Model.model_validate_json()`.
 - Her tabloda UPDATE ve DELETE tetikleyiciyle reddedilir.
+- **Hash zinciri (2026-12-10, güvenlik S0.4):** `Ledger` her yazdığı satır için `chain`'e bir kayıt ekler: `row_hash = SHA-256(json([tablo, *satır]))`, `link = SHA-256(önceki link + row_hash)`. Satır anahtarı birincil anahtar (rowid değil; VACUUM değiştirebilir). Zincirden önce yapılmış bir ledger açılınca var olan satırlar bir kez mühürlenir. `python -m core.ledger verify <dosya>` değişen, silinen ya da zincir dışı eklenen satırı bulur (çıkış kodu 1). Sınır: dosyayı yeniden yazabilen yepyeni bir zincir de kurabilir; zincir başını dışarıda saklamak Faz 2 (S2.2).
 
 ## Migration (tam SQL, `core/ledger.py` bunu çalıştırır)
 ```sql
@@ -88,6 +90,18 @@ CREATE TRIGGER IF NOT EXISTS approvals_no_update BEFORE UPDATE ON approvals BEGI
 CREATE TRIGGER IF NOT EXISTS approvals_no_delete BEFORE DELETE ON approvals BEGIN SELECT RAISE(ABORT, 'append-only'); END;
 CREATE TRIGGER IF NOT EXISTS heartbeats_no_update BEFORE UPDATE ON heartbeats BEGIN SELECT RAISE(ABORT, 'append-only'); END;
 CREATE TRIGGER IF NOT EXISTS heartbeats_no_delete BEFORE DELETE ON heartbeats BEGIN SELECT RAISE(ABORT, 'append-only'); END;
+
+-- hash chain (docs/security.md S0.4)
+CREATE TABLE IF NOT EXISTS chain (
+  seq         INTEGER PRIMARY KEY AUTOINCREMENT,
+  tbl         TEXT NOT NULL,
+  row_key     TEXT NOT NULL,
+  row_hash    TEXT NOT NULL,
+  link        TEXT NOT NULL,
+  UNIQUE (tbl, row_key)
+);
+CREATE TRIGGER IF NOT EXISTS chain_no_update     BEFORE UPDATE ON chain     BEGIN SELECT RAISE(ABORT, 'append-only'); END;
+CREATE TRIGGER IF NOT EXISTS chain_no_delete     BEFORE DELETE ON chain     BEGIN SELECT RAISE(ABORT, 'append-only'); END;
 ```
 Tekrarlı kayıt: `INSERT OR IGNORE` (aynı id ikinci kez yazılmaz; pipeline yeniden çalışınca güvenli). Yeniden kurmak için `runs/<S>/ledger.sqlite` dosyası silinir ve pipeline baştan çalışır (silme dosya seviyesinde, tabloda değil).
 
