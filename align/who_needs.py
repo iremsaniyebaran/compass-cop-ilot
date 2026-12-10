@@ -20,7 +20,7 @@ from core.checkpoints import library
 from core.context import Context
 from core.parties import canonical_cell, cells_for, party_kind
 from core.schema import Claim
-from core.values import same_value
+from core.values import matches
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -46,7 +46,7 @@ def knows(ctx: Context, cell: str, truth: Claim, since: datetime, at: datetime) 
     for c in ctx.known(at):
         if (c.asset_id, c.attribute) != (truth.asset_id, truth.attribute) or c.recorded_at < since:
             continue
-        if not same_value(c.attribute, c.value, c.unit, truth.value, truth.unit):
+        if not matches(c.attribute, c.value, c.unit, truth.value, truth.unit):
             continue
         if ctx.sender_cell(c) == cell or cell in ctx.recipient_cells(c.message_id):
             return True

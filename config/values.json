@@ -11,13 +11,54 @@
         "out", "out of service", "out_of_service", "tripped", "de-energised", "dead", "off",
         "uit", "uit dienst", "buiten dienst", "spanningsloos", "afgeschakeld",
         "hors service", "déclenché", "hors tension"
+      ],
+      "partial": [
+        "partial", "partially out", "partly out", "partially in service", "partly in service", "reduced",
+        "gedeeltelijk", "gedeeltelijk uit", "partiellement", "partiellement hors service"
       ]
     },
     "earthed": {
       "yes": ["yes", "true", "earthed", "grounded", "geaard", "mis à la terre", "mise à la terre", "à la terre"],
       "no": ["no", "false", "not earthed", "not yet earthed", "niet geaard", "nog niet geaard", "pas mis à la terre"]
+    },
+    "load_shedding": {
+      "activated": [
+        "activated", "active", "yes", "in progress", "tranche activated", "tranches activated", "geactiveerd",
+        "actief", "afschakeling actief", "activé", "délestage activé", "en cours"
+      ],
+      "prepared": [
+        "prepared", "prepared not activated", "prepared, not activated", "prepared_not_activated", "prepared only",
+        "ready", "standby", "on standby", "voorbereid", "alleen voorbereid", "préparé", "seulement préparé"
+      ],
+      "released": [
+        "released", "cancelled", "canceled", "lifted", "stood down", "vrijgegeven", "opgeheven", "levé", "annulé"
+      ],
+      "not_activated": [
+        "not activated", "not_activated", "none", "no", "niet geactiveerd", "geen", "non activé", "pas activé",
+        "aucun", "no load shedding", "geen afschakeling", "aucun délestage"
+      ]
+    },
+    "adequacy_margin": {
+      "ok": [
+        "ok", "under control", "restored", "adequate", "sufficient", "covered", "calm", "passed", "normal",
+        "onder controle", "voldoende", "sous contrôle", "suffisant"
+      ],
+      "shortfall": [
+        "shortfall", "tight", "insufficient", "deficit", "critical", "at risk", "krap", "tekort", "tendu", "déficit"
+      ]
+    },
+    "access": {
+      "open": [
+        "yes", "open", "accessible", "authorised", "authorized", "allowed", "free", "toegankelijk", "toegelaten",
+        "accessible", "autorisé"
+      ],
+      "blocked": [
+        "no", "blocked", "closed", "inaccessible", "no access", "not authorised", "not authorized", "forbidden",
+        "geblokkeerd", "afgesloten", "bloqué", "fermé", "interdit"
+      ]
     }
   },
+  "_comment_compatible": "Alerts only (core/values.py differs): load_shedding 'not_activated' agrees with 'prepared' and 'released' and differs only from 'activated'; status 'partial' agrees with 'out'.",
   "units": {
     "_comment": "Power figures are compared in MW: 1.9 GW == 1.900 MW == 1900 MW.",
     "gw": 1000,

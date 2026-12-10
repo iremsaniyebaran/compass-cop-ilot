@@ -25,7 +25,7 @@ from core.freshness import freshness
 from core.schema import Assertion, AssetState, Certainty, Claim, ClaimKind, Freshness, SourceClass
 from core.score import score, who_can_confirm
 from core.state import asset_states
-from core.values import normalise, same_value
+from core.values import comparable, differs, matches
 
 
 @dataclass
@@ -95,13 +95,13 @@ def conflicts(ctx: Context, at: datetime) -> list[Conflict]:
     truths = _truth(ctx, at)
     out = []
     for (asset, attr), cs in _groups(_picture_claims(ctx, at)).items():
-        standing = [c for c in cs if c.assertion is Assertion.explicit
+        standing = [c for c in cs if c.assertion is Assertion.explicit and comparable(attr, c.value, c.unit)
                     and freshness(c, ctx.claims, at, sources) is not Freshness.expired]
         sides: list[Claim] = []                          # latest claim per distinct value
         cells_per_side: list[set[str]] = []
         elia_side: list[bool] = []                       # an Elia cell stands behind the value
         for c in sorted(standing, key=lambda c: (c.recorded_at, c.id), reverse=True):
-            i = next((n for n, s in enumerate(sides) if same_value(attr, c.value, c.unit, s.value, s.unit)), None)
+            i = next((n for n, s in enumerate(sides) if matches(attr, c.value, c.unit, s.value, s.unit)), None)
             m = ctx.messages.get(c.message_id)
             elia = m is not None and m.source_class is SourceClass.elia
             if i is None:
@@ -114,7 +114,7 @@ def conflicts(ctx: Context, at: datetime) -> list[Conflict]:
         truth = truths.get((asset, attr))
         if truth is not None:                            # outside-only values against the picture: feature 12
             keep = [n for n in range(len(sides)) if elia_side[n]
-                    or same_value(attr, sides[n].value, sides[n].unit, truth.value, truth.unit)]
+                    or matches(attr, sides[n].value, sides[n].unit, truth.value, truth.unit)]
             sides = [sides[n] for n in keep]
             cells_per_side = [cells_per_side[n] for n in keep]
         # a conflict needs two values and two cells behind them (one cell hesitating is not a conflict)
@@ -131,7 +131,7 @@ def corrections(ctx: Context, at: datetime) -> list[Correction]:
             continue
         earlier = [e for e in groups.get((c.asset_id, c.attribute), [])
                    if e.recorded_at <= c.recorded_at and e.id != c.id
-                   and not same_value(c.attribute, e.value, e.unit, c.value, c.unit)]
+                   and differs(c.attribute, e.value, e.unit, c.value, c.unit)]
         if earlier:
             olds = sorted({e.value + (f" {e.unit}" if e.unit else "") for e in earlier})
             out.append(Correction(c.asset_id, c.attribute, olds, c.value + (f" {c.unit}" if c.unit else ""), c, earlier))
@@ -160,7 +160,7 @@ def _truth(ctx: Context, at: datetime) -> dict[tuple[str, str], Claim]:
     """Per asset + attribute, the confirmed claim that holds at `at` (latest strong, picture sources only)."""
     out = {}
     for key, cs in _groups(_picture_claims(ctx, at)).items():
-        strong = [c for c in cs if _strong(c)]
+        strong = [c for c in cs if _strong(c) and comparable(c.attribute, c.value, c.unit)]
         if strong:
             out[key] = strong[-1]
     return out
@@ -170,7 +170,7 @@ def _since(cs: list[Claim], truth: Claim) -> Claim:
     """The first strong claim of the current value after the last strong different value."""
     first = truth
     for c in reversed([c for c in cs if _strong(c) and c.recorded_at <= truth.recorded_at]):
-        if not same_value(c.attribute, c.value, c.unit, truth.value, truth.unit):
+        if differs(c.attribute, c.value, c.unit, truth.value, truth.unit):
             break
         first = c
     return first
@@ -200,10 +200,10 @@ def stale(ctx: Context, at: datetime) -> list[Stale]:
                     explicit.setdefault(cell, []).append(c)
         truth_cell = ctx.sender_cell(since)
         for cell, (belief, heard) in last.items():
-            if cell == truth_cell or same_value(key[1], belief.value, belief.unit, truth.value, truth.unit):
+            if cell == truth_cell or not differs(key[1], belief.value, belief.unit, truth.value, truth.unit):
                 continue
             # older word, a weaker later word, or a wrong figure heard later from an outgoing text: all stale
-            basis = any(same_value(key[1], e.value, e.unit, belief.value, belief.unit) for e in explicit.get(cell, []))
+            basis = any(matches(key[1], e.value, e.unit, belief.value, belief.unit) for e in explicit.get(cell, []))
             out.append(Stale(cell, key[0], key[1], belief.value, truth.value, since.recorded_at,
                              belief, since, heard, basis))
     return out
@@ -216,6 +216,6 @@ def outbound_contradictions(ctx: Context, at: datetime) -> list[OutboundContradi
         if c.asset_id is None or m is None or not ctx.is_external_text(m) or c.kind is ClaimKind.question:
             continue
         truth = _truth(ctx, c.recorded_at).get((c.asset_id, c.attribute))
-        if truth is not None and normalise(c.attribute, c.value, c.unit) != normalise(truth.attribute, truth.value, truth.unit):
+        if truth is not None and differs(c.attribute, c.value, c.unit, truth.value, truth.unit):
             out.append(OutboundContradiction(c, truth, c.message_id))
     return out

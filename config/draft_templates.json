@@ -36,7 +36,16 @@
     "load_shedding": {
       "prepared": {"nl": "alleen voorbereid", "fr": "seulement préparé", "en": "prepared only"},
       "activated": {"nl": "geactiveerd", "fr": "activé", "en": "activated"},
-      "released": {"nl": "vrijgegeven (niet meer voorbereid)", "fr": "levé (plus en préparation)", "en": "released (no longer prepared)"}
+      "released": {"nl": "vrijgegeven (niet meer voorbereid)", "fr": "levé (plus en préparation)", "en": "released (no longer prepared)"},
+      "not_activated": {"nl": "niet geactiveerd", "fr": "non activé", "en": "not activated"}
+    },
+    "adequacy_margin": {
+      "ok": {"nl": "onder controle", "fr": "sous contrôle", "en": "under control"},
+      "shortfall": {"nl": "krap", "fr": "tendu", "en": "short"}
+    },
+    "access": {
+      "open": {"nl": "toegankelijk", "fr": "accessible", "en": "accessible"},
+      "blocked": {"nl": "niet toegankelijk", "fr": "inaccessible", "en": "not accessible"}
     },
     "status": {
       "in_service": {"nl": "terug in dienst", "fr": "remis en service", "en": "back in service"},

@@ -31,16 +31,25 @@ satırları ve haberlere sonradan eklenen "update" paragrafları kendi saatlerin
   (`tests/fixtures/golden_1421/`). Gerçek okuyuculardan geçer ve beklenen beş çıktıyı verir: bayat ekip (kırmızı,
   taslaklı), basın taslağı çelişkisi, tek satır ve düşük puan, teyit sorusu, teyitten sonra müşteri geri araması;
   ayrıca ekip C'nin kararı risk altında.
-- **Testler:** 90'dan fazla test; hepsi ekibin yazdığı küçük veriyle (Elia metni testlere girmez). CI her PR'da
+- **Testler:** 120'den fazla test; hepsi ekibin yazdığı küçük veriyle (Elia metni testlere girmez). CI her PR'da
   `pytest`, `ruff`, `oxlint` ve web derlemesini çalıştırır.
 
 ## Sonuçlar ve sınırları (dürüst hali)
-- Hackathon sırasında API kredimiz yoktu. S1'in tam çıkarımı yerine, demo hikâyelerine giren **62 mesaj**
-  oturumda elle, modelin çıkaracağı biçimde çıkarıldı (önbellekte `manual` olarak işaretli). Karnedeki S1
-  sayıları bu kısmi çıkarıma aittir: yanlış alarm 0/11, izlenebilirlik %100, dış uyumsuzluk 3/4, dışarı giden
-  metin 3/4, risk altındaki karar 4/7; çelişki tespiti 2/6 düşük çünkü diğer çelişkilerin mesajları çıkarılmadı.
-- Karar-dakika (S1): araçsız 689 (anahtar). Araçla, kart göründüğü anda harekete geçilirse 136. Araç kendi
-  replay'inde 7 karar için 605 karar-dakika ölçtü. E40'ta itfaiyeye geri arama sözü 44 dakika yanlış bilgiyle
+- **Gerçek modelle S1 (10 Aralık):** S1'in 552 mesajı Claude Haiku 5.5 ile çıkarıldı (hata/ret yok, yaklaşık
+  0,17 $). Kendi cevap anahtarımıza göre (43 madde): çelişki 3/6, eski bilgiyle çalışan dış taraf 4/5, tutarsız dış
+  mesaj 3/4, dış tarafın yanlış sözü 1/4, risk altındaki karar 3/7, cevapsız talep 4/6; yanlış alarm tuzağı **3/11**
+  tetiklendi (F01, F08, F11). Gün boyunca 78 uyarı üretiliyor; değerlendirici aynı anahtar maddesine denk gelen
+  ikinci uyarıyı da "fazla" sayar, bu yüzden isabet oranı (%12-75) alt sınırdır.
+- **Neyi düzelttik:** İlk gerçek çalıştırmada 167 uyarı ve 5/11 tuzak çıktı. Model serbest metin yazıyor ("strong
+  drop", "heat guns requested") ve kurallar bunu metin olarak karşılaştırıyordu. Artık uyarılar yalnızca
+  karşılaştırılabilir değerleri karşılaştırır (eş anlamlı kelime, sayı, saat, mesafe; yuvarlama %10, ETA 30 dk
+  tolerans; "kısmi" ile "kapalı" çelişmez); `other`, `cause`, `weather` serbest metindir, uyarı üretmez. Yol
+  olayı ("hat yola düştü") sadece anahtar kelimenin ait olduğu hatta açılır; iç operasyon kararları (ithalat,
+  rezerv) risk takibinde değildir. Elle çıkarılmış 62 mesajla ölçülen eski sayılar (yanlış alarm 0/11 gibi)
+  artık geçerli değildir.
+- Karar-dakika (S1): araçsız 689 (anahtar). Araçla, kart göründüğü anda harekete geçilirse 136 ve
+  araç kendi replay'inde 7 karar için 605 karar-dakika ölçtü (bu iki sayı elle çıkarılmış veriyle; gerçek
+  çıkarımla yeniden ölçülmeli). E40'ta itfaiyeye geri arama sözü 44 dakika yanlış bilgiyle
   bekledi (16:57 topraklandı, 17:41 haber verildi); araç bunu 17:02'de kart olarak gösterir.
 - Kural eşikleri (5 dk tolerans, dış soru için 15/30 dk, FOD için 30 dk ritim) ve checkpoint listeleri taslaktır;
   Elia prosedürüyle teyit edilmedi. Resmi cevap anahtarı jüride.

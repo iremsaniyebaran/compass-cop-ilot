@@ -38,6 +38,21 @@ def _strong(c: Claim) -> bool:
     return c.kind is ClaimKind.confirmed or c.is_correction
 
 
+def _places(ctx: Context, c: Claim, words: list[str], kind: str | None, grid: Grid | None) -> bool:
+    """The keyword belongs to this asset: it is in the claim's own quote, or the message speaks about this asset
+    alone (of its kind). A briefing that lists five lines and mentions the E40 once does not put all five on it."""
+    m = ctx.messages.get(c.message_id)
+    if m is None:
+        return False
+    if any(w in (c.evidence_span or "").lower() for w in words):
+        return True
+    if not any(w in m.text.lower() for w in words):
+        return False
+    same_kind = {x.asset_id for x in ctx.claims if x.message_id == m.id and x.asset_id
+                 and (not kind or not grid or x.asset_id not in grid.assets or grid.assets[x.asset_id].kind == kind)}
+    return same_kind <= {c.asset_id}
+
+
 def _detected(ctx: Context, grid: Grid | None, at: datetime) -> list[tuple[str, str, Claim]]:
     """(incident type, asset id, opening claim) for every asset whose claims match a type."""
     out = []
@@ -55,8 +70,7 @@ def _detected(ctx: Context, grid: Grid | None, at: datetime) -> list[tuple[str, 
             if not hits:
                 continue
             words = [w.lower() for w in rule.get("keywords", [])]
-            if words and not any(w in ctx.messages[c.message_id].text.lower() for c in cs for w in words
-                                 if c.message_id in ctx.messages):
+            if words and not any(_places(ctx, c, words, rule.get("asset_kind"), grid) for c in cs):
                 continue
             out.append((itype, asset_id, hits[0]))
     return out
