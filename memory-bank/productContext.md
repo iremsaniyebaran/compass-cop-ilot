@@ -90,11 +90,15 @@ Altta: "I just walked in →" (`/catchup`) ve "Scorecard →".
 - **Live input diyaloğu:** başlık "Live input"; alanlar "Your name", "Cell (empty: outside Elia)", "Message"; butonlar "Add message", "Cancel". Mock modunda düğme kapalı ("Live input needs the API (not in mock mode)").
 - **Reddedilen taslak:** kart sol kenarı gri, satır "Rejected by {name} at {time}." Tablo boşsa "No assets reported yet."
 
+- Uygulama: hücre seçiminde "Main crisis room" yok (o Seviye 3); Field seçilince "Your team name" alanında öneri listesi (Field North, Field South). Rol yoksa "Continue" kapalı. Altta API durumu ("API: ok" / "API: Can't reach the COP-ilot server.").
+
 ### Hücre (`/cell/:cellId`)
 Üç bölüm: "Your alerts" · "Drafts waiting for you" · "Asked by outside parties". Her biri boşsa "Nothing here."
+- Your alerts: o hücrenin yapması gereken (`who_should_act`) ya da o hücreyle ilgili (bayat ekip vb.) uyarılar, kapalı kart; taslağı bekleyenler hariç. Drafts waiting for you: bu hücrenin onayını bekleyen taslaklı kartlar (Approve/Edit/Reject). Asked by outside parties: bu hücreye düşen cevapsız talepler ("{requester} asked: {request} · due HH:MM", kaynak çipi). Saat Duvar'ı izler (`copilot.clock`).
 
 ### Telefon (`/phone`)
 Tek sütun; sadece kullanıcının ekibine ait varlıklar/olaylar. Üstte "Stage" listesi (✓ geçti, ● sıradaki, ○ bekliyor). Kart örneği metni: "380.141 is earthed. You may approach." Çevrimdışı şerit: "Offline – showing {time}".
+- Uygulama: ekip → bölge hücresi: Field North → CCNO, Field South → CC-Sud; o hücrenin sahibi olduğu olaylar görünür. En üstte her olay için alan kartı, son geçilen adımdan: topraklandıysa "{asset} is earthed. You may approach.", değilse "{asset}: {adım}."; altında "Stage · {asset}" listesi ve geciken bildirim kırmızı "{party} waiting {n} min"; sonra ekibin yapması gereken en çok 3 kart. Geciken bildirim satırı: "{party} waiting {n} min · {adım}". Saat Duvar'ı izler.
 
 ### I just walked in (`/catchup`)
 Bölümler sırayla: "Situation now" (≤5 cümle) · "Turning points and corrections" · "Decisions at risk" · "Still open" (sahipleriyle) · "Said outside". Her satır sonunda kaynak çipi. Üstte "As of {time}" ve zaman kaydırıcısı ("What did we know at 16:30?").
@@ -104,6 +108,7 @@ Bölümler sırayla: "Situation now" (≤5 cümle) · "Turning points and correc
 
 ### Karne (`/scorecard`)
 Satırlar: 7 ölçü + "Decision-minutes on wrong information (without tool / with tool)". Sütunlar "S1 (golden)", "S2 (blind)", "S3 (blind)". Kör sütunlar çalıştırılmadıysa "Not run yet".
+- Uygulama: her satırda "Target" sütunu (100%, 0, one screen, lower with the tool); hücrede değer (yeşil/amber nokta) + tek satır açıklama; anahtar gerektiren ölçü kör senaryoda "n/a (blind: the jury holds the key)". Altta: "S1 is scored against our own answer key; S2 and S3 run once, blind, and are reported as they come out." Replay çubuğu yok (karne senaryo sonunu gösterir; Ortak üst çubuktaki "Duvar ve Karne'de" notundan sapma). `/scorecard?mock=1`, `/cell/:id?mock=1`, `/phone?mock=1` mock veriyle açar.
 
 ## Görüntüleme biçimleri
 | Veri | Biçim |

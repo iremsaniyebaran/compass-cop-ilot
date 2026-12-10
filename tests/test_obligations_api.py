@@ -258,3 +258,42 @@ def test_catchup_tells_the_e40_story_with_sources_and_owners():
                (page.situation, page.turning_points, page.still_open, page.said_outside) for x in sec)
     later = catchup(e40(at(17, 45)), snapshot(e40(at(17, 45)), at(17, 45)))
     assert not any("fire still waiting" in x.text for x in later.still_open)
+
+
+# ------------------------------------------------------------------ 14: scorecard
+
+
+def test_scorecard_matches_the_evaluator_and_keeps_blind_scenarios_blind(tmp_path):
+    import json
+
+    from sim.evaluate import evaluate
+
+    data = e40(at(17, 45))
+    with Ledger(tmp_path / "S1" / "ledger.sqlite") as led:
+        led.add_messages(data.ctx.messages.values())
+        led.add_claims(data.ctx.claims)
+    findings = [{"category": "outdated_partner", "first_seen": "17:02", "alert_id": "x",
+                 "evidence": [{"channel": "teams", "time": "16:57", "source_file": "teams/mini"}]}]
+    (tmp_path / "S1" / "findings.json").write_text(json.dumps(findings), encoding="utf-8")
+    key = {"scenario": "S1", "items": [
+        {"id": "K-O01", "category": "outdated_partner", "detectable_at": "16:57",
+         "evidence": [{"channel": "teams", "time": "16:57"}]},
+        {"id": "K-F01", "category": "false_alarm", "evidence": [{"channel": "call", "time": "12:00"}]},
+        {"id": "K-D01", "category": "decision_at_risk", "decision_minutes": 44, "evidence": []}]}
+    (tmp_path / "keys").mkdir()
+    (tmp_path / "keys" / "S1.json").write_text(json.dumps(key), encoding="utf-8")
+    svc = Service(runs_dir=tmp_path, grid_loader=lambda: GRID, keys_dir=tmp_path / "keys",
+                  geojson_loader=lambda: {"features": []})
+    app.dependency_overrides[get_service] = lambda: svc
+    try:
+        card = TestClient(app).get("/api/scorecard").json()
+    finally:
+        app.dependency_overrides.clear()
+    assert card["S2"] == {"status": "not_run"} and card["S3"] == {"status": "not_run"}
+    s1 = card["S1"]
+    assert s1["status"] == "golden" and s1["evaluation"] == json.loads(json.dumps(evaluate(key, findings)))
+    m = {x["id"]: x for x in s1["measures"]}
+    assert len(m) == 8 and m["traceability"]["value"] == "100%" and m["false_alarms"]["value"] == "0"
+    assert m["decision_minutes"]["value"] == "44 / –" and "median 5 min" in m["time_to_understand"]["detail"]
+    assert m["handover_quality"]["ok"] is True
+

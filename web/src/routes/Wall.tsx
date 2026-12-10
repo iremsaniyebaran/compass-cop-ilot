@@ -1,6 +1,7 @@
 // Wall view /wall (feature 10, productContext.md -> Duvar): Do now · map + table · alert list · replay.
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { hhmm } from '../api/format.ts'
+import { lastSnapshot, openingAt, readRole, rememberSnapshot, saveClock, scenarioRange } from '../api/session.ts'
 import { useData } from '../api/source.tsx'
 import type { Alert, DraftAction, GeoJson, LiveMessage, Role, ScenarioInfo, Snapshot } from '../api/types.ts'
 import AlertCard from '../components/AlertCard.tsx'
@@ -13,25 +14,15 @@ import ReplayBar, { type Speed } from '../components/ReplayBar.tsx'
 import TopBar from '../components/TopBar.tsx'
 import '../styles/wall.css'
 
-const DEFAULT_ROLE: Role = { level: 3, cell: 'Main crisis room', name: 'Crisis manager' }
-const OFFSET = '+01:00' // the three scenarios are winter days (CET); databaseSchema.md -> Bilinen sınırlar
-
-function readRole(): Role {
-  try {
-    const raw = localStorage.getItem('copilot.role')
-    return raw ? (JSON.parse(raw) as Role) : DEFAULT_ROLE
-  } catch {
-    return DEFAULT_ROLE
-  }
-}
-
-const bounds = (s: ScenarioInfo) => ({ start: `${s.date}T${s.start}:00${OFFSET}`, end: `${s.date}T${s.end}:00${OFFSET}` })
+// the route is role-guarded (RequireRole); the fallback only serves the mock outside the router
+const FALLBACK: Role = { level: 3, cell: 'Main crisis room', name: 'Crisis manager' }
 
 type Props = { mock?: boolean }
 
 export default function Wall({ mock = false }: Props) {
   const source = useData()
-  const [role] = useState(readRole)
+  const [role] = useState<Role>(() => readRole() ?? FALLBACK)
+  const [offlineAt, setOfflineAt] = useState<string | null>(null)
   const [scenarios, setScenarios] = useState<ScenarioInfo[]>([])
   const [scenario, setScenario] = useState('S1')
   const [chosenAt, setAt] = useState<string | null>(null)
@@ -48,10 +39,12 @@ export default function Wall({ mock = false }: Props) {
   const serverReplay = playing && !!source.replay
 
   const info = scenarios.find((s) => s.id === scenario)
-  const range = useMemo(() => (info ? bounds(info) : null), [info])
-  // until the user moves the clock: 17:10 if the scenario runs then (S1 demo moment), else its end
-  const opening = range ? range.start.replace(/T\d\d:\d\d/, 'T17:10') : null
-  const at = chosenAt ?? (range && opening ? (opening >= range.start && opening <= range.end ? opening : range.end) : null)
+  const range = useMemo(() => (info ? scenarioRange(info) : null), [info])
+  const at = chosenAt ?? (info ? openingAt(info) : null)
+
+  useEffect(() => {
+    if (at) saveClock(scenario, at) // Cell and Phone views follow this moment
+  }, [scenario, at])
 
   useEffect(() => {
     source.scenarios().then(setScenarios, () => setError("Can't reach the COP-ilot server."))
@@ -69,8 +62,18 @@ export default function Wall({ mock = false }: Props) {
         if (!alive) return
         setSnap(s)
         setError(null)
+        setOfflineAt(null)
+        rememberSnapshot(s)
       },
-      () => alive && setError(`Can't reach the COP-ilot server. Showing last picture from ${hhmm(snap?.at)}.`),
+      () => {
+        if (!alive) return
+        const last = snap ?? lastSnapshot(scenario)
+        if (last) {
+          setSnap(last)
+          setOfflineAt(last.at)
+        }
+        setError(`Can't reach the COP-ilot server. Showing last picture from ${hhmm(last?.at)}.`)
+      },
     )
     return () => {
       alive = false
@@ -165,7 +168,11 @@ export default function Wall({ mock = false }: Props) {
 
       <section className="wall-donow" aria-live="polite" aria-labelledby="donow-title">
         {mock && <p className="banner mock" style={{ margin: '0 0 var(--sp-2)' }}>Mock data – the Wall is not connected to the API yet.</p>}
-        {error && <p className="banner" role="alert" style={{ margin: '0 0 var(--sp-2)' }}>{error}</p>}
+        {offlineAt ? (
+          <p className="banner mock" role="status" style={{ margin: '0 0 var(--sp-2)' }}>Offline – showing {hhmm(offlineAt)}</p>
+        ) : (
+          error && <p className="banner" role="alert" style={{ margin: '0 0 var(--sp-2)' }}>{error}</p>
+        )}
         <h2 id="donow-title" className="section-title">Do now</h2>
         {!snap ? (
           <div className="donow-row">

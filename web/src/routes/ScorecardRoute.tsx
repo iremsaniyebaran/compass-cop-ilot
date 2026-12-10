@@ -1,0 +1,15 @@
+// /scorecard reads the API; /scorecard?mock=1 keeps the team-written mock (UI work without the API running).
+import { useSearchParams } from 'react-router'
+import { apiSource } from '../api/client.ts'
+import { mockSource } from '../api/mock.ts'
+import { DataContext } from '../api/source.tsx'
+import ScorecardPage from './Scorecard.tsx'
+
+export default function ScorecardRoute() {
+  const mock = useSearchParams()[0].get('mock') === '1'
+  return (
+    <DataContext value={mock ? mockSource : apiSource}>
+      <ScorecardPage mock={mock} />
+    </DataContext>
+  )
+}

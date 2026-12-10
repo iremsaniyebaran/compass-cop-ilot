@@ -127,6 +127,7 @@ Arka plan harita karosu **yok** (internetsiz çalışsın): stil sadece `backgro
 
 ### PWA (`web/vite.config.ts`)
 `VitePWA({ registerType: "autoUpdate", manifest: { name: "COP-ilot", short_name: "COP-ilot", theme_color: "#0E1116", background_color: "#0E1116", display: "standalone", icons: [192, 512 png] } })`. Son `Snapshot` `localStorage["copilot.lastSnapshot"]`'ta; ağ yoksa ondan gösterilir.
+Uygulandı (15): `workbox.navigateFallback: "/index.html"`, `navigateFallbackDenylist: [/^\/api/, /^\/ws/]`, `maximumFileSizeToCacheInBytes` 3 MB (MapLibre paketi ~1,4 MB); `main.tsx` → `registerSW({ immediate: true })` (`virtual:pwa-register`, tsconfig `types`: `vite-plugin-pwa/client`). Simgeler `web/public/pwa-192.png`, `pwa-512.png` (token renkleri; Python ile üretildi). Service worker geliştirmede kapalı: denemek için `npm run build` + `.claude/launch.json` → `web-preview` (port 4173).
 
 ## CI (`.github/workflows/ci.yml`, özellik 01'de eklenir)
 ```yaml
@@ -175,6 +176,8 @@ Demo: ekip bilgisayarında `uvicorn` + `npm run build && npm run preview -- --ho
 - MapLibre konteyner boyutu grid'le değişince kendini boyutlandırmaz (sadece pencere): `ResizeObserver` → `map.resize()` + yeniden `fitBounds` (`GridMap.tsx`).
 - Yeni Chromium'da `scrollIntoView` Promise döndürebilir: `useEffect(() => el.scrollIntoView())` kısa yazımı React'te "destroy is not a function" ile sayfayı düşürür; efekt gövdesini süslü parantezle yaz.
 - API kodunu değiştirince `uvicorn` (`--reload` olmadan) yeniden başlatılmalı; Vite modül önbelleği bozulursa (beyaz sayfa) dev sunucusunu yeniden başlat.
+- `vite.config.ts` değişince çalışan dev sunucusu kendini yeniden başlatamayabilir ("failed to load config", `virtual:pwa-register` çözülemez, beyaz sayfa): dev sunucusunu durdurup başlat.
+- Service worker güvenli bağlam ister: telefondan LAN IP'siyle (http) açılan uygulama kurulamaz; telefonda deneme için https (yayın ya da tünel).
 - React StrictMode haritayı geliştirmede iki kez kurar: hazır olmayan haritaya bekleyen işler cleanup'ta temizlenmeli (`GridMap.tsx` → `pending`).
 - Build ~1,4 MB tek parça (MapLibre); uyarı zararsız, 15'te route bazlı `import()` ile bölünebilir.
 - Windows'ta `zoneinfo.ZoneInfo("Europe/Brussels")` `ZoneInfoNotFoundError` verir (IANA veritabanı yok, `tzdata` paketi bağımlılık değil). Her yerde `ingest.common.BRUSSELS` kullan.

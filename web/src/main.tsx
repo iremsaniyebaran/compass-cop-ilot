@@ -1,17 +1,24 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { createBrowserRouter, RouterProvider } from 'react-router'
+import { registerSW } from 'virtual:pwa-register'
 import './styles/tokens.css'
-import App from './App.tsx'
 import CatchUpRoute from './routes/CatchUpRoute.tsx'
-import WallRoute from './routes/WallRoute.tsx'
+import RolePicker from './routes/RolePicker.tsx'
+import ScorecardRoute from './routes/ScorecardRoute.tsx'
+import { CellRoute, GuardedWall, PhoneRoute } from './routes/ViewRoutes.tsx'
 
-// Routes: productContext.md -> Ekranlar. "/" becomes "Who are you?" in feature 15.
+// Routes: productContext.md -> Ekranlar. Without a role every view goes to "/" (except /catchup, /scorecard).
 const router = createBrowserRouter([
-  { path: '/', Component: App },
-  { path: '/wall', Component: WallRoute },
+  { path: '/', Component: RolePicker },
+  { path: '/wall', Component: GuardedWall },
+  { path: '/cell/:cellId', Component: CellRoute },
+  { path: '/phone', Component: PhoneRoute },
   { path: '/catchup', Component: CatchUpRoute },
+  { path: '/scorecard', Component: ScorecardRoute },
 ])
+
+registerSW({ immediate: true }) // installable app, shell available offline (feature 15)
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

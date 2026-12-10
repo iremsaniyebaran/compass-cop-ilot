@@ -1,6 +1,6 @@
 // The real data source: the COP-ilot API through the Vite proxy (/api, /ws). productContext.md -> API.
 // Errors follow the contract {"error","message"}; the message is shown as it is.
-import type { CatchUp, DataSource, Draft, DraftAction, GeoJson, LiveMessage, Message, Role, ScenarioInfo, Snapshot } from './types.ts'
+import type { CatchUp, DataSource, Scorecard, Draft, DraftAction, GeoJson, LiveMessage, Message, Role, ScenarioInfo, Snapshot } from './types.ts'
 
 const OFFLINE = "Can't reach the COP-ilot server."
 
@@ -26,7 +26,18 @@ const post = (body: unknown): RequestInit => ({
 const messagePath = (id: string) => `/api/messages/${id.split('/').map(encodeURIComponent).join('/')}`
 
 export const apiSource: DataSource = {
-  scenarios: () => call<ScenarioInfo[]>('/api/scenarios'),
+  async scenarios() {
+    // offline (feature 15): the scenario list this device saw last, so the last picture can still open
+    try {
+      const list = await call<ScenarioInfo[]>('/api/scenarios')
+      localStorage.setItem('copilot.scenarios', JSON.stringify(list))
+      return list
+    } catch (e) {
+      const saved = localStorage.getItem('copilot.scenarios')
+      if (saved) return JSON.parse(saved) as ScenarioInfo[]
+      throw e
+    }
+  },
   snapshot: (scenario, at) =>
     call<Snapshot>(`/api/snapshot?${new URLSearchParams({ scenario, ...(at ? { at } : {}) })}`),
   message: (id) => call<Message>(messagePath(id)),
@@ -51,6 +62,7 @@ export const apiSource: DataSource = {
       ws.close()
     }
   },
+  scorecard: () => call<Scorecard>('/api/scorecard'),
   catchup: (scenario, at) =>
     call<CatchUp>(`/api/catchup?${new URLSearchParams({ scenario, ...(at ? { at } : {}) })}`),
   live: (scenario: string, msg: LiveMessage) => call<Message>('/api/messages/live', post({ scenario, ...msg })),

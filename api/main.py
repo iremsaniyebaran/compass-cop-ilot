@@ -11,7 +11,6 @@ from __future__ import annotations
 import asyncio
 import json
 from datetime import datetime, timedelta
-from functools import lru_cache
 from typing import Annotated, Literal
 
 from fastapi import Depends, FastAPI, Query, Request, WebSocket, WebSocketDisconnect
@@ -24,7 +23,7 @@ from align.approvals import Actor, act_on_draft
 from api.service import NotReady, Service, scenarios
 from core.checkpoints import can_confirm, library
 from core.schema import CatchUp, Channel, Message, RoleLevel, Snapshot, SourceClass
-from ingest.common import BRUSSELS, data_root
+from ingest.common import BRUSSELS
 
 DEV_ORIGINS = ["http://localhost:5173"]
 
@@ -108,30 +107,10 @@ def get_message(message_id: str, svc: Svc) -> Message:
     return m
 
 
-@lru_cache
-def _geo() -> dict:
-    path = data_root() / "grid" / "Belgium_synthetic_named.geo.json"
-    return json.loads(path.read_text(encoding="utf-8")) if path.exists() else {"features": []}
-
-
 @app.get("/api/geo")
 def get_geo(scenario: str, svc: Svc) -> dict:
     """GeoJSON of the assets the scenario talks about (one feature per asset, properties.asset_id)."""
-    snap = svc.snapshot(_known(scenario))
-    status = {s.asset_id: s.value for s in snap.assets if s.attribute == "status"}
-    wanted = {s.asset_id for s in snap.assets}
-    features, seen = [], set()
-    for f in _geo()["features"]:
-        p = f.get("properties", {})
-        for aid in (p.get("site_id"), p.get("circuit_id"), p.get("circuit_group")):
-            if aid in wanted and (aid, f["geometry"]["type"]) not in seen and not (
-                    p.get("site_id") and f["geometry"]["type"] == "Point" and aid in {x for x, _ in seen}):
-                seen.add((aid, f["geometry"]["type"]))
-                props = {"asset_id": aid, "name": p.get("display_name") or p.get("name"), "kv": p.get("kv"),
-                         "status": status.get(aid, "unknown")}
-                features.append({"type": "Feature", "geometry": f["geometry"], "properties": props})
-                break
-    return {"type": "FeatureCollection", "features": features}
+    return svc.geo(_known(scenario))
 
 
 @app.get("/api/catchup", response_model=CatchUp)
@@ -141,8 +120,9 @@ def get_catchup(svc: Svc, scenario: str, at: datetime | None = None) -> CatchUp:
 
 
 @app.get("/api/scorecard")
-def get_scorecard() -> JSONResponse:
-    return _error(501, "not_implemented", "The scorecard comes with feature 14.")
+def get_scorecard(svc: Svc) -> dict:
+    """Scorecard (feature 14): per scenario 'not_run', or Elia's 7 measures + decision-minutes."""
+    return svc.scorecard()
 
 
 # ------------------------------------------------------------------ write (a person's decisions only)
