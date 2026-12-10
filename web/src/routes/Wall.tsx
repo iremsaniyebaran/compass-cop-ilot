@@ -247,6 +247,7 @@ export default function Wall({ mock = false }: Props) {
         <header className="ws-top">
           <span className="ws-brand"><span className="ws-stripe" aria-hidden="true" />COP-ilot</span>
           <select aria-label="Scenario" value={scenario} onChange={(e) => {
+            saveScenario(e.target.value)
             setScenario(e.target.value)
             setAt(null)
             setSnap(null)
