@@ -18,7 +18,12 @@ import LiveInputDialog from '../components/LiveInputDialog.tsx'
 import MessagePanel from '../components/MessagePanel.tsx'
 import ReplayBar, { type Speed } from '../components/ReplayBar.tsx'
 import TopBar from '../components/TopBar.tsx'
+import ThemeSwitch from '../components/ThemeSwitch.tsx'
+import { party, plain } from '../api/plain.ts'
+import { readTheme } from '../api/theme.ts'
+import { Link } from 'react-router'
 import '../styles/wall.css'
+import '../styles/wall-simple.css'
 
 // the route is role-guarded (RequireRole); the fallback only serves the mock outside the router
 const FALLBACK: Role = { level: 3, cell: 'Main crisis room', name: 'Crisis manager' }
@@ -48,6 +53,11 @@ export default function Wall({ mock = false }: Props) {
   const [plan, setPlan] = useState<AlignPlan | null>(null)
   const [editingPlan, setEditingPlan] = useState<AlignMessage | null>(null)
   const serverReplay = playing && !!source.replay
+  // Elia look (feature 22): the same Wall, laid out simply: one list, one big map, the rest behind tabs
+  const [eliaLook] = useState(() => readTheme() === 'elia')
+  const [openItem, setOpenItem] = useState<string | null>(null)
+  const [only, setOnly] = useState<'all' | 'red' | 'amber'>('all')
+  const [drawer, setDrawer] = useState<'assets' | 'beliefs' | 'incidents' | 'plan' | null>(null)
 
   const info = scenarios.find((s) => s.id === scenario)
   const range = useMemo(() => (info ? scenarioRange(info) : null), [info])
@@ -205,6 +215,194 @@ export default function Wall({ mock = false }: Props) {
     }
     setSelected(id)
     setMapFocus((f) => ({ id, n: f.n + 1 }))
+  }
+
+  // every open item, one per step or fact, in the server's order (the classic Wall splits these into Do now + Alerts)
+  const items: Alert[][] = []
+  for (const a of alerts) {
+    const same = a.group ? items.find((g) => g[0].group === a.group) : undefined
+    if (same) same.push(a)
+    else items.push([a])
+  }
+  const itemKey = (g: Alert[]) => g[0].group ?? g[0].id
+  const nameOf = (id: string) => names[id] ?? id.replace(/^(system|area):/, '')
+  const reds = items.filter((g) => g.some((a) => a.severity === 'red')).length
+  const shown = items.filter((g) => only === 'all' || (only === 'red') === g.some((a) => a.severity === 'red'))
+  const channelList = Object.entries(snap?.channels ?? {})
+  const quiet = channelList.filter(([, h]) => h !== 'online')
+  const openRow = (g: Alert[]) => {
+    const k = itemKey(g)
+    setOpenItem(openItem === k ? null : k)
+    const asset = plain(g, nameOf).asset
+    if (asset) {
+      setSelected(asset)
+      setMapFocus((f) => ({ id: asset, n: f.n + 1 }))
+    }
+  }
+  const toggleDrawer = (d: NonNullable<typeof drawer>) => setDrawer(drawer === d ? null : d)
+
+  if (eliaLook) {
+    return (
+      <div className="ws">
+        <header className="ws-top">
+          <span className="ws-brand"><span className="ws-stripe" aria-hidden="true" />COP-ilot</span>
+          <select aria-label="Scenario" value={scenario} onChange={(e) => {
+            setScenario(e.target.value)
+            setAt(null)
+            setSnap(null)
+            setSelected(null)
+            setOpenItem(null)
+          }}>
+            {scenarios.map((x) => <option key={x.id} value={x.id}>{x.id} {x.label}</option>)}
+          </select>
+          <time className="ws-clock" dateTime={snap?.at ?? at ?? undefined}>{hhmm(snap?.at ?? at)}</time>
+          <span className={`ws-channels ${quiet.length ? 'warn' : ''}`} title={channelList.map(([c, h]) => `${c}: ${h}`).join(', ')}>
+            <span className="ws-dot" aria-hidden="true" />
+            {quiet.length
+              ? `${quiet.map(([c, h]) => `${c} ${h === 'down' ? 'silent' : 'late'}`).join(', ')}`
+              : `${channelList.length} channels online`}
+          </span>
+          <span className="ws-spacer" />
+          <Link className="ws-link" to="/overview">Overview</Link>
+          <ThemeSwitch className="btn small" />
+          <Link className="ws-role" to="/" title="Switch role">{role.cell}</Link>
+        </header>
+
+        {mock && <p className="banner mock ws-banner">Mock data – not connected to the API.</p>}
+        {offlineAt ? (
+          <p className="banner mock ws-banner" role="status">Offline – showing {hhmm(offlineAt)}</p>
+        ) : (
+          error && <p className="banner ws-banner" role="alert">{error}</p>
+        )}
+
+        <main className="ws-main">
+          <section className="ws-list" aria-labelledby="ws-list-title">
+            <div className="ws-list-head">
+              <h2 id="ws-list-title">Needs action</h2>
+              <div className="ws-filter" role="tablist" aria-label="Filter">
+                {([['all', `All ${items.length}`], ['red', `Act ${reds}`], ['amber', `Check ${items.length - reds}`]] as const).map(([v, label]) => (
+                  <button key={v} type="button" role="tab" aria-selected={only === v} className={only === v ? 'on' : ''} onClick={() => setOnly(v)}>{label}</button>
+                ))}
+              </div>
+            </div>
+            <div className="ws-rows" aria-live="polite">
+              {!snap && <p className="empty">Loading scenario…</p>}
+              {snap && shown.length === 0 && <p className="empty">Nothing needs action right now.</p>}
+              {shown.map((g) => {
+                const k = itemKey(g)
+                const red = g.some((a) => a.severity === 'red')
+                const draft = g.find((a) => a.draft)?.draft ?? null
+                const done = !!draft && draft.status !== 'proposed'
+                const isOpen = openItem === k
+                const p = plain(g, nameOf)
+                return (
+                  <div key={k} className={`ws-item ${isOpen ? 'open' : ''}`}>
+                    <button type="button" className="ws-row" aria-expanded={isOpen} onClick={() => openRow(g)}>
+                      <span className={`ws-sev ${done ? 'green' : red ? 'red' : 'amber'}`} aria-hidden="true" />
+                      <span className="ws-row-text">
+                        <span className="ws-row-title">{p.headline}</span>
+                        <span className="ws-row-meta">
+                          {red ? 'Act' : 'Check'} · {hhmm(g[0].created_at)}
+                          {g[0].who_should_act ? ` · ${party(g[0].who_should_act)}` : ''}
+                          {done ? ' · approved' : draft ? ' · draft ready' : ''}
+                        </span>
+                      </span>
+                      <span className="ws-chev" aria-hidden="true">{isOpen ? '−' : '+'}</span>
+                    </button>
+                    {isOpen && (
+                      <div className="ws-detail">
+                        {g.map((a) => (
+                          <AlertCard key={a.id} alert={a} onOpenSource={(ids) => openSource(ids)} onAct={act} onEdit={setEditing} />
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )
+              })}
+            </div>
+          </section>
+
+          <section className="ws-right">
+            <div className={`ws-map ${drawer ? 'small' : ''}`}>
+              <GridMap geo={geo} status={status} selected={selected} focus={mapFocus} onSelect={(id) => {
+                pickOnMap(id)
+                setDrawer('assets')
+              }} />
+            </div>
+            <div className="ws-tabs" role="tablist" aria-label="More">
+              {([
+                ['assets', 'Assets'],
+                ['beliefs', 'Who knows what'],
+                ['incidents', `Incidents${snap ? ` ${snap.incidents.length}` : ''}`],
+                ['plan', plan ? `Fewest messages ${plan.messages.length}` : 'Fewest messages'],
+              ] as const).map(([d, label]) => (
+                <button key={d} type="button" role="tab" aria-selected={drawer === d} className={drawer === d ? 'on' : ''} onClick={() => toggleDrawer(d)}>
+                  {label}
+                </button>
+              ))}
+              {drawer && <button type="button" className="ws-close" onClick={() => setDrawer(null)} aria-label="Close panel">Close ×</button>}
+            </div>
+            {drawer && snap && (
+              <div className="ws-drawer">
+                {drawer === 'assets' && (
+                  <AssetTable assets={snap.assets} names={names} at={snap.at} selected={selected} focus={rowFocus} onSelect={pickInTable} />
+                )}
+                {drawer === 'beliefs' && (
+                  <BeliefGrid beliefs={snap.beliefs} names={names} approved={approvedGaps} onOpen={(ids, title) => openSource(ids, title)} />
+                )}
+                {drawer === 'incidents' && (
+                  <div>
+                    {snap.incidents.length === 0 && <p className="empty">No incident open.</p>}
+                    <ul className="incident-list">
+                      {snap.incidents.map((inc) => (
+                        <li key={inc.id}><IncidentStatus inc={inc} at={snap.at} names={names} /></li>
+                      ))}
+                    </ul>
+                    {!mock && (
+                      <OpenIncident scenario={scenario} role={role} at={snap.at} onDone={() => setTick((n) => n + 1)} onError={setError} />
+                    )}
+                  </div>
+                )}
+                {drawer === 'plan' && (plan
+                  ? <AlignPanel plan={plan} onAct={(m, kind) => actPlan(m, kind)} onEdit={setEditingPlan} />
+                  : <p className="empty">No plan for this moment.</p>)}
+              </div>
+            )}
+          </section>
+        </main>
+
+        {range && (
+          <ReplayBar start={range.start} end={range.end} at={at ?? range.start} playing={playing} speed={speed}
+            onPlay={setPlaying} onSpeed={setSpeed}
+            onSeek={(iso) => {
+              setPlaying(false)
+              setAt(iso)
+            }}
+            liveEnabled={!!source.live}
+            onLive={() => {
+              setPlaying(false)
+              setLiveOpen(true)
+            }} />
+        )}
+
+        {panel && <MessagePanel ids={panel.ids} title={panel.title} onClose={() => setPanel(null)} />}
+        {liveOpen && snap && <LiveInputDialog at={snap.at} onSave={addLive} onCancel={() => setLiveOpen(false)} />}
+        {editingPlan && (
+          <EditDraftDialog draft={planDraft(editingPlan)} onCancel={() => setEditingPlan(null)}
+            onSave={(text) => {
+              actPlan(editingPlan, 'edit_draft', text)
+              setEditingPlan(null)
+            }} />
+        )}
+        {editing?.draft && (
+          <EditDraftDialog draft={editing.draft} onCancel={() => setEditing(null)}
+            onSave={(text) => {
+              act(editing, 'edit_draft', text)
+              setEditing(null)
+            }} />
+        )}
+      </div>
+    )
   }
 
   return (
