@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 from functools import lru_cache
 from pathlib import Path
 
@@ -34,7 +35,19 @@ def say(attribute: str, value: str, unit: str | None, lang: str) -> str:
     if attribute == "customers_off" and value.isdigit():
         n = f"{int(value):,}".replace(",", THOUSANDS.get(lang, ","))
         return CUSTOMERS.get(lang, CUSTOMERS["en"]).format(n=n)
+    if unit and lang in ("nl", "fr") and _DECIMAL.fullmatch(value):
+        value = value.replace(".", ",")         # 7,9 km in Dutch and French
     return f"{value} {unit}".strip() if unit else value
+
+
+_DECIMAL = re.compile(r"-?\d+\.\d+")
+
+
+def fact(attribute: str, asset: str, value: str, unit: str | None, lang: str) -> str:
+    """One fact as a sentence part: '380.141 is geaard', but 'fout op 380.141 gelokaliseerd op 7,9 km'."""
+    facts = _config()["facts"]
+    forms = facts.get(attribute) or facts["_default"]
+    return (forms.get(lang) or forms["en"]).format(asset=asset, value=say(attribute, value, unit, lang))
 
 
 def make(kind: str, to: str, lang: str, asset: str, truth: Claim, confirmed_by: str,
@@ -48,8 +61,9 @@ def make(kind: str, to: str, lang: str, asset: str, truth: Claim, confirmed_by: 
     lang = lang if lang in templates else "en"
     text = templates[lang].format(
         asset=asset, value=say(truth.attribute, truth.value, truth.unit, lang),
+        fact=fact(truth.attribute, asset, truth.value, truth.unit, lang),
         time=f"{truth.recorded_at:%H:%M}", by=confirmed_by,
-        old=say(truth.attribute, old, None, lang) if old else "-",
+        old=say(truth.attribute, old, None, lang) if old else "-",      # its unit is unknown (MW or GW?)
     )
     key = hashlib.sha256(f"{kind}|{to}|{truth.id}".encode()).hexdigest()[:12]
     return Draft(id=f"draft-{key}", to=to, lang=lang, text=text, based_on_claim_ids=[truth.id])

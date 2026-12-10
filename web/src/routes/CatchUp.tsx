@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router'
 import { hhmm, longDate } from '../api/format.ts'
+import { readScenario, saveScenario } from '../api/session.ts'
 import { useData } from '../api/source.tsx'
 import type { CatchUp, ScenarioInfo } from '../api/types.ts'
 import CatchUpSection from '../components/CatchUpSection.tsx'
@@ -17,7 +18,7 @@ type Props = { mock?: boolean }
 export default function CatchUpPage({ mock = false }: Props) {
   const source = useData()
   const [scenarios, setScenarios] = useState<ScenarioInfo[]>([])
-  const [scenario, setScenario] = useState('S1')
+  const [scenario, setScenario] = useState(readScenario)
   const [chosenAt, setAt] = useState<string | null>(null)
   const [page, setPage] = useState<CatchUp | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -64,6 +65,7 @@ export default function CatchUpPage({ mock = false }: Props) {
         <h1 className="cu-title">I just walked in</h1>
         <Link className="cu-link" to="/report">Management report →</Link>
         <select aria-label="Scenario" value={scenario} onChange={(e) => {
+          saveScenario(e.target.value)
           setScenario(e.target.value)
           setAt(null)
           setPage(null)

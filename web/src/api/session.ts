@@ -39,6 +39,17 @@ export function readClock(scenario: string): string | null {
   }
 }
 
+const SCENARIO = 'copilot.scenario'
+
+/** The scenario last picked on this device, so every screen (Wall, Phone, preview, report) opens on the same one. */
+export function readScenario(): string {
+  return localStorage.getItem(SCENARIO) ?? 'S1'
+}
+
+export function saveScenario(scenario: string): void {
+  localStorage.setItem(SCENARIO, scenario)
+}
+
 export function saveClock(scenario: string, at: string): void {
   localStorage.setItem(CLOCK, JSON.stringify({ scenario, at }))
 }
