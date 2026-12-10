@@ -45,6 +45,10 @@ export type Alert = {
   draft: Draft | null
   evidence_message_ids: string[]
   created_at: string
+  /** 0 life safety, 1 red, 2 amber ("Do now" order; the list arrives sorted) */
+  priority?: number
+  /** cards about the same step or fact, one per party */
+  group?: string | null
 }
 
 export type StepState = {
