@@ -1,7 +1,8 @@
 # uiSystem: arayüz sistemi
 
 ## Tasarım yönü
-**GitHub Status düzeni + Elia renkleri** (kullanıcı kararı, 2026-12-10). Hedef: 3 dakikalık sunumda jüri ekrana ilk bakışta "ne oluyor, kim yanlış biliyor, ne yapmalıyım" sorularını cevaplasın ve aracı Elia'nın kendi aracı gibi hissetsin.
+**Elia renkleri, açık tema** (kullanıcı kararı, 2026-12-10). **Düzen henüz seçilmedi (2026-12-10):** dört prototip var, `docs/ui-prototypes.html`: A GitHub Status, B incident.io, C Linear, D Vercel. Seçilene kadar aşağıdaki Layout ve Duvar metinleri A'yı anlatır; renkler, token'lar ve Yapma listesi dördü için ortak ve **kesin**.
+ Hedef: 3 dakikalık sunumda jüri ekrana ilk bakışta "ne oluyor, kim yanlış biliyor, ne yapmalıyım" sorularını cevaplasın ve aracı Elia'nın kendi aracı gibi hissetsin.
 - Açık tema, beyaz zemin, ince gri çizgiler, bol boşluk; her bilgi tek satır, satır sonunda tek durum ya da tek buton.
 - Ekranın en üstünde tek cümlelik **durum bandı** (GitHub'daki "All Systems Operational" gibi), altında çerçeveli listeler.
 - Renk sadece anlam taşır: kırmızı = yanlış biliyor / eylem şart, amber = eski ya da sessiz, yeşil = güncel. **Elia turuncusu = senin yapacağın şey** (birincil buton, aksiyon kartının sol kenarı, logo şeridi); durum rengi olarak kullanılmaz.

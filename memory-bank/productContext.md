@@ -90,7 +90,7 @@ Başlık "Who are you?"; alt satır "Pick your role. You can switch any time."
 Altta: "I just walked in →" (`/catchup`) ve "Scorecard →".
 
 ### Duvar (`/wall`)
-- **Düzen (2026-12-10, GitHub Status + Elia):** üstten alta durum bandı → "Needs action" → "Who knows what" → "Channels" → katlanmış "Assets" / "Checklists" / "All alerts" → replay çubuğu. Ayrıntı `uiSystem.md` → Layout.
+- **Düzen (2026-12-10, A seçeneği; düzen henüz seçilmedi, bkz. `uiSystem.md`):** üstten alta durum bandı → "Needs action" → "Who knows what" → "Channels" → katlanmış "Assets" / "Checklists" / "All alerts" → replay çubuğu. Ayrıntı `uiSystem.md` → Layout.
 - **Durum bandı metni:** "{a} actions needed · {c} cells out of sync" (sıfır olan kısım yazılmaz); sağda "{n} decision-minutes at risk". Hepsi sıfırsa "Everyone has the same picture".
 - **Needs action:** başlık "Needs action", sağda "AI drafts, a person approves". Satır: başlık (tek cümle, sade dil: "Fire brigade thinks line 380.141 is live") + altında kanıt ("Earthed 16:57 by NCC · not told for 33 min") + tek buton ("Review draft" / "Align"). Satıra tıklayınca aşağıdaki uyarı kartı açılır. Boşsa "Nothing needs action right now."
 - **Who knows what:** başlık "Who knows what", sağda "per crisis cell". Hücre başına satır; durum metinleri "Up to date", "Outdated figure", "Believes {kısa yanlış inanç}", "No info".

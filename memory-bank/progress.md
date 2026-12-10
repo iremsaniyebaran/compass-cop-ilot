@@ -28,7 +28,7 @@
 | 19 | En az mesaj önerisi | C | [x] (PR #13) |
 | 20 | S2 + S3 kör çalıştırma | A | [ ] S2 yapıldı (10 Aralık: 41 bulgu, izlenebilirlik %100, karne dolu); S3 bekliyor |
 | 21 | Teslim paketi: Docker Compose, on-prem notu, README testi | E | [ ] kod `main`'de (PR #14, güvenlik #21, #23, #24); Docker hiç derlenmedi, ekipte biri dener; pitch/video elle |
-| 22 | Görsel yenileme: GitHub Status düzeni + Elia renkleri (backend bitince) | D | [ ] plan hazır (`uiSystem.md`), başlamadı |
+| 22 | Görsel yenileme: Elia renkleri + seçilecek düzen (backend bitince) | D | [ ] renkler kesin, düzen A–D arasında seçilecek; başlamadı |
 
 **Şu an (10 Aralık):** 01–19 ve 21'in kodu `main`'de (PR #3–#24). S1 ve S2 gerçek modelle çıkarıldı. Sonradan eklenenler: saha checkpoint'leri ve olay açma (#18), harita (#18), "Do now" önceliği ve gruplama (#22), güvenlik faz 0–2a (#21, #23, #24). Kalan: S3 kör çalıştırma, yönetim raporu, Docker denemesi, pitch.
 
@@ -195,7 +195,8 @@
 - [ ] Temiz klonla README adımları çalışıyor.
 - [ ] Challenge PDF'indeki 21 satırın hepsi ✓ (`docs/COP-ilot kapsam plani v2.pdf` Bölüm 1 tablosu).
 
-### 22 Görsel yenileme: GitHub Status düzeni + Elia renkleri
+### 22 Görsel yenileme: Elia renkleri + seçilecek düzen
+**Önce:** kullanıcı `docs/ui-prototypes.html`teki A–D düzenlerinden birini (ya da birleşimini) seçer; seçim `uiSystem.md` → Layout ve `productContext.md` → Duvar'a yazılır.
 Kullanıcı kararı (2026-12-10): 3 dakikalık sunumda jüri ilk bakışta anlasın ve araç Elia'nın kendi aracı gibi görünsün. **Backend işleri (04 gerçek çıkarım, 20 kör çalıştırma) bitince başlanır**; o zamana kadar mevcut koyu tema kalır, yeni stil parça parça uygulanmaz.
 **UI:** `uiSystem.md` (token'lar, Layout, StatusList, butonlar, Yapma) ve `productContext.md` → Duvar (durum bandı, Needs action, Who knows what, Channels, katlanmış bölümler). Önce `?mock=1` ile 1280×800 ve 375×812 ekran görüntüsü, kullanıcı onayı, sonra tüm görünümler.
 **Logic:** yeni API yok; durum bandı sayıları `Snapshot`'tan (aksiyon = Needs action satırı, senkron dışı hücre = en az bir amber/kırmızı inanç, karar-dakika = 17). Hücre satırı durumu `Belief`'ten en kötü seviye.
