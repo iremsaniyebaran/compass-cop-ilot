@@ -1,7 +1,8 @@
 # COP-ilot web app (feature 21): build with Vite, serve the static files with nginx.
 # nginx also forwards /api and /ws to the API container, so the browser talks to one origin (no CORS needed).
 # TLS 1.3 with the hybrid post-quantum key exchange X25519MLKEM768 (docs/security.md S0.3).
-FROM node:25-alpine@sha256:bdf2cca6fe3dabd014ea60163eca3f0f7015fbd5c7ee1b0e9ccb4ced6eb02ef4 AS build
+# Node 24: the long-term-support line the team and CI build with (25 is a short-lived release)
+FROM node:24-alpine@sha256:0b019592717d952c939500c73f855a8441f7b6d0b9ad4b4cdcaf086c7de477c4 AS build
 WORKDIR /web
 COPY package.json package-lock.json ./
 RUN npm ci --no-audit --no-fund

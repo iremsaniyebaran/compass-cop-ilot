@@ -31,7 +31,7 @@ satırları ve haberlere sonradan eklenen "update" paragrafları kendi saatlerin
   (`tests/fixtures/golden_1421/`). Gerçek okuyuculardan geçer ve beklenen beş çıktıyı verir: bayat ekip (kırmızı,
   taslaklı), basın taslağı çelişkisi, tek satır ve düşük puan, teyit sorusu, teyitten sonra müşteri geri araması;
   ayrıca ekip C'nin kararı risk altında.
-- **Testler:** 120'den fazla test; hepsi ekibin yazdığı küçük veriyle (Elia metni testlere girmez). CI her PR'da
+- **Testler:** 195 test; hepsi ekibin yazdığı küçük veriyle (Elia metni testlere girmez). CI her PR'da
   `pytest`, `ruff`, `oxlint` ve web derlemesini çalıştırır.
 
 ## Sonuçlar ve sınırları (dürüst hali)
@@ -47,10 +47,16 @@ satırları ve haberlere sonradan eklenen "update" paragrafları kendi saatlerin
   olayı ("hat yola düştü") sadece anahtar kelimenin ait olduğu hatta açılır; iç operasyon kararları (ithalat,
   rezerv) risk takibinde değildir. Elle çıkarılmış 62 mesajla ölçülen eski sayılar (yanlış alarm 0/11 gibi)
   artık geçerli değildir.
-- Karar-dakika (S1): araçsız 689 (anahtar). Araçla, kart göründüğü anda harekete geçilirse 136 ve
-  araç kendi replay'inde 7 karar için 605 karar-dakika ölçtü (bu iki sayı elle çıkarılmış veriyle; gerçek
-  çıkarımla yeniden ölçülmeli). E40'ta itfaiyeye geri arama sözü 44 dakika yanlış bilgiyle
-  bekledi (16:57 topraklandı, 17:41 haber verildi); araç bunu 17:02'de kart olarak gösterir.
+- **Karar-dakika (S1):** yanlış bilgiyle yürüyen kararların süresi araçsız **689** dakika (anahtar). Araçla, kart
+  göründüğü anda harekete geçilirse **407**. Aracın kendi replay'inde işaretlediği 25 karar toplam 1756 karar-dakika
+  (anahtarda olmayan kararları da sayar). E40'ta itfaiyeye geri arama sözü 44 dakika yanlış bilgiyle bekledi (16:57
+  topraklandı, 17:41 haber verildi); araç "itfaiye hâlâ bekliyor" kartını 17:02'de gösterir, 17:10'da kırmızı ve
+  "Do now"da ilk sırada.
+- **S2 kör çalıştırma (10 Aralık, bir kez, kod değişmeden):** 535 mesaj, Claude Haiku, hata/ret yok, yaklaşık 0,19 $.
+  752 iddia, 41 bulgu; izlenebilirlik %100 (41/41 uyarı, 752/752 iddia), harita tutarlılığı 0 sorun, devir notu
+  27 satır, açık 6 işten 1'inin sahibi belli (%85). Anahtara dayalı ölçüler jüride. S3 henüz çalıştırılmadı.
+- **Uyarı yükü (S1):** 17:10'da 30 uyarı (24 kart, aynı adım/bilgi grupları birleşince), 19:30'da 60 (46 kart).
+  Fazlası dürüstçe karnede ve bulgular dosyasında.
 - Kural eşikleri (5 dk tolerans, dış soru için 15/30 dk, FOD için 30 dk ritim) ve checkpoint listeleri taslaktır;
   Elia prosedürüyle teyit edilmedi. Resmi cevap anahtarı jüride.
 
