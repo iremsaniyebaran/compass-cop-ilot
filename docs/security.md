@@ -212,21 +212,22 @@ Kod tarafı 2026-12-10'da yapıldı (`feat/security-phase1`). Elia'ya bağlı ka
 
 AB'nin PQC eş güdümlü yol haritası (Haziran 2025) kritik altyapıda geçişin 2030 sonuna kadar tamamlanmasını, ilk adımların 2026 sonuna kadar atılmasını istiyor. COP-ilot için plan:
 
-| Katman | Bugün | Hedef | Algoritma | Ne zaman |
-|---|---|---|---|---|
-| Tarayıcı ↔ sunucu | düz http | TLS 1.3 hibrit | X25519MLKEM768 (ML-KEM, FIPS 203) | **Faz 0** |
-| Sunucu ↔ model uç noktası | TLS (sağlayıcıya bağlı) | TLS 1.3 hibrit | X25519MLKEM768 | Faz 1 (egress proxy'de) |
-| Kayıt bütünlüğü | tetikleyici | hash zinciri | SHA-256 (gerekirse SHA-384) | **Faz 0** |
-| Zincir başı imzası | yok | hibrit imza | Ed25519 + ML-DSA-65 (FIPS 204) | Faz 2–3 📦 (`liboqs-python` ya da OpenSSL 3.5 `cryptography` desteği gelince) |
-| Uzun süreli arşiv imzası | yok | durumsuz hash imzası | SLH-DSA (FIPS 205) | Faz 3 |
-| Kullanıcı onay imzası | yok | passkey + ML-DSA | ML-DSA | tarayıcılar destekleyince |
-| Durağan veri | şifresiz | AES-256-GCM | (simetrik, zaten dayanıklı) | Faz 2 |
+| Katman | Hedef | Algoritma | Durum (2026-12-10, `feat/security-phase3`) |
+|---|---|---|---|
+| Tarayıcı ↔ sunucu | TLS 1.3 hibrit | X25519MLKEM768 (ML-KEM, FIPS 203) | **[x] Faz 0** (nginx; CI testi grup sırasını `crypto.json` ile karşılaştırır) |
+| Sunucu ↔ model uç noktası / kimlik sağlayıcı | TLS 1.3 hibrit | X25519MLKEM768 | **[x]** API imajı Debian trixie (OpenSSL 3.5, varsayılan hibrit); derleme OpenSSL < 3.5'te durur; `outbound_tls.require_pq` / `COPILOT_REQUIRE_PQ_TLS=1` ile PQ'suz çağrı reddedilir. [~] karşı tarafın desteği sağlayıcıya bağlı |
+| Kayıt bütünlüğü | hash zinciri | SHA-256 | **[x] Faz 0** |
+| Zincir başı imzası | hibrit imza | Ed25519 + ML-DSA-65 (FIPS 204) | **[x]** `core/anchor.py` format 2; ikisi de tutmalı; `classic_only_until` sonrası klasik tek imza reddedilir (sürüm düşürme) |
+| Uzun süreli arşiv imzası | hibrit + durumsuz hash imzası | Ed25519 + ML-DSA-65 bugün; SLH-DSA (FIPS 205) | **[x]** yedeğe `.sig.json` hibrit imza; [ ] SLH-DSA: `cryptography` henüz sunmuyor; gelince sadece `crypto.json` |
+| Kullanıcı onay imzası | passkey + ML-DSA | ML-DSA | [ ] tarayıcılar/doğrulayıcılar destekleyince (`crypto.json` `passkeys.algorithms`'e eklenir) |
+| Durağan veri | AES-256 | SQLCipher (S2.3), yedek AES-256-GCM | **[x] Faz 2** |
+| Kripto envanteri | CBOM | CycloneDX 1.6 | **[x]** `python -m core.pqc report|cbom`; CI her çalışmada `cbom.cdx.json` üretir |
 
 Notlar:
 - **Hibrit** zorunlu tercih: klasik + post-kuantum birlikte. Biri kırılsa öbürü korur; tek başına yeni algoritmaya güvenmiyoruz.
-- **Kripto çevikliği:** algoritma adları tek bir yapılandırmada (`config/crypto.json`, Faz 2); değiştirmek kod değişikliği gerektirmez.
+- **Kripto çevikliği:** algoritma adları tek bir yapılandırmada: `config/crypto.json` (çapa ve arşiv imza takımları, geçiş tarihi, yedek ve ledger şifresi, oturum MAC'i, OIDC ve passkey algoritmaları, TLS grupları, giden TLS politikası). Kod bunları buradan okur (`core/pqc.py`); `tests/test_crypto_policy.py` her imza takımının hibrit olduğunu, nginx'in ML-KEM'i önce sunduğunu ve kodun profili izlediğini denetler. Anahtar satırı biçimi `Ed25519:<b64>,ML-DSA-65:<b64>`; `python -m core.anchor keygen` hibrit üretir.
 - Kuantum asıl riski **gizlilik** (bugün kaydedilip yarın çözülen trafik) ve **uzun ömürlü imzalar**dır. Simetrik şifreleme (AES-256) ve özet fonksiyonları (SHA-256/384) zaten yeterli.
-- Ek olarak: ASVS Seviye 3 tam denetimi, kırmızı takım tatbikatı (S3 siber senaryosu gibi), yılda bir bağımsız denetim, olası ISO/IEC 27001 kapsamına alınma (Elia'nın kararı).
+- Ek olarak (kurumsal, kodla yapılamaz; Elia'nın kararı): ASVS Seviye 3 tam denetimi (§5.1 kapsam hazır), kırmızı takım tatbikatı (S3 siber senaryosu gibi; `docs/incident-response.md` tatbikat tablosu), yılda bir bağımsız denetim, olası ISO/IEC 27001 kapsamına alınma. AB PQC yol haritasının ilk adımı (envanter + geçiş planı, 2026 sonu) bu belge ve CBOM ile karşılanıyor.
 
 ---
 
@@ -272,7 +273,7 @@ Notlar:
 | S2.4 | Ağ bölütleme (IEC 62443) | 2 | [x] belge + CI'da kural testi; [~] ağ cihazları Elia'da |
 | S2.5 | Saklama ve silme (tombstone) | 2 | [x] kod + test + gerçek S1 kopyası; [~] süre ve kapsam DPO kararı (yapılandırmada boş) |
 | S2.6 | NIS2 olay müdahale runbook'u | 2 | [x] runbook + tatbikat tablosu; [~] CISO/DPO onayı |
-| Faz 3 | Tam kuantum geçişi | 3 | [ ] |
+| Faz 3 | Tam kuantum geçişi | 3 | [x] kodla yapılabilenler (hibrit çapa + arşiv imzası, PQ giden TLS, kripto çevikliği, CBOM); [ ] SLH-DSA ve ML-DSA passkey (kütüphane/tarayıcı bekliyor), denetimler (Elia) |
 
 ## Kaynaklar
 - NIST FIPS 203 (ML-KEM), FIPS 204 (ML-DSA), FIPS 205 (SLH-DSA), Ağustos 2024.

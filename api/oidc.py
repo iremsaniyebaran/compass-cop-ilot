@@ -45,12 +45,12 @@ from joserfc.errors import JoseError
 from joserfc.jwk import KeySet
 
 from api import auth
-from core import seclog
+from core import pqc, seclog
 
 ROOT = Path(__file__).resolve().parent.parent
 STATE_COOKIE = "copilot_oidc"
 STATE_TTL_S = 600
-ALGORITHMS = ["RS256", "PS256", "ES256"]
+ALGORITHMS = list(pqc.profile()["id_tokens"])          # config/crypto.json
 JWKS_TTL_S = 3600
 
 

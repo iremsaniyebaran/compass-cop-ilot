@@ -63,6 +63,10 @@ per start), `COPILOT_ADMIN_PIN` (crisis management PIN; empty = none, as in the 
 - **Retention.** After the crisis, `python -m core.retention purge <S> --days N --by <role> --reason <ref> --yes`
   blanks raw messages older than N days (text, sender, recipients) behind a chained tombstone; claims, decisions,
   approvals, the chain and its anchors stay valid. The period is Elia's DPO decision (`config/retention.json`).
+- **Post-quantum.** Every algorithm is in `config/crypto.json`. Anchors and backup archives carry hybrid signatures
+  (Ed25519 + ML-DSA-65, FIPS 204), both must hold; the API image's OpenSSL 3.5 gives model calls and the sign-in the
+  hybrid X25519MLKEM768 key exchange (set `COPILOT_REQUIRE_PQ_TLS=1` to refuse calls without it). `python -m core.pqc
+  report` shows what is used where; `python -m core.pqc cbom` gives a CycloneDX cryptographic bill of materials.
 - Network zones and allowed flows: `docs/network.md`. If COP-ilot itself is attacked: `docs/incident-response.md`.
 - Full threat model and roadmap: `docs/security.md`.
 

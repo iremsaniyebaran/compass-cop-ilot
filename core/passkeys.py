@@ -52,6 +52,7 @@ from webauthn.helpers import (
     parse_client_data_json,
     verify_signature,
 )
+from webauthn.helpers.cose import COSEAlgorithmIdentifier
 from webauthn.helpers.exceptions import InvalidAuthenticationResponse, InvalidRegistrationResponse
 from webauthn.helpers.structs import (
     AuthenticatorSelectionCriteria,
@@ -60,7 +61,7 @@ from webauthn.helpers.structs import (
     UserVerificationRequirement,
 )
 
-from core import dbcrypt, seclog
+from core import dbcrypt, pqc, seclog
 from core.ledger import Ledger
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -90,6 +91,15 @@ def origins() -> list[str]:
     raw = os.environ.get("COPILOT_RP_ORIGINS") or ("http://localhost:5173,http://localhost:4173,"
                                                   "https://localhost:8443,http://localhost:8080")
     return [o.strip() for o in raw.split(",") if o.strip()]
+
+
+COSE = {"Ed25519": COSEAlgorithmIdentifier.EDDSA, "ES256": COSEAlgorithmIdentifier.ECDSA_SHA_256,
+        "RS256": COSEAlgorithmIdentifier.RSASSA_PKCS1_v1_5_SHA_256}
+
+
+def algorithms() -> list[COSEAlgorithmIdentifier]:
+    """The passkey algorithms config/crypto.json allows, in its order (phase 3 adds ML-DSA here)."""
+    return [COSE[n] for n in pqc.profile()["passkeys"]["algorithms"] if n in COSE]
 
 
 def needs_signature(kind: str, level_needed: int) -> bool:
@@ -195,7 +205,8 @@ class Ceremonies:
                 resident_key=ResidentKeyRequirement.PREFERRED,
                 user_verification=UserVerificationRequirement.REQUIRED),
             exclude_credentials=[PublicKeyCredentialDescriptor(id=base64url_to_bytes(c["credential_id"]))
-                                 for c in self.store.of(who)])
+                                 for c in self.store.of(who)],
+            supported_pub_key_algs=algorithms())
         self._keep(opts.challenge, Pending("register", who, time.time() + CHALLENGE_TTL_S))
         return json.loads(options_to_json(opts))
 
@@ -205,7 +216,7 @@ class Ceremonies:
         try:
             v = verify_registration_response(credential=credential, expected_challenge=challenge,
                                              expected_rp_id=rp_id(), expected_origin=origins(),
-                                             require_user_verification=True)
+                                             require_user_verification=True, supported_pub_key_algs=algorithms())
         except InvalidRegistrationResponse as e:
             seclog.event("passkey_refused", "warning", step="register", detail=str(e)[:120])
             raise PasskeyError("bad_signature", "The passkey could not be registered. Try again.") from None

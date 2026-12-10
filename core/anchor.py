@@ -2,7 +2,7 @@
 
 The hash chain (S0.4) shows that a row was changed, removed or slipped in. It cannot show that someone with
 the whole file rebuilt every row and the chain from scratch. An anchor closes that gap: every few minutes the
-chain head (the link after N rows) is signed with the server's Ed25519 key and appended to a store kept apart
+chain head (the link after N rows) is signed with the server's keys and appended to a store kept apart
 from the ledger (in production: WORM storage, an object-lock bucket or Elia's RFC 3161 timestamping service).
 Later, the ledger must still give the same link after the same N rows for every anchor. A rewritten history
 gives another link, and the attacker cannot sign a new anchor without the private key.
@@ -11,8 +11,10 @@ gives another link, and the attacker cannot sign a new anchor without the privat
   python -m core.anchor stamp [S1 ...]         # sign the current heads (the API also does this every 5 minutes)
   python -m core.anchor verify S1 [...]        # check the ledger against every anchor (exit 1 on a problem)
 
-Ed25519 today; the record carries `alg` so ML-DSA (FIPS 204) can be added next to it in phase 3 without
-changing old anchors. Only the public key is needed to verify, so an auditor can check without the secret.
+Hybrid since phase 3: every anchor is signed with each algorithm of config/crypto.json `anchors.suite` (Ed25519 +
+ML-DSA-65, FIPS 204) and counts only if all hold (core/pqc.py). Phase-2 anchors (format 1, Ed25519 only) are still
+read, but one dated after `classic_only_until` is refused: nobody can slip in a classic-only anchor once a quantum
+computer could forge it. Only the public keys are needed to verify, so an auditor can check without the secrets.
 """
 
 from __future__ import annotations
@@ -27,58 +29,40 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from cryptography.exceptions import InvalidSignature
-from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey, Ed25519PublicKey
-from cryptography.hazmat.primitives.serialization import Encoding, NoEncryption, PrivateFormat, PublicFormat
 
-from core import seclog
+from core import pqc, seclog
 from core.ledger import Ledger
 
 ROOT = Path(__file__).resolve().parent.parent
 KEY_ENV, PUB_ENV, DIR_ENV = "COPILOT_ANCHOR_KEY", "COPILOT_ANCHOR_PUB", "COPILOT_ANCHOR_DIR"
-ALG = "Ed25519"
 
 
 class AnchorError(Exception):
     pass
 
 
-def _b64(b: bytes) -> str:
-    return base64.b64encode(b).decode("ascii")
-
-
-def _raw_pub(pub: Ed25519PublicKey) -> bytes:
-    return pub.public_bytes(Encoding.Raw, PublicFormat.Raw)
-
-
-def key_id(pub: Ed25519PublicKey) -> str:
-    return hashlib.sha256(_raw_pub(pub)).hexdigest()[:16]
+def suite() -> list[str]:
+    return list(pqc.profile()["anchors"]["suite"])
 
 
 def new_keys() -> tuple[str, str]:
-    """(private seed, public key), both base64."""
-    k = Ed25519PrivateKey.generate()
-    seed = k.private_bytes(Encoding.Raw, PrivateFormat.Raw, NoEncryption())
-    return _b64(seed), _b64(_raw_pub(k.public_key()))
+    """(private key line, public key line) for the anchor suite."""
+    return pqc.new_keys(suite())
 
 
-def _decode(raw: str | None, env: str) -> bytes:
-    if not raw:
-        raise AnchorError(f"{env} is not set. Make keys with `python -m core.anchor keygen`.")
+def private_key(raw: str | None = None) -> dict:
+    """The server's anchor keys, {algorithm: key}, from COPILOT_ANCHOR_KEY (or `raw`)."""
     try:
-        b = base64.b64decode(raw, validate=True)
-    except ValueError:
-        raise AnchorError(f"{env} is not base64.") from None
-    if len(b) != 32:
-        raise AnchorError(f"{env} must be 32 bytes.")
-    return b
+        return pqc.private_keys(raw if raw is not None else os.environ.get(KEY_ENV))
+    except pqc.SigningKeyError as e:
+        raise AnchorError(f"{KEY_ENV}: {e}. Make keys with `python -m core.anchor keygen`.") from None
 
 
-def private_key(raw: str | None = None) -> Ed25519PrivateKey:
-    return Ed25519PrivateKey.from_private_bytes(_decode(raw if raw is not None else os.environ.get(KEY_ENV), KEY_ENV))
-
-
-def public_key(raw: str | None = None) -> Ed25519PublicKey:
-    return Ed25519PublicKey.from_public_bytes(_decode(raw if raw is not None else os.environ.get(PUB_ENV), PUB_ENV))
+def public_key(raw: str | None = None) -> dict:
+    try:
+        return pqc.public_keys(raw if raw is not None else os.environ.get(PUB_ENV))
+    except pqc.SigningKeyError as e:
+        raise AnchorError(f"{PUB_ENV}: {e}. Make keys with `python -m core.anchor keygen`.") from None
 
 
 def store_dir() -> Path:
@@ -90,7 +74,7 @@ def _store(scenario: str, where: Path) -> Path:
 
 
 def _body(record: dict) -> bytes:
-    unsigned = {k: v for k, v in record.items() if k != "sig"}
+    unsigned = {k: v for k, v in record.items() if k not in ("sig", "sigs")}
     return json.dumps(unsigned, sort_keys=True, separators=(",", ":")).encode("utf-8")
 
 
@@ -101,7 +85,7 @@ def anchors(scenario: str, where: Path | None = None) -> list[dict]:
     return [json.loads(x) for x in p.read_text(encoding="utf-8").splitlines() if x.strip()]
 
 
-def stamp(ledger_path: Path, scenario: str, key: Ed25519PrivateKey, where: Path | None = None,
+def stamp(ledger_path: Path, scenario: str, key: dict, where: Path | None = None,
           now: datetime | None = None) -> dict | None:
     """Sign the current head and append it. None when nothing changed since the last anchor."""
     where = where or store_dir()
@@ -110,10 +94,13 @@ def stamp(ledger_path: Path, scenario: str, key: Ed25519PrivateKey, where: Path 
     last = anchors(scenario, where)
     if last and last[-1]["head"] == head and last[-1]["rows"] == rows:
         return None
-    record = {"format": 1, "scenario": scenario, "rows": rows, "head": head, "alg": ALG,
-              "key_id": key_id(key.public_key()),
+    record = {"format": 2, "scenario": scenario, "rows": rows, "head": head, "suite": suite(),
               "at": (now or datetime.now(UTC)).isoformat(timespec="seconds")}
-    record["sig"] = _b64(key.sign(_body(record)))
+    try:
+        record["key_ids"] = pqc.key_ids(key, suite())              # key ids are part of what is signed
+        record["sigs"], _ = pqc.sign(key, suite(), _body(record))
+    except pqc.SigningKeyError as e:
+        raise AnchorError(f"{KEY_ENV}: {e}") from None
     where.mkdir(parents=True, exist_ok=True)
     with _store(scenario, where).open("a", encoding="utf-8") as f:          # append only
         f.write(json.dumps(record, sort_keys=True) + "\n")
@@ -121,7 +108,31 @@ def stamp(ledger_path: Path, scenario: str, key: Ed25519PrivateKey, where: Path 
     return record
 
 
-def verify(ledger_path: Path, scenario: str, pub: Ed25519PublicKey, where: Path | None = None) -> tuple[bool, list[str], int]:
+def _check_signature(r: dict, pub: dict) -> str | None:
+    """None if the anchor's signatures hold under the current policy."""
+    if r.get("format") == 2:
+        if r.get("suite") != suite():
+            return f"signed with {r.get('suite')}, the policy asks for {suite()}"
+        problems = pqc.verify(pub, suite(), r.get("sigs", {}), r.get("key_ids", {}), _body(r))
+        return "; ".join(problems) or None
+    # format 1 (phase 2): Ed25519 only; accepted only from before the cut-over to hybrid
+    if r.get("at", "") > pqc.profile()["anchors"]["classic_only_until"]:
+        return "classic-only signature after the post-quantum cut-over (downgrade)"
+    ed = pub.get("Ed25519")
+    try:
+        if ed is None or r.get("alg") != "Ed25519" or r.get("key_id") != _legacy_id(ed):
+            raise InvalidSignature
+        ed.verify(base64.b64decode(r["sig"]), _body(r))
+    except (InvalidSignature, KeyError, ValueError):
+        return "signature not valid for this public key"
+    return None
+
+
+def _legacy_id(ed) -> str:
+    return hashlib.sha256(pqc.raw_public(ed)).hexdigest()[:16]
+
+
+def verify(ledger_path: Path, scenario: str, pub: dict, where: Path | None = None) -> tuple[bool, list[str], int]:
     """(ok, problems, anchors checked). The ledger's own chain first, then every anchor against it."""
     problems: list[str] = []
     recs = anchors(scenario, where)
@@ -132,12 +143,9 @@ def verify(ledger_path: Path, scenario: str, pub: Ed25519PublicKey, where: Path 
         total = led.chain_rows()
         prev_rows, prev_at = -1, ""
         for i, r in enumerate(recs, 1):
-            try:
-                if r.get("key_id") != key_id(pub) or r.get("alg") != ALG:
-                    raise InvalidSignature
-                pub.verify(base64.b64decode(r["sig"]), _body(r))
-            except (InvalidSignature, KeyError, ValueError):
-                problems.append(f"anchor #{i}: signature not valid for this public key")
+            bad = _check_signature(r, pub)
+            if bad:
+                problems.append(f"anchor #{i}: {bad}")
                 continue
             if r["rows"] < prev_rows or r["at"] < prev_at:
                 problems.append(f"anchor #{i}: out of order")

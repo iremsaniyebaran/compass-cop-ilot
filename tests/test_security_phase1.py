@@ -292,3 +292,18 @@ def test_sign_in_mode_off_by_default():
     with pytest.raises(oidc.OidcError) as e:
         oidc.settings()
     assert e.value.code == "oidc_off"
+
+
+def test_post_quantum_tls_can_be_required_for_model_calls(monkeypatch):
+    """Phase 3: with COPILOT_REQUIRE_PQ_TLS=1 a model call needs OpenSSL >= 3.5 (hybrid X25519MLKEM768)."""
+    from core import pqc
+
+    monkeypatch.setenv("COPILOT_REQUIRE_PQ_TLS", "1")
+    monkeypatch.setattr(pqc, "openssl_version", lambda: (3, 0))
+    with pytest.raises(egress.EgressBlocked, match="post-quantum"):
+        egress.check("https://api.anthropic.com")
+    monkeypatch.setattr(pqc, "openssl_version", lambda: (3, 5))
+    egress.check("https://api.anthropic.com")
+    monkeypatch.setenv("COPILOT_REQUIRE_PQ_TLS", "0")
+    monkeypatch.setattr(pqc, "openssl_version", lambda: (3, 0))
+    egress.check("https://api.anthropic.com")

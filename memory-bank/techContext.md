@@ -21,7 +21,7 @@
 | beautifulsoup4 | 4.15 | basın html (özellik 01'de eklenir) |
 | python-dotenv | 1.2 | `.env` |
 | joserfc | 1.8 | kurumsal girişte (OIDC) kimlik sağlayıcının imzalı ID belirtecini doğrulama (`api/oidc.py`, güvenlik S1.1; kullanıcı onayı 2026-12-10) |
-| cryptography | 46+ (kilitte 51) | şifreli yedek, AES-256-GCM (`core/backup.py`, S1.7; joserfc de kullanır); Ed25519 çapa (S2.2) |
+| cryptography | 46+ (kilitte 51) | şifreli yedek, AES-256-GCM (`core/backup.py`, S1.7; joserfc de kullanır); hibrit Ed25519 + ML-DSA-65 imza (çapa, arşiv; `core/pqc.py`, Faz 3). SLH-DSA henüz yok. Tüm algoritmalar `config/crypto.json` |
 | webauthn | 3.0 | passkey ile imzalı onay (`core/passkeys.py`, güvenlik S2.1; kullanıcı "ikinci yarıyı yap" dedi, 2026-12-10) |
 | sqlcipher3-wheels | 0.5.7 (SQLCipher 4.12) | ledger diskte şifreli (`core/dbcrypt.py`, S2.3); anahtar yoksa standart sqlite3 |
 | react / react-dom | 19.3.1 | arayüz |
@@ -59,6 +59,7 @@
 | `COPILOT_ANCHOR_KEY`, `COPILOT_ANCHOR_PUB`, `COPILOT_ANCHOR_DIR`, `COPILOT_ANCHOR_EVERY` | sunucu, isteğe bağlı | zincir başını imzalayan Ed25519 anahtarı (gizli), doğrulama için açık anahtar, çapa deposu (varsayılan `anchors/`, gitignore), aralık (300 sn). `python -m core.anchor keygen` (güvenlik S2.2) |
 | `COPILOT_LEDGER_KEY` | sunucu, isteğe bağlı | ledger ve passkey deposu SQLCipher ile şifreli (base64 32 bayt; `python -m core.ledger keygen`). Boş = düz SQLite (S2.3) |
 | `COPILOT_SIGNED_APPROVALS`, `COPILOT_RP_ID`, `COPILOT_RP_ORIGINS`, `COPILOT_PASSKEY_DB` | sunucu, isteğe bağlı | passkey imzası politikası `off`/`external`/`all` (varsayılan `off`), passkey'in bağlı olduğu site adı (`localhost`), izinli origin'ler, kimlik bilgisi deposu (`runs/passkeys.sqlite`) (S2.1) |
+| `COPILOT_REQUIRE_PQ_TLS` | sunucu, isteğe bağlı | `1`: OpenSSL < 3.5 ise (hibrit X25519MLKEM768 yok) model çağrısı reddedilir; boş = `config/crypto.json` `outbound_tls.require_pq` (Faz 3) |
 | `COPILOT_AUTH` | sunucu, isteğe bağlı | `demo` (varsayılan, rol seçimi) ya da `oidc` (kurumsal giriş, S1.1) |
 | `OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET`, `OIDC_REDIRECT_URI`, `OIDC_ROLE_MAP`, `OIDC_REQUIRE_MFA` | sunucu, sadece `oidc` | Entra ID uygulama kaydı; grup → rol eşlemesi `config/oidc_roles.json` (gitignore; örnek `config/oidc_roles.example.json`); MFA varsayılan zorunlu |
 | `COPILOT_HTTPS_PORT` | docker compose | varsayılan `8443`; `COPILOT_PORT` (8080) buraya yönlendirir. Sertifika `certs/tls.crt` + `tls.key` (gitignore), yoksa nginx kendinden imzalı üretir |
@@ -79,7 +80,8 @@ Web tarafında env yok; API adresi Vite proxy ile.
 | `cd web && npm run lint && npm run build` | web lint + build |
 | `python -m core.ledger verify runs/S1/ledger.sqlite` | hash zincirini doğrula (güvenlik S0.4) |
 | `python -m core.backup keygen` / `create` / `restore <dosya> --to <boş klasör>` | şifreli yedek ve doğrulanmış geri yükleme (S1.7) |
-| `python -m core.anchor keygen` / `stamp` / `verify` | imzalı zincir çapası (S2.2) |
+| `python -m core.anchor keygen` / `stamp` / `verify` | imzalı zincir çapası (S2.2); Faz 3'ten beri hibrit Ed25519 + ML-DSA-65, anahtar satırı `Ed25519:<b64>,ML-DSA-65:<b64>` |
+| `python -m core.pqc report` / `cbom` | kripto envanteri ve post-kuantum hazırlık raporu; CycloneDX 1.6 CBOM (Faz 3) |
 | `python -m core.ledger keygen` / `encrypt <dosya>` | ledger şifreleme (S2.3) |
 | `python -m core.passkeys verify <ledger>` | imzalı onayları sunucusuz kanıtla (S2.1) |
 | `python -m core.retention plan|purge <S> --days N --by <rol> --reason <neden> --yes` | saklama süresi dolan ham mesajları karart (S2.5; süre DPO'dan) |

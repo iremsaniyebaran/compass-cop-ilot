@@ -4,7 +4,7 @@ import sqlite3
 
 import pytest
 
-from core import backup, seclog
+from core import backup, pqc, seclog
 from core.ledger import Ledger
 from tests.test_security import _ledger
 
@@ -64,3 +64,24 @@ def test_keys_are_checked():
     for bad in ("", "not base64!", "AAAA"):
         with pytest.raises(backup.BackupError):
             backup.load_key(bad)
+
+
+# ------------------------------------------------------------------ phase 3: hybrid archive signature
+
+
+def test_signed_backup_proves_its_origin_and_refuses_a_swap(tmp_path, live, _security_log):
+    priv, pub = pqc.new_keys(["Ed25519", "ML-DSA-65"])
+    keys, pubs = pqc.private_keys(priv), pqc.public_keys(pub)
+    key = backup.load_key(backup.new_key())
+    out = backup.create(*live, tmp_path / "backups", key, signing_keys=keys)
+    assert backup.check_bundle(out, pubs) == []
+    assert backup.restore(out, tmp_path / "r1", key, pubs)["S1"]["ok"]
+    other = backup.create(*live, tmp_path / "other", key)                       # made without the server's keys
+    with pytest.raises(backup.BackupError, match="no archive signature"):
+        backup.restore(other, tmp_path / "r2", key, pubs)
+    other.replace(out)                                                          # swapped under the signed name
+    with pytest.raises(backup.BackupError, match="differs"):
+        backup.restore(out, tmp_path / "r3", key, pubs)
+    _, stranger = pqc.new_keys(["Ed25519", "ML-DSA-65"])
+    assert any("another key" in p for p in backup.check_bundle(
+        backup.create(*live, tmp_path / "third", key, signing_keys=keys), pqc.public_keys(stranger)))
