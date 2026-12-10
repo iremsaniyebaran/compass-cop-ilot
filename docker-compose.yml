@@ -1,0 +1,33 @@
+# COP-ilot in one command (feature 21, docs/on-prem.md):
+#
+#   DATASET_DIR=/path/to/1_dataset_for_teams docker compose up --build
+#   open http://localhost:8080
+#
+# The dataset, the extraction cache and the runs stay on this machine (mounted folders, never baked into an image).
+services:
+  api:
+    build: .
+    environment:
+      COPILOT_DATA_DIR: data/1_dataset_for_teams
+      COPILOT_SCENARIOS: ${COPILOT_SCENARIOS:-S1}
+      COPILOT_EXTRACT: ${COPILOT_EXTRACT:-0}          # 1 = call the model for uncached messages
+      COPILOT_MODEL: ${COPILOT_MODEL:-claude-haiku-5-5}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}      # only needed with COPILOT_EXTRACT=1 or live messages
+    volumes:
+      - ${DATASET_DIR:-./data/1_dataset_for_teams}:/app/data/1_dataset_for_teams:ro
+      - ./cache:/app/cache
+      - ./runs:/app/runs
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 30s
+
+  web:
+    build: ./web
+    ports:
+      - "${COPILOT_PORT:-8080}:80"
+    depends_on:
+      api:
+        condition: service_healthy

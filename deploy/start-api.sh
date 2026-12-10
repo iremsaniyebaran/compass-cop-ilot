@@ -1,0 +1,29 @@
+#!/bin/sh
+# Start the COP-ilot API in a container (feature 21, docs/on-prem.md).
+#
+# 1. Build the ledger for every scenario in COPILOT_SCENARIOS (default: S1) from the dataset in /app/data.
+#    By default this uses the extraction cache only (--offline): no message leaves the machine and nothing is
+#    billed. Set COPILOT_EXTRACT=1 to let the pipeline call the model for messages that are not cached yet.
+# 2. Serve the API on port 8000 (the web container reaches it as http://api:8000).
+set -e
+
+SCENARIOS="${COPILOT_SCENARIOS:-S1}"
+FLAGS="--offline"
+if [ "${COPILOT_EXTRACT:-0}" = "1" ]; then
+  FLAGS=""
+fi
+
+if [ ! -d "/app/${COPILOT_DATA_DIR:-data/1_dataset_for_teams}" ]; then
+  echo "No dataset found at /app/${COPILOT_DATA_DIR:-data/1_dataset_for_teams}."
+  echo "Mount it with DATASET_DIR=/path/to/1_dataset_for_teams docker compose up (see docs/on-prem.md)."
+  exit 1
+fi
+
+for s in $(echo "$SCENARIOS" | tr ',' ' '); do
+  echo "== pipeline $s $FLAGS"
+  # A fresh ledger per start: it is derived from the dataset and the extraction cache (rebuilding costs nothing).
+  rm -f "/app/runs/$s/ledger.sqlite"
+  python -m core.pipeline "$s" $FLAGS
+done
+
+exec uvicorn api.main:app --host 0.0.0.0 --port 8000

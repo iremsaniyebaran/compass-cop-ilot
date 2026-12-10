@@ -1,0 +1,15 @@
+# Never send the dataset, model output, secrets or team documents into an image build context.
+data/
+cache/
+runs/
+.env
+.env.*
+docs/
+memory-bank/
+tests/
+.git/
+.github/
+.venv/
+**/__pycache__/
+**/node_modules/
+web/dist/
