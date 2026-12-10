@@ -26,8 +26,8 @@
 | 17 | Risk altındaki kararlar + karar-dakika | B, C | [x] (PR #12) |
 | 18 | Kim ne biliyor (3 renk) | C, D | [ ] kod hazır, arayüz onaylandı, API'ye bağlı (`feat/18-19-beliefs-minimal`) |
 | 19 | En az mesaj önerisi | C | [ ] kod hazır, arayüz onaylandı, API'ye bağlı (aynı dal) |
-| 20 | S2 + S3 kör çalıştırma | A | [ ] |
-| 21 | Teslim paketi: Docker Compose, on-prem notu, README testi | E | [ ] |
+| 20 | S2 + S3 kör çalıştırma | A | [ ] model erişimi (kredi) bekliyor; komutlar README → Blind run |
+| 21 | Teslim paketi: Docker Compose, on-prem notu, README testi | E | [ ] kod hazır (`feat/20-21-delivery`); Docker'ı ekipte biri dener; pitch/video elle |
 
 **Şu an:** 01–17 `main`'de (PR #3–#12). 18 + 19 `feat/18-19-beliefs-minimal`'da (ızgara ve plan arayüzü onaylandı, API'ye bağlı). API kredisi gelince tam S1 çıkarımı ve değerlendirme. Önceden bitenler (şema, Teams okuyucu, güncellik, kaynak sınıfı, checkpoint, kanal sinyali, S1 anahtarı + değerlendirici): `changelog.md`.
 

@@ -20,14 +20,43 @@ We measure Elia's 7 metrics plus **decision-minutes on wrong information**.
 
 ## Quick start
 
+Needs Python 3.12 and Node 24.
+
 ```bash
-python -m venv .venv
+python3.12 -m venv .venv
 .venv/Scripts/activate          # Windows; on macOS/Linux: source .venv/bin/activate
 pip install -e ".[dev]"
-cp .env.example .env            # add your ANTHROPIC_API_KEY
+cp .env.example .env            # add your ANTHROPIC_API_KEY (or run `ant auth login`)
 # unzip Elia's dataset into data/ (see data/README.md)
 pytest
+python -m core.pipeline S1 --offline     # ledger from the extraction cache (no API calls)
+uvicorn api.main:app --port 8000         # API
+cd web && npm ci && npm run dev          # web app on http://localhost:5173
 ```
+
+## Run with Docker (one command)
+
+```bash
+DATASET_DIR=/path/to/1_dataset_for_teams docker compose up --build
+# open http://localhost:8080
+```
+
+The API container builds the ledger for `COPILOT_SCENARIOS` (default `S1`) from the mounted dataset and the
+extraction cache, then serves the API; the web container serves the app and forwards `/api` and `/ws`. Nothing
+calls the model unless `COPILOT_EXTRACT=1`. Details, data handling and the replaceable model layer:
+[`docs/on-prem.md`](docs/on-prem.md).
+
+## Blind run of S2 and S3 (feature 20, once)
+
+Needs model access (`ant auth login` or a funded `ANTHROPIC_API_KEY`). Run once, do not change code afterwards,
+report the result as it comes out:
+
+```bash
+python -m core.extract S2 --dry-run && python -m core.extract S3 --dry-run   # count and rough cost
+python -m core.pipeline S2 && python -m core.pipeline S3                     # extract + ledger + findings
+```
+
+The scorecard (`/scorecard`) then fills the S2 and S3 columns; key-based measures stay "n/a (blind)".
 
 ## For the team: working with Claude
 
@@ -109,6 +138,7 @@ Write `ingest/<channel>.py` with a `read(path, scenario, root) -> list[Message]`
 | Decisions at risk + decision-minutes without / with the tool (feature 17) | ✅ |
 | Who knows what (3 colours, 5 levels) · fewest messages (greedy set cover) (features 18, 19) | ✅ |
 | Installable app (PWA), offline last picture (feature 15) | ✅ (phone install to be tried) |
-| On-prem note, Docker Compose | ⬜ |
+| On-prem note, Docker Compose (feature 21) | ✅ |
+| S2 + S3 blind run (feature 20) | ⬜ (needs model access) |
 
 All data in this project is synthetic. The Elia dataset is not included in this repository.
