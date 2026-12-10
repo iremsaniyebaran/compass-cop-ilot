@@ -58,6 +58,18 @@ def test_open_an_incident_in_the_app(client):  # noqa: F811
     assert [s["step_id"] for s in inc["steps"]] == ["crew_on_site"]
 
 
+def test_an_incident_opened_in_the_field_reaches_the_crisis_room(client):  # noqa: F811
+    assert act(client, "open_incident", "pole_down:Otherburg pylon 7").status_code == 200
+    login(client, "Mia", "Main crisis room", 3)
+    def cards(at):
+        return [a for a in client.get("/api/snapshot", params={"scenario": "S1", "at": at}).json()["alerts"]
+                if a["kind"] == "field_report"]
+    [card] = cards(AT)
+    assert card["severity"] == "red" and "Ana (Field North)" in card["what_changed"]
+    assert card["priority"] == 0                                   # a fresh report from the site goes on top
+    assert cards("2027-01-19T17:20:00+01:00") == []                 # replay: not opened yet then
+
+
 def test_an_old_ledger_gets_the_new_action_kinds_and_stays_append_only(tmp_path):
     path = tmp_path / "old.sqlite"
     db = sqlite3.connect(path)

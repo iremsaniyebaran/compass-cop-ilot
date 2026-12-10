@@ -152,6 +152,10 @@ export function plain(group: Alert[], name: Name): Plain {
         asset: null,
       }
     }
+    case 'field_report': {
+      // a field team opened an incident in the app: say who, in plain words, and fly the map there
+      return { headline: a.title, body: clean(w.replace(/owner: (.+)\.$/, (_s, c: string) => `${cap(the(party(c)))} owns it.`)), asset: a.id.split(':').slice(2).join(':') || null }
+    }
     case 'channel_down': {
       const m = /^(\w+) silent for (\d+) min/.exec(a.title)
       return { headline: m ? (m[2] === '0' ? `${m[1]} has gone quiet` : `No messages from ${m[1]} for ${m[2]} min`) : a.title, body: clean(w), asset: null }

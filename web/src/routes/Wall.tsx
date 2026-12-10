@@ -1,7 +1,7 @@
 // Wall view /wall (feature 10, productContext.md -> Duvar): Do now · map + table · alert list · replay.
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { hhmm } from '../api/format.ts'
-import { lastSnapshot, openingAt, readRole, rememberSnapshot, saveClock, scenarioRange } from '../api/session.ts'
+import { lastSnapshot, openingAt, readRole, readScenario, rememberSnapshot, saveClock, saveScenario, scenarioRange } from '../api/session.ts'
 import { useData } from '../api/source.tsx'
 import { planDraft } from '../api/format.ts'
 import type { AlignMessage, AlignPlan, Alert, DraftAction, GeoJson, LiveMessage, Role, ScenarioInfo, Snapshot } from '../api/types.ts'
@@ -35,7 +35,7 @@ export default function Wall({ mock = false }: Props) {
   const [role] = useState<Role>(() => readRole() ?? FALLBACK)
   const [offlineAt, setOfflineAt] = useState<string | null>(null)
   const [scenarios, setScenarios] = useState<ScenarioInfo[]>([])
-  const [scenario, setScenario] = useState('S1')
+  const [scenario, setScenario] = useState(readScenario)
   const [chosenAt, setAt] = useState<string | null>(null)
   const [playing, setPlaying] = useState(false)
   const [speed, setSpeed] = useState<Speed>(60)
@@ -411,6 +411,7 @@ export default function Wall({ mock = false }: Props) {
         scenarios={scenarios}
         scenario={scenario}
         onScenario={(id) => {
+          saveScenario(id)
           setScenario(id)
           setAt(null)
           setSnap(null)

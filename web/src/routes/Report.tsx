@@ -5,6 +5,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router'
 import { hhmm, longDate } from '../api/format.ts'
+import { readScenario, saveScenario } from '../api/session.ts'
 import { useData } from '../api/source.tsx'
 import type { Report, ScenarioInfo } from '../api/types.ts'
 import MessagePanel from '../components/MessagePanel.tsx'
@@ -18,7 +19,7 @@ const TONE: Record<string, string> = { red: 'red', amber: 'amber', green: 'green
 export default function ReportPage() {
   const source = useData()
   const [scenarios, setScenarios] = useState<ScenarioInfo[]>([])
-  const [scenario, setScenario] = useState('S1')
+  const [scenario, setScenario] = useState(readScenario)
   const [chosenAt, setAt] = useState<string | null>(null)
   const [rep, setRep] = useState<Report | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -63,6 +64,7 @@ export default function ReportPage() {
         </Link>
         <h1 className="cu-title">Management report</h1>
         <select aria-label="Scenario" value={scenario} onChange={(e) => {
+          saveScenario(e.target.value)
           setScenario(e.target.value)
           setAt(null)
           setRep(null)
