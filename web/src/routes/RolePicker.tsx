@@ -18,7 +18,8 @@ export default function RolePicker() {
   const current = readRole()
   const [level, setLevel] = useState<Role['level'] | null>(current?.level ?? null)
   const [cell, setCell] = useState(current?.level === 2 ? current.cell : '')
-  const [team, setTeam] = useState(current?.level === 1 ? current.cell : '')
+  // only a known field team: a free-text name matched no incidents and left the phone empty without a word
+  const [team, setTeam] = useState(current?.level === 1 && current.cell in FIELD_TEAMS ? current.cell : '')
   const [name, setName] = useState(current?.name ?? '')
   const [api, setApi] = useState<'checking' | 'ok' | 'down'>('checking')
 
@@ -29,7 +30,7 @@ export default function RolePicker() {
     )
   }, [])
 
-  const where = level === 3 ? 'Main crisis room' : level === 2 ? cell : team.trim()
+  const where = level === 3 ? 'Main crisis room' : level === 2 ? cell : team
   const ready = level !== null && where && name.trim()
 
   const go = () => {
@@ -74,13 +75,15 @@ export default function RolePicker() {
       )}
       {level === 1 && (
         <label className="field">
-          <span className="dim">Your team name</span>
-          <input value={team} onChange={(e) => setTeam(e.target.value)} list="field-teams" />
-          <datalist id="field-teams">
-            {Object.keys(FIELD_TEAMS).map((t) => (
-              <option key={t} value={t} />
+          <span className="dim">Your team</span>
+          <select value={team} onChange={(e) => setTeam(e.target.value)}>
+            <option value="">—</option>
+            {Object.entries(FIELD_TEAMS).map(([t, region]) => (
+              <option key={t} value={t}>
+                {t} ({region})
+              </option>
             ))}
-          </datalist>
+          </select>
         </label>
       )}
       <label className="field">
