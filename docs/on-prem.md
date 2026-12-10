@@ -20,7 +20,7 @@ DATASET_DIR=/path/to/1_dataset_for_teams docker compose up --build
 
 Settings (environment variables): `COPILOT_SCENARIOS` (default `S1`; e.g. `S1,S2,S3`), `COPILOT_EXTRACT`
 (`0` = cache only, the default; `1` = call the model for messages not extracted yet), `COPILOT_MODEL`,
-`ANTHROPIC_API_KEY` (only with `COPILOT_EXTRACT=1` or live messages), `COPILOT_PORT` (default `8080`).
+`ANTHROPIC_API_KEY` or `GEMINI_API_KEY` (only with `COPILOT_EXTRACT=1` or live messages), `COPILOT_PORT` (default `8080`).
 
 ## Data stays at Elia
 
@@ -39,9 +39,10 @@ The model is used for one task: turning each message into claims with an exact q
 whose quote is not in the message are dropped). Everything after that (status, freshness, conflicts, who knows
 what, decisions at risk, fewest messages) is rule-based code. That makes the model layer replaceable:
 
-1. **Claude in an EU region** under Elia's own agreement (`COPILOT_MODEL`).
+1. **Claude or Gemini** under Elia's own agreement: both are already wired in; `COPILOT_MODEL` picks one
+   (`claude-...` or `gemini-...`). Same prompt, same output schema, same rules afterwards.
 2. **An open-weight model on Elia's own servers:** `core/extract.py` is the only file that calls a model; it takes
-   one message and must return the `ExtractionOut` schema. Swapping the client there does not touch the rules.
+   one message and must return the `ExtractionOut` schema. Adding a third client there does not touch the rules.
 3. **No model at all during replay:** see below.
 
 ## Offline replay

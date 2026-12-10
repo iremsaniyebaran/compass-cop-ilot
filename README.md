@@ -26,7 +26,7 @@ Needs Python 3.12 and Node 24.
 python3.12 -m venv .venv
 .venv/Scripts/activate          # Windows; on macOS/Linux: source .venv/bin/activate
 pip install -e ".[dev]"
-cp .env.example .env            # add your ANTHROPIC_API_KEY (or run `ant auth login`)
+cp .env.example .env            # ANTHROPIC_API_KEY (or `ant auth login`), or GEMINI_API_KEY + COPILOT_MODEL=gemini-...
 # unzip Elia's dataset into data/ (see data/README.md)
 pytest
 python -m core.pipeline S1 --offline     # ledger from the extraction cache (no API calls)
@@ -48,7 +48,7 @@ calls the model unless `COPILOT_EXTRACT=1`. Details, data handling and the repla
 
 ## Blind run of S2 and S3 (feature 20, once)
 
-Needs model access (`ant auth login` or a funded `ANTHROPIC_API_KEY`). Run once, do not change code afterwards,
+Needs model access (`ant auth login`, a funded `ANTHROPIC_API_KEY`, or a billed `GEMINI_API_KEY` with `COPILOT_MODEL=gemini-...`). Use the same model as for S1. Run once, do not change code afterwards,
 report the result as it comes out:
 
 ```bash

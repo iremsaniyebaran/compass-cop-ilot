@@ -1,11 +1,12 @@
-"""Claude reads messages into claims, decisions and questions (feature 04). The model only reads:
+"""A language model (Claude, or Gemini when COPILOT_MODEL starts with "gemini") reads messages into claims,
+decisions and questions (feature 04). The model only reads:
 ids, times, asset resolution, value normalisation and every judgement happen in code.
 
     python -m core.extract S1 --dry-run      # how many messages are not cached yet, rough cost
     python -m core.extract S1                # extract (cached messages cost nothing)
     python -m core.extract S1 --limit 20     # try a few first
 
-Cache: cache/<scenario>/<sha(message id)>_<prompt hash>.json holds the raw model output, so replay works
+Cache: cache/<scenario>/<sha(message id)>_<prompt hash>.json (Gemini: ..._<prompt hash>_<model>.json) holds the raw model output, so replay works
 offline and a better resolver never needs a new API call. Refusals and API errors skip the message and
 go to runs/<scenario>/extract_errors.jsonl; the run goes on.
 """
@@ -24,7 +25,7 @@ from enum import Enum
 from pathlib import Path
 
 import anthropic
-from pydantic import BaseModel, Field, ValidationError
+from pydantic import BaseModel, Field
 
 from core.assets import Grid
 from core.schema import (
@@ -120,9 +121,16 @@ def prompt_hash() -> str:
     return hashlib.sha256(prompt_text().encode("utf-8")).hexdigest()[:10]
 
 
-def cache_path(cache_dir: Path, message: Message) -> Path:
+def is_gemini(model: str) -> bool:
+    return model.startswith("gemini")
+
+
+def cache_path(cache_dir: Path, message: Message, model: str = DEFAULT_MODEL) -> Path:
+    """Claude entries keep the original name (the hand-extracted entries stay valid); Gemini entries carry the
+    model, so switching provider never mixes outputs."""
     key = hashlib.sha256(message.id.encode("utf-8")).hexdigest()[:16]
-    return cache_dir / message.scenario / f"{key}_{prompt_hash()}.json"
+    suffix = f"_{model}" if is_gemini(model) else ""
+    return cache_dir / message.scenario / f"{key}_{prompt_hash()}{suffix}.json"
 
 
 def message_payload(m: Message) -> str:
@@ -143,7 +151,7 @@ def _until(clock: str | None, m: Message) -> datetime | None:
         return None
 
 
-def convert(out: ExtractionOut, m: Message, grid: Grid) -> Extraction:
+def convert(out: ExtractionOut, m: Message, grid: Grid, extractor: str = "claude") -> Extraction:
     """Model output -> schema objects. Drops anything whose evidence is not in the message text."""
     result = Extraction()
     for i, c in enumerate(out.claims):
@@ -155,7 +163,7 @@ def convert(out: ExtractionOut, m: Message, grid: Grid) -> Extraction:
             attribute=c.attribute.value, value=canonical_word(c.attribute.value, c.value), unit=c.unit,
             kind=c.kind, assertion=c.assertion, certainty=c.certainty,
             valid_until=_until(c.valid_until, m), is_correction=c.is_correction,
-            recorded_at=m.sent_at, evidence_span=c.evidence_span, extractor="claude",
+            recorded_at=m.sent_at, evidence_span=c.evidence_span, extractor=extractor,
         ))
     for i, d in enumerate(out.decisions):
         if not d.evidence_span or d.evidence_span not in m.text:
@@ -212,31 +220,78 @@ def call_model(client, m: Message, model: str, effort: str, fallback: bool) -> t
     return r.parsed_output, info
 
 
+class ModelError(Exception):
+    """A provider error (Gemini) in the same family as anthropic.AnthropicError: the message is skipped."""
+
+
+def _gemini_client():
+    from google import genai  # GEMINI_API_KEY or GOOGLE_API_KEY; imported only when used
+
+    return genai.Client()
+
+
+def call_gemini(client, m: Message, model: str) -> tuple[ExtractionOut | None, dict]:
+    """One Gemini request with the same prompt and output schema. Returns (output, info); None when blocked."""
+    from google.genai import errors, types
+
+    config = {
+        "system_instruction": prompt_text(),
+        "response_mime_type": "application/json",
+        "response_schema": ExtractionOut,
+        "max_output_tokens": 16000,
+    }
+    if model.startswith("gemini-2.5"):
+        config["thinking_config"] = types.ThinkingConfig(thinking_budget=0)   # extraction needs no thinking
+    try:
+        r = client.models.generate_content(model=model, contents=message_payload(m),
+                                           config=types.GenerateContentConfig(**config))
+    except errors.APIError as e:
+        raise ModelError(f"{getattr(e, 'code', '')} {e}") from e
+    usage = getattr(r, "usage_metadata", None)
+    cand = (r.candidates or [None])[0]
+    reason = getattr(getattr(cand, "finish_reason", None), "name", None)
+    block = getattr(getattr(r, "prompt_feedback", None), "block_reason", None)
+    info = {
+        "stop_reason": reason, "model": model,
+        "input_tokens": getattr(usage, "prompt_token_count", None),
+        "output_tokens": getattr(usage, "candidates_token_count", None),
+        "thinking_tokens": getattr(usage, "thoughts_token_count", None),
+        "cache_read_input_tokens": getattr(usage, "cached_content_token_count", None),
+    }
+    if block or cand is None or reason in {"SAFETY", "PROHIBITED_CONTENT", "BLOCKLIST", "SPII", "RECITATION"}:
+        info["stop_reason"] = "refusal"
+        info["refusal_category"] = str(block or reason)
+        return None, info
+    parsed = r.parsed if isinstance(r.parsed, ExtractionOut) else ExtractionOut.model_validate_json(r.text or "")
+    return parsed, info
+
+
 class Extractor:
     """Extracts messages with a disk cache. `client_factory` is injectable for tests."""
 
     def __init__(self, grid: Grid, cache_dir: Path = ROOT / "cache", runs_dir: Path = ROOT / "runs",
-                 client_factory: Callable[[], object] = _client, model: str | None = None,
+                 client_factory: Callable[[], object] | None = None, model: str | None = None,
                  effort: str | None = None, fallback: bool = True):
         self.grid = grid
         self.cache_dir, self.runs_dir = cache_dir, runs_dir
-        self.client_factory = client_factory
-        self._client = None
         self.model = model or os.getenv("COPILOT_MODEL", DEFAULT_MODEL)
+        self.provider = "gemini" if is_gemini(self.model) else "claude"
+        self.client_factory = client_factory or (_gemini_client if self.provider == "gemini" else _client)
+        self._client = None
         self.effort = effort or os.getenv("COPILOT_EFFORT", "low")
         self.fallback = fallback and self.model in FALLBACK_MODELS
         self.api_calls = 0
         self._lock = threading.Lock()
 
     def cached(self, m: Message) -> ExtractionOut | None:
-        p = cache_path(self.cache_dir, m)
+        p = cache_path(self.cache_dir, m, self.model)
         if not p.exists():
             return None
         data = json.loads(p.read_text(encoding="utf-8"))
         return ExtractionOut.model_validate(data["output"]) if data.get("output") is not None else None
 
     def is_cached(self, m: Message) -> bool:
-        return cache_path(self.cache_dir, m).exists()
+        return cache_path(self.cache_dir, m, self.model).exists()
 
     def _log_error(self, m: Message, info: dict) -> None:
         path = self.runs_dir / m.scenario / "extract_errors.jsonl"
@@ -252,11 +307,16 @@ class Extractor:
                 if self._client is None:
                     self._client = self.client_factory()     # fails without a key: logged, not raised
                 self.api_calls += 1
-            out, info = call_model(self._client, m, self.model, self.effort, self.fallback)
-        except (anthropic.AnthropicError, OSError, ValidationError) as e:   # skip the message, keep going
+            if self.provider == "gemini":
+                out, info = call_gemini(self._client, m, self.model)
+            else:
+                out, info = call_model(self._client, m, self.model, self.effort, self.fallback)
+        # skip the message, keep going. ValueError covers ValidationError and a missing Gemini key; TypeError is
+        # what the Anthropic client raises without credentials.
+        except (anthropic.AnthropicError, ModelError, OSError, ValueError, TypeError) as e:
             self._log_error(m, {"error": type(e).__name__, "detail": str(e)[:300]})
             return None
-        p = cache_path(self.cache_dir, m)
+        p = cache_path(self.cache_dir, m, self.model)
         p.parent.mkdir(parents=True, exist_ok=True)
         if out is None:
             self._log_error(m, info)          # refusals are cached too: replay stays offline
@@ -268,7 +328,7 @@ class Extractor:
 
     def extract(self, m: Message) -> Extraction:
         out = self.raw(m)
-        return convert(out, m, self.grid) if out else Extraction()
+        return convert(out, m, self.grid, self.provider) if out else Extraction()
 
     def extract_all(self, messages: list[Message], workers: int = 8) -> dict[str, Extraction]:
         with ThreadPoolExecutor(max_workers=max(1, workers)) as pool:
@@ -285,7 +345,12 @@ PRICE = {
     "claude-opus-5-5": (4.00, 20.00, 0.20),
     "claude-sonnet-5-5": (2.00, 10.00, 0.10),
     "claude-haiku-5-5": (0.10, 0.50, 0.01),   # cache-read price assumed at 10% of input
+    # Gemini (ai.google.dev pricing, looked up 2026-12-10; no explicit cache, so the system prompt is full price)
+    "gemini-2.5-flash-lite": (0.10, 0.40, 0.10),
+    "gemini-3.1-flash-lite": (0.25, 1.50, 0.25),
+    "gemini-3.5-flash-lite": (0.30, 2.50, 0.30),
 }
+EST_OUTPUT_GEMINI = 500                   # Gemini Flash-Lite thinks little or not at all
 
 
 def main() -> None:
@@ -296,7 +361,7 @@ def main() -> None:
     from ingest.load import load_scenario
 
     load_dotenv()
-    ap = argparse.ArgumentParser(description="Extract claims with Claude (cached).")
+    ap = argparse.ArgumentParser(description="Extract claims with Claude or Gemini (COPILOT_MODEL; cached).")
     ap.add_argument("scenario")
     ap.add_argument("--limit", type=int, default=None, help="only the first N messages")
     ap.add_argument("--workers", type=int, default=8)
@@ -310,8 +375,9 @@ def main() -> None:
     print(f"{a.scenario}: {len(messages)} messages, {len(todo)} not cached (model {ex.model}, effort {ex.effort})")
     if a.dry_run:
         pin, pout, pcache = PRICE.get(ex.model, PRICE[DEFAULT_MODEL])
-        cost = len(todo) * (EST_INPUT * pin + EST_OUTPUT * pout + EST_CACHED_SYSTEM * pcache) / 1e6
-        print(f"rough cost for the uncached messages: ~${cost:.2f} (guess: {EST_INPUT} in, {EST_OUTPUT} out "
+        est_out = EST_OUTPUT_GEMINI if ex.provider == "gemini" else EST_OUTPUT
+        cost = len(todo) * (EST_INPUT * pin + est_out * pout + EST_CACHED_SYSTEM * pcache) / 1e6
+        print(f"rough cost for the uncached messages: ~${cost:.2f} (guess: {EST_INPUT} in, {est_out} out "
               f"incl. thinking, {EST_CACHED_SYSTEM} cached system tokens per message)")
         return
     results = ex.extract_all(messages, workers=a.workers)
