@@ -1,9 +1,13 @@
 """Signed anchors of the ledger chain (docs/security.md -> S2.2). Keys made in the test; own fixture ledger."""
 
+import base64
+import hashlib
+import json
+
 import pytest
 
 from api.main import get_service
-from core import anchor, seclog
+from core import anchor, pqc, seclog
 from core.ledger import Ledger
 from tests.test_obligations_api import at, client, e40  # noqa: F401  (fixture)
 from tests.test_security import AT, _ledger
@@ -19,7 +23,7 @@ def test_stamp_verify_and_only_new_heads(tmp_path, _security_log):
     _ledger(path).close()
     key, pub = keys()
     first = anchor.stamp(path, "S1", key, store)
-    assert first and first["rows"] >= 10 and first["alg"] == "Ed25519"
+    assert first and first["rows"] >= 10 and first["suite"] == ["Ed25519", "ML-DSA-65"] and first["format"] == 2
     assert anchor.stamp(path, "S1", key, store) is None                        # nothing new, nothing written
     with Ledger(path) as led:
         led.add_approval("S1", "approve_draft", "d2", "Admin", "Main crisis room", 3, AT)
@@ -77,7 +81,7 @@ def test_forged_or_foreign_anchors_are_refused(tmp_path):
     other, _ = keys()
     anchor.stamp(path, "S1", other, store)                                     # signed by someone else's key
     ok, problems, _ = anchor.verify(path, "S1", pub, store)
-    assert not ok and "signature" in problems[0]
+    assert not ok and "another key" in problems[0]
     (store / "S1.jsonl").unlink()
     anchor.stamp(path, "S1", key, store)
     line = (store / "S1.jsonl").read_text(encoding="utf-8").replace('"rows": ', '"rows": 1')   # edited record
@@ -114,4 +118,60 @@ def test_integrity_endpoint_reports_anchors(client, tmp_path, monkeypatch):  # n
     assert body["ok"] and body["anchors"]["count"] == 1 and body["anchors"]["last_at"]
     monkeypatch.setenv(anchor.PUB_ENV, anchor.new_keys()[1])                     # someone else's key
     body = client.get("/api/integrity", params={"scenario": "S1"}).json()
-    assert not body["ok"] and "signature" in body["anchors"]["problems"][0]
+    assert not body["ok"] and "another key" in body["anchors"]["problems"][0]
+
+
+# ------------------------------------------------------------------ phase 3: hybrid (Ed25519 + ML-DSA-65)
+
+
+def _one(tmp_path):
+    path, store = tmp_path / "S1" / "ledger.sqlite", tmp_path / "anchors"
+    _ledger(path).close()
+    key, pub = keys()
+    anchor.stamp(path, "S1", key, store)
+    return path, store, key, pub
+
+
+def test_both_signatures_must_hold(tmp_path):
+    path, store, _, pub = _one(tmp_path)
+    rec = json.loads((store / "S1.jsonl").read_text(encoding="utf-8"))
+    assert len(base64.b64decode(rec["sigs"]["ML-DSA-65"])) == 3309                   # a real FIPS 204 signature
+    for alg in ("Ed25519", "ML-DSA-65"):
+        broken = {**rec, "sigs": {**rec["sigs"], alg: rec["sigs"]["Ed25519" if alg == "ML-DSA-65" else "ML-DSA-65"]}}
+        (store / "S1.jsonl").write_text(json.dumps(broken) + "\n", encoding="utf-8")
+        ok, problems, _ = anchor.verify(path, "S1", pub, store)
+        assert not ok and f"{alg} signature not valid" in problems[0]
+    only_classic = {k: v for k, v in pub.items() if k == "Ed25519"}
+    (store / "S1.jsonl").write_text(json.dumps(rec) + "\n", encoding="utf-8")
+    assert "no ML-DSA-65 public key" in anchor.verify(path, "S1", only_classic, store)[1][0]
+
+
+def test_stamping_needs_the_full_suite(tmp_path):
+    path = tmp_path / "S1" / "ledger.sqlite"
+    _ledger(path).close()
+    priv, _ = pqc.new_keys(["Ed25519"])                                             # classic key only
+    with pytest.raises(anchor.AnchorError, match="ML-DSA-65"):
+        anchor.stamp(path, "S1", anchor.private_key(priv), tmp_path / "anchors")
+
+
+def _classic_anchor(path, ed_key, at):
+    """A phase-2 (format 1) anchor, Ed25519 only, as core/anchor.py wrote it before phase 3."""
+    with Ledger(path) as led:
+        rows, head = led.chain_rows(), led.head()
+    rec = {"format": 1, "scenario": "S1", "rows": rows, "head": head, "alg": "Ed25519",
+           "key_id": hashlib.sha256(pqc.raw_public(ed_key.public_key())).hexdigest()[:16], "at": at}
+    rec["sig"] = base64.b64encode(ed_key.sign(anchor._body(rec))).decode()
+    return rec
+
+
+@pytest.mark.parametrize("at,ok", [("2026-12-10T12:00:00+00:00", True), ("2026-12-12T12:00:00+00:00", False)])
+def test_classic_anchors_only_before_the_cut_over(tmp_path, at, ok):
+    path, store = tmp_path / "S1" / "ledger.sqlite", tmp_path / "anchors"
+    _ledger(path).close()
+    key, pub = keys()
+    store.mkdir()
+    (store / "S1.jsonl").write_text(json.dumps(_classic_anchor(path, key["Ed25519"], at)) + "\n", encoding="utf-8")
+    good, problems, _ = anchor.verify(path, "S1", pub, store)
+    assert good is ok
+    if not ok:
+        assert "downgrade" in problems[0]

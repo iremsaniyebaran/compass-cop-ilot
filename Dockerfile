@@ -1,8 +1,12 @@
 # COP-ilot API (feature 21). Built by docker-compose.yml; see docs/on-prem.md.
 # The source stays in /app and is installed in editable mode: config/, prompts/ and the rules read files relative to
 # the repository root, so a plain (non-editable) install would not find them.
-# base image pinned by digest (docs/security.md S1.5); Dependabot proposes updates
-FROM python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016
+# base image pinned by digest (docs/security.md S1.5); Dependabot proposes updates. Debian trixie: OpenSSL 3.5, so
+# Python's own TLS (model calls, sign-in) offers the hybrid post-quantum X25519MLKEM768 key exchange (phase 3).
+FROM python:3.12-slim-trixie@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016
+
+# stop the build rather than ship a TLS library without post-quantum key exchange
+RUN python -c "import ssl,sys; v=ssl.OPENSSL_VERSION_INFO; print(ssl.OPENSSL_VERSION); sys.exit(0 if v[:2] >= (3, 5) else 1)"
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \

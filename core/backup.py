@@ -11,6 +11,10 @@ the backup and the extraction cache, with no internet.
   walked before it goes in; a broken chain is still saved (evidence) but marked, and logged as an alert.
 - The bundle is AES-256-GCM encrypted (authenticated: a changed byte makes the restore fail). AES-256 stays
   strong against quantum computers. Key: COPILOT_BACKUP_KEY (base64, 32 bytes), never in a file in the repo.
+- Signed (phase 3): with the server's signing keys (COPILOT_ANCHOR_KEY) the bundle gets `<file>.sig.json`, a hybrid
+  signature (config/crypto.json `archives.suite`: Ed25519 + ML-DSA-65) over its SHA-256. Anyone with the public keys
+  can check where a backup came from without the encryption key; with COPILOT_ANCHOR_PUB set, restore refuses a
+  bundle whose signature is missing or wrong, before decrypting anything.
 - Restore never writes over a live folder: it needs an empty or new target. It checks each file against the
   manifest's SHA-256 and walks each ledger's chain (core/ledger.py verify): exit 1 on any problem.
 """
@@ -32,7 +36,7 @@ from pathlib import Path
 from cryptography.exceptions import InvalidTag
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
-from core import dbcrypt, seclog
+from core import dbcrypt, pqc, seclog
 from core.ledger import Ledger
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -90,8 +94,51 @@ def _chain(data: bytes) -> dict:
             return {"ok": ok, "rows": n, "head": led.head(), "broken_at": where}
 
 
+def _archive_suite() -> list[str]:
+    return list(pqc.profile()["archives"]["suite"])
+
+
+def _sig_path(bundle: Path) -> Path:
+    return bundle.with_name(bundle.name + ".sig.json")
+
+
+def _sig_body(record: dict) -> bytes:
+    return json.dumps({k: v for k, v in record.items() if k != "sigs"}, sort_keys=True,
+                      separators=(",", ":")).encode("utf-8")
+
+
+def sign_bundle(bundle: Path, keys: dict) -> Path:
+    """Write the hybrid archive signature next to the bundle."""
+    suite = _archive_suite()
+    record = {"format": 1, "file": bundle.name, "sha256": _sha(bundle.read_bytes()), "suite": suite,
+              "key_ids": pqc.key_ids(keys, suite)}
+    record["sigs"], _ = pqc.sign(keys, suite, _sig_body(record))
+    out = _sig_path(bundle)
+    out.write_text(json.dumps(record, indent=1), encoding="utf-8")
+    return out
+
+
+def check_bundle(bundle: Path, pubs: dict) -> list[str]:
+    """Problems with the bundle's archive signature ([] = it came from the server and is unchanged)."""
+    p = _sig_path(bundle)
+    if not p.exists():
+        return ["no archive signature (.sig.json)"]
+    try:
+        record = json.loads(p.read_text(encoding="utf-8"))
+    except ValueError:
+        return ["archive signature unreadable"]
+    problems = []
+    if record.get("sha256") != _sha(bundle.read_bytes()):
+        problems.append("the bundle differs from the signed one")
+    if record.get("suite") != _archive_suite():
+        problems.append(f"signed with {record.get('suite')}, the policy asks for {_archive_suite()}")
+    problems += pqc.verify(pubs, _archive_suite(), record.get("sigs", {}), record.get("key_ids", {}),
+                           _sig_body(record))
+    return problems
+
+
 def create(runs_dir: Path, cache_dir: Path, out_dir: Path, key: bytes, now: datetime | None = None,
-           anchors_dir: Path | None = None) -> Path:
+           anchors_dir: Path | None = None, signing_keys: dict | None = None) -> Path:
     files: dict[str, bytes] = {}
     ledgers: dict[str, dict] = {}
     for led_path in sorted(runs_dir.glob("*/ledger.sqlite")):
@@ -130,14 +177,23 @@ def create(runs_dir: Path, cache_dir: Path, out_dir: Path, key: bytes, now: date
     out_dir.mkdir(parents=True, exist_ok=True)
     out = out_dir / f"copilot-{stamp}.cpb"
     out.write_bytes(sealed)
-    seclog.event("backup_created", "info", file=out.name, ledgers=len(ledgers), files=len(files))
+    if signing_keys:
+        sign_bundle(out, signing_keys)
+    seclog.event("backup_created", "info", file=out.name, ledgers=len(ledgers), files=len(files),
+                 signed=bool(signing_keys))
     return out
 
 
-def restore(bundle: Path, target: Path, key: bytes) -> dict:
-    """Decrypt, check, write to `target` (empty or new). Returns the manifest's ledger part, re-verified."""
+def restore(bundle: Path, target: Path, key: bytes, pubs: dict | None = None) -> dict:
+    """Decrypt, check, write to `target` (empty or new). Returns the manifest's ledger part, re-verified.
+    With `pubs` (the server's public keys) the archive signature must hold first."""
     if target.exists() and any(target.iterdir()):
         raise BackupError(f"{target} is not empty: restore into a new folder, then move it in place.")
+    if pubs is not None:
+        problems = check_bundle(bundle, pubs)
+        if problems:
+            seclog.event("backup_rejected", "alert", file=bundle.name, reason="; ".join(problems)[:300])
+            raise BackupError("The backup's signature does not hold: " + "; ".join(problems))
     raw = bundle.read_bytes()
     if not raw.startswith(MAGIC):
         raise BackupError("Not a COP-ilot backup.")
@@ -198,15 +254,17 @@ def main(argv: list[str] | None = None) -> int:
             print(new_key())
             return 0
         if a.cmd == "create":
-            out = create(a.runs, a.cache, a.out, load_key(), anchors_dir=a.anchors)
+            signing = pqc.private_keys(os.environ["COPILOT_ANCHOR_KEY"]) if os.environ.get("COPILOT_ANCHOR_KEY") else None
+            out = create(a.runs, a.cache, a.out, load_key(), anchors_dir=a.anchors, signing_keys=signing)
             print(f"backup written: {out}")
             return 0
-        ledgers = restore(a.bundle, a.to, load_key())
+        pubs = pqc.public_keys(os.environ["COPILOT_ANCHOR_PUB"]) if os.environ.get("COPILOT_ANCHOR_PUB") else None
+        ledgers = restore(a.bundle, a.to, load_key(), pubs)
         for s, v in sorted(ledgers.items()):
             print(f"{s}: chain OK, {v['rows']} rows, head {v['head'][:16]}")
         print(f"restored into {a.to}; move runs/ and cache/ from there into place, then start the API")
         return 0
-    except BackupError as e:
+    except (BackupError, pqc.SigningKeyError) as e:
         print(f"backup: {e}", file=sys.stderr)
         return 1
 
