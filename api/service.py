@@ -17,6 +17,7 @@ from align.catchup import catchup
 from align.findings import replay
 from align.metrics import scorecard
 from align.minimal import plan
+from align.report import Report, report
 from align.snapshot import ScenarioData, snapshot
 from core.assets import Grid
 from core.assets import load as load_grid
@@ -123,6 +124,10 @@ class Service:
         with self._lock:
             self._snapshots[key] = snap
         return snap
+
+    def report(self, scenario: str, at: datetime | None = None) -> Report:
+        """Management report (use case 3) at `at`, from the same cached snapshot as the Wall."""
+        return report(self.data(scenario), self.snapshot(scenario, at))
 
     def catchup(self, scenario: str, at: datetime | None = None) -> CatchUp:
         """'I just walked in' at `at` (default: scenario end), from the same cached snapshot as the Wall."""

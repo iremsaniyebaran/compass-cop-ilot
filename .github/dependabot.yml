@@ -20,7 +20,15 @@ updates:
     directory: "/"
     schedule:
       interval: weekly
+    ignore:
+      # stay on the Python CI and the lock files are made for; move all of them together, by hand
+      - dependency-name: "python"
+        versions: [">=3.13"]
   - package-ecosystem: docker
     directory: "/web"
     schedule:
       interval: weekly
+    ignore:
+      # stay on the Node LTS line (24); a new major is a deliberate change, not a weekly bump
+      - dependency-name: "node"
+        update-types: ["version-update:semver-major"]

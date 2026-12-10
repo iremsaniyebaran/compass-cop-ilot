@@ -21,7 +21,7 @@ card of its own, "Decision at risk: {decision}".
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from align.alerts import asset_name, build, region_cells
 from align.beliefs import beliefs
@@ -202,6 +202,32 @@ def _decision_alerts(data: ScenarioData, at: datetime, alerts: list[Alert], foun
     return out
 
 
+# parties whose waiting is a safety matter: a fire brigade kept 30 m away, police closing a motorway
+SAFETY_PARTIES = {"fire", "police", "Fire & rescue", "Police"}
+PER_PARTY = ("late_notification", "stale_team")      # one card per party: grouped per step / fact on the screen
+
+
+SAFETY_FRESH = timedelta(minutes=60)   # an amber safety card older than this is listed by severity like the rest
+
+
+def _prioritise(ctx, alerts: list[Alert], obligation_msg: dict[str, str], at: datetime) -> list[Alert]:
+    """"Do now" order: life safety first (fire or police waiting for us; red, or amber from the last hour), then red,
+    then amber;
+    newest first in each, so the card that just appeared is on top and a card open since the afternoon sinks
+    (it stays listed)."""
+    out = []
+    for a in alerts:
+        party = a.id.rsplit(":", 1)[-1] if a.kind in PER_PARTY else None
+        asker = ctx.sender_cell(obligation_msg[a.id]) if a.id in obligation_msg else None
+        safety = (party in SAFETY_PARTIES or asker in SAFETY_PARTIES) and (
+            a.severity is Severity.red or at - a.created_at <= SAFETY_FRESH)
+        priority = 0 if safety else 1 if a.severity is Severity.red else 2
+        group = a.id.rsplit(":", 1)[0] if party else None
+        out.append(a.model_copy(update={"priority": priority, "group": group}))
+    out.sort(key=lambda a: (a.priority, a.severity is not Severity.red, -a.created_at.timestamp(), a.id))
+    return out
+
+
 def snapshot(data: ScenarioData, at: datetime) -> Snapshot:
     ctx = data.ctx
     incs = find_incidents(ctx, at, data.grid, data.approvals)
@@ -220,8 +246,8 @@ def snapshot(data: ScenarioData, at: datetime) -> Snapshot:
     alerts += late + outside + _obligation_alerts(data, at) + _channel_alerts(data, at, channels)
     found = risks(ctx, at)
     alerts = _decision_alerts(data, at, alerts, found)
-    alerts.sort(key=lambda a: (a.severity is not Severity.red, a.created_at, a.id))
     dues = find_obligations(ctx, data.questions, at)
+    alerts = _prioritise(ctx, alerts, {d.obligation.id: d.obligation.message_id for d in dues}, at)
     answered = {d.obligation.id.removeprefix("obligation:"): d.obligation.answered_at for d in dues}
     questions = [q.model_copy(update={"closed_at": answered.get(q.id)}) for q in data.questions if q.opened_at <= at]
     return Snapshot(
