@@ -71,7 +71,7 @@ Yönlendirme: rol seçilmemişse her route `/?next=<istenen sayfa>`'ya gider (g�
 | `GET /api/session`, `DELETE /api/session` | rol / `{"ok":true}` | oturumu oku / bitir; oturum yoksa 401 `no_session`. Çerez `Path=/` (replay WebSocket'i de taşır, S1.2) |
 | `GET /api/auth/mode` | `{"mode":"demo"\|"oidc"}` | oturumsuz; "Who are you?" hangi ekranı göstereceğini buradan bilir (S1.1) |
 | `GET /api/auth/login`, `GET /api/auth/callback` | 302 | kurumsal giriş (OIDC, kod + PKCE); dönüş `/?signin=ok` ya da `/?signin=<hata kodu>`. `oidc` modunda `POST /api/session` 403 `oidc_only` |
-| `GET /api/integrity?scenario=S1` | `{"ok","rows","head","broken_at"}` | ledger hash zincirini şimdi yürür; seviye ≥ 2; kopukluk güvenlik uyarısı |
+| `GET /api/integrity?scenario=S1` | `{"ok","rows","head","broken_at","anchors"}` | ledger hash zincirini şimdi yürür; `COPILOT_ANCHOR_PUB` varsa imzalı çapaları da (`anchors: {ok,count,last_at,problems}`, yoksa `null`); seviye ≥ 2; kopukluk güvenlik uyarısı |
 | `POST /api/actions` | `{"ok":true,"approval_id":…}` | **oturum gerekir** (yoksa 401 `no_session`); gövde: `{"scenario","kind":"approve_draft|edit_draft|reject_draft|confirm_step|add_step|approve_step|set_eta|open_incident","target_id","payload":{}}`; aktör gövdeden değil oturumdan (gövdedeki `actor` yok sayılır); yetki kuralları `systemPatterns.md` |
 | `POST /api/messages/live` | `Message` | canlı mesaj girişi (`channel=live`); **oturum, seviye ≥ 2**; `text` ≤ 4000. Kaynak kuralı `systemPatterns.md` → Yetki |
 | `WS /ws/replay?scenario=S1&speed=60&from=<ISO>` | her saniye `Snapshot` | speed: 1, 10, 60, 300 |

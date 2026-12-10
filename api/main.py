@@ -10,6 +10,8 @@ from __future__ import annotations
 
 import asyncio
 import json
+import os
+from contextlib import asynccontextmanager
 from datetime import datetime, timedelta
 from typing import Annotated, Literal
 
@@ -23,7 +25,7 @@ from pydantic import BaseModel, Field
 from align.approvals import Actor, act_on_draft
 from api import auth, oidc, scope
 from api.service import NotReady, Service, scenarios
-from core import seclog, textsafe, trust
+from core import anchor, seclog, textsafe, trust
 from core.checkpoints import can_confirm, library
 from core.ledger import Ledger
 from core.parties import field_region
@@ -33,7 +35,30 @@ from ingest.common import BRUSSELS
 
 DEV_ORIGINS = ["http://localhost:5173"]
 
-app = FastAPI(title="COP-ilot", version="0.2.0")
+ANCHOR_EVERY_S = float(os.environ.get("COPILOT_ANCHOR_EVERY") or 300)
+
+
+async def _anchor_loop(svc: Service) -> None:
+    """Every 5 minutes, sign each ledger's chain head (docs/security.md S2.2). On only with COPILOT_ANCHOR_KEY."""
+    key = anchor.private_key()
+    while True:
+        for s, p in anchor.ledgers(svc.runs_dir):
+            try:
+                await asyncio.to_thread(anchor.stamp, p, s, key)
+            except Exception as e:      # noqa: BLE001 - a failed anchor must not stop the API; it is logged
+                seclog.event("anchor_failed", "alert", scenario=s, detail=type(e).__name__)
+        await asyncio.sleep(ANCHOR_EVERY_S)
+
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    task = asyncio.create_task(_anchor_loop(_service)) if os.environ.get(anchor.KEY_ENV) else None
+    yield
+    if task:
+        task.cancel()
+
+
+app = FastAPI(title="COP-ilot", version="0.2.0", lifespan=lifespan)
 app.add_middleware(GZipMiddleware, minimum_size=2048)      # the map background is ~0.9 MB of GeoJSON
 app.add_middleware(CORSMiddleware, allow_origins=DEV_ORIGINS, allow_methods=["GET", "POST"],
                    allow_headers=["Content-Type"])
@@ -215,7 +240,14 @@ def get_integrity(svc: Svc, session: Sess, scenario: str) -> dict:
         head = led.head()
     if not ok:
         seclog.event("chain_broken", "alert", scenario=scenario, where=where, sid=session.sid)
-    return {"ok": ok, "rows": n, "head": head[:16], "broken_at": None if ok else where}
+    out = {"ok": ok, "rows": n, "head": head[:16], "broken_at": None if ok else where, "anchors": None}
+    if os.environ.get(anchor.PUB_ENV):                       # signed anchors (S2.2): checked with the public key
+        a_ok, problems, count = anchor.verify(path, scenario, anchor.public_key())
+        recs = anchor.anchors(scenario)
+        out["anchors"] = {"ok": a_ok, "count": count, "last_at": recs[-1]["at"] if recs else None,
+                          "problems": problems}
+        out["ok"] = ok and a_ok
+    return out
 
 
 # ------------------------------------------------------------------ session (docs/security.md -> S0.1)

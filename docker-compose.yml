@@ -31,6 +31,9 @@ services:
       COPILOT_ADMIN_PIN: ${COPILOT_ADMIN_PIN:-}             # empty: no PIN for crisis management (demo)
       COPILOT_MODEL_HOSTS: ${COPILOT_MODEL_HOSTS:-api.anthropic.com,generativelanguage.googleapis.com}
       COPILOT_SECURITY_LOG: runs/security.jsonl             # security events, one JSON per line (S1.6)
+      COPILOT_ANCHOR_KEY: ${COPILOT_ANCHOR_KEY:-}           # signs the chain head every 5 min (S2.2); empty = off
+      COPILOT_ANCHOR_PUB: ${COPILOT_ANCHOR_PUB:-}           # public key: /api/integrity checks the anchors
+      COPILOT_ANCHOR_DIR: anchors                           # in production: WORM storage, apart from runs/
       COPILOT_AUTH: ${COPILOT_AUTH:-demo}                   # oidc = organisation sign-in (S1.1, docs/security.md)
       OIDC_ISSUER: ${OIDC_ISSUER:-}
       OIDC_CLIENT_ID: ${OIDC_CLIENT_ID:-}
@@ -41,6 +44,7 @@ services:
       - ${DATASET_DIR:-./data/1_dataset_for_teams}:/app/data/1_dataset_for_teams:ro
       - ./cache:/app/cache
       - ./runs:/app/runs
+      - ./anchors:/app/anchors
     networks: [backend]                 # internal only: no route out (S1.3)
     read_only: true                     # writable: only the mounted cache/ and runs/, and /tmp
     tmpfs:

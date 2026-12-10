@@ -4,7 +4,7 @@ Goal: if the COP-ilot machine dies during a crisis, another machine runs it agai
 the backup and the extraction cache, with no internet.
 
   python -m core.backup keygen                      # once: prints a new key; put it in .env as COPILOT_BACKUP_KEY
-  python -m core.backup create                      # runs/*/ledger.sqlite + findings + cache/ -> backups/*.cpb
+  python -m core.backup create                      # ledgers, findings, security log, anchors, cache/ -> backups/*.cpb
   python -m core.backup restore backups/X.cpb --to restored/   # decrypt, check every file, verify every chain
 
 - Each ledger is copied with SQLite's online backup (consistent while the API writes) and its hash chain is
@@ -89,7 +89,8 @@ def _chain(data: bytes) -> dict:
             return {"ok": ok, "rows": n, "head": led.head(), "broken_at": where}
 
 
-def create(runs_dir: Path, cache_dir: Path, out_dir: Path, key: bytes, now: datetime | None = None) -> Path:
+def create(runs_dir: Path, cache_dir: Path, out_dir: Path, key: bytes, now: datetime | None = None,
+           anchors_dir: Path | None = None) -> Path:
     files: dict[str, bytes] = {}
     ledgers: dict[str, dict] = {}
     for led_path in sorted(runs_dir.glob("*/ledger.sqlite")):
@@ -103,6 +104,12 @@ def create(runs_dir: Path, cache_dir: Path, out_dir: Path, key: bytes, now: date
         findings = led_path.parent / "findings.json"
         if findings.exists():
             files[f"runs/{scenario}/findings.json"] = findings.read_bytes()
+    security_log = runs_dir / "security.jsonl"
+    if security_log.exists():                       # evidence for an incident (docs/incident-response.md)
+        files["runs/security.jsonl"] = security_log.read_bytes()
+    if anchors_dir and anchors_dir.exists():        # a second copy; the anchors' own store stays apart (S2.2)
+        for f in sorted(anchors_dir.glob("*.jsonl")):
+            files[f"anchors/{f.name}"] = f.read_bytes()
     if cache_dir.exists():
         for f in sorted(p for p in cache_dir.rglob("*") if p.is_file()):
             files[f"cache/{f.relative_to(cache_dir).as_posix()}"] = f.read_bytes()
@@ -180,6 +187,7 @@ def main(argv: list[str] | None = None) -> int:
     c.add_argument("--runs", type=Path, default=ROOT / "runs")
     c.add_argument("--cache", type=Path, default=ROOT / "cache")
     c.add_argument("--out", type=Path, default=ROOT / "backups")
+    c.add_argument("--anchors", type=Path, default=ROOT / "anchors")
     r = sub.add_parser("restore", help="decrypt, check and write a backup into an empty folder")
     r.add_argument("bundle", type=Path)
     r.add_argument("--to", type=Path, required=True)
@@ -189,7 +197,7 @@ def main(argv: list[str] | None = None) -> int:
             print(new_key())
             return 0
         if a.cmd == "create":
-            out = create(a.runs, a.cache, a.out, load_key())
+            out = create(a.runs, a.cache, a.out, load_key(), anchors_dir=a.anchors)
             print(f"backup written: {out}")
             return 0
         ledgers = restore(a.bundle, a.to, load_key())
