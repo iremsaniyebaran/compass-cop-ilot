@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>COP-ilot – UI prototype (feature 22)</title>
+<!-- Static prototype for feature 22 (uiSystem.md). Mock numbers only, no dataset text. -->
+<style>
+:root{--elia-orange:#FF7300;--elia-slate:#394D55;--on-orange:#1E2A30;--orange-text:#B35000;--bg:#fff;--surface:#F6F8F9;--line:#DDE3E6;--text:#1E2A30;--text-dim:#5F6F76;--c-red:#C62828;--c-amber:#9A6700;--c-amber-dot:#F2C200;--c-green:#1E7A46;--c-grey:#5F6F76;--radius:8px}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-family:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;font-size:16px}
+.mono{font-family:"IBM Plex Mono",ui-monospace,Consolas,monospace}
+.top{border-bottom:1px solid var(--line)}
+.top .in{max-width:1120px;margin:0 auto;padding:14px 24px;display:flex;align-items:center;justify-content:space-between}
+.brand{display:flex;align-items:center;gap:10px}
+.stripe{width:24px;height:6px;border-radius:3px;background:var(--elia-orange)}
+.brand b{font-size:20px}
+.dim{color:var(--text-dim);font-size:14px}
+.wrap{max-width:1120px;margin:0 auto;padding:24px}
+.band{background:var(--elia-slate);color:#fff;border-radius:var(--radius);padding:18px 20px;display:flex;justify-content:space-between;align-items:center;margin-bottom:28px}
+.band b{font-size:22px}
+.band span{color:#FFD2AD;font-size:15px}
+.box{border:1px solid var(--line);border-radius:var(--radius);overflow:hidden;margin-bottom:28px}
+.head{background:var(--surface);padding:12px 18px;display:flex;justify-content:space-between;align-items:center;font-weight:600}
+.head .dim{font-weight:400}
+.row{padding:14px 18px;border-top:1px solid var(--line)}
+.line{display:flex;justify-content:space-between;align-items:center;gap:16px}
+.name{font-weight:600}
+.ev{font-size:13px;color:var(--text-dim);margin-top:3px}
+.st{font-size:15px;white-space:nowrap}
+.ok{color:var(--c-green)}.wa{color:var(--c-amber)}.bad{color:var(--c-red)}.gr{color:var(--c-grey)}
+.btn{background:var(--elia-orange);color:var(--on-orange);border:none;border-radius:var(--radius);padding:9px 16px;font-weight:600;font-size:14px;cursor:pointer;font-family:inherit}
+.act{border-left:4px solid var(--elia-orange)}
+.bars{display:flex;gap:2px;margin-top:10px;height:28px}
+.bars i{flex:1;border-radius:2px;background:var(--c-green)}
+.bars i.a{background:var(--c-amber-dot)}.bars i.r{background:var(--c-red)}.bars i.g{background:#C9D1D5}
+.axis{display:flex;justify-content:space-between;font-size:12px;color:var(--text-dim);margin-top:4px}
+.fold{padding:14px 18px;border-top:1px solid var(--line);display:flex;justify-content:space-between;color:var(--text)}
+.fold:first-of-type{border-top:none}
+.legend{display:flex;gap:18px;font-size:13px;color:var(--text-dim);margin:-14px 0 28px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;vertical-align:-1px}
+.tl .row{display:flex;gap:16px}
+.tl .t{width:56px;color:var(--text-dim)}
+.replay{position:sticky;bottom:0;background:#fff;border-top:1px solid var(--line)}
+.replay .in{max-width:1120px;margin:0 auto;padding:12px 24px;display:flex;align-items:center;gap:14px}
+.replay input{flex:1;accent-color:var(--elia-orange)}
+.pill{border:1px solid var(--line);border-radius:999px;padding:3px 10px;font-size:13px}
+</style>
+</head>
+<body>
+<div class="top"><div class="in">
+  <div class="brand"><span class="stripe"></span><b>COP-ilot</b><span class="dim">for Elia crisis rooms</span></div>
+  <div class="dim"><span class="pill">S1 Winter storm</span> &nbsp; <span class="mono" style="font-size:18px;color:var(--text);font-weight:600">17:10</span> &nbsp; <span class="pill">Main crisis room · Level 3</span></div>
+</div></div>
+
+<div class="wrap">
+  <div class="band"><b>2 actions needed · 3 cells out of sync</b><span>689 decision-minutes at risk</span></div>
+
+  <div class="box">
+    <div class="head">Needs action <span class="dim">AI drafts, a person approves</span></div>
+    <div class="row act"><div class="line">
+      <div><div class="name"><span class="bad">●</span> Fire brigade thinks line 380.901 is still live</div><div class="ev">Earthed 16:57 by CCI · fire and rescue not told for 13 min</div></div>
+      <button class="btn">Review draft</button></div></div>
+    <div class="row act"><div class="line">
+      <div><div class="name"><span class="wa">●</span> Press line says 2.4 GW, confirmed figure is 1.6 GW</div><div class="ev">Corrected 15:20 by NCC · outgoing text not updated</div></div>
+      <button class="btn">Align</button></div></div>
+  </div>
+
+  <div class="box">
+    <div class="head">Who knows what <span class="dim">per crisis cell · since 13:45</span></div>
+    <div class="row"><div class="line"><span class="name">Main crisis room</span><span class="st ok">✓ Up to date</span></div>
+      <div class="bars" data-p="ggggggggggggggggggggggggggggggggggggggggggggggggggg"></div><div class="axis"><span>13:45</span><span>now</span></div></div>
+    <div class="row"><div class="line"><span class="name">CCI · Infrastructure</span><span class="st ok">✓ Up to date</span></div>
+      <div class="bars" data-p="ggggggggggggggggggggggggggaagggggggggggggggggggggggg"></div><div class="axis"><span>13:45</span><span>now</span></div></div>
+    <div class="row"><div class="line"><span class="name">CCC · Communication</span><span class="st wa">◷ Outdated figure</span></div>
+      <div class="bars" data-p="gggggggggggggggggaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"></div><div class="axis"><span>13:45</span><span>now</span></div></div>
+    <div class="row"><div class="line"><span class="name">Fire and rescue</span><span class="st bad">✕ Believes line is live</span></div>
+      <div class="bars" data-p="nnnnnnnnnnnnnnnngggggggggggggggggggggggggggggggrrrr"></div><div class="axis"><span>13:45</span><span>now</span></div></div>
+    <div class="row"><div class="line"><span class="name">FOD Economie</span><span class="st wa">◷ Waiting for update (32 min)</span></div>
+      <div class="bars" data-p="nnnnnnnnnnnnnnnnnnnnnnnnnnnngggggggggggggggggaaaaaa"></div><div class="axis"><span>13:45</span><span>now</span></div></div>
+  </div>
+  <div class="legend"><span><i style="background:var(--c-green)"></i>Same picture as the crisis room</span><span><i style="background:var(--c-amber-dot)"></i>Old value or waiting</span><span><i style="background:var(--c-red)"></i>Wrong value, may act on it</span><span><i style="background:#C9D1D5"></i>Not involved yet</span></div>
+
+  <div class="box">
+    <div class="head">Channels <span class="dim">heartbeat every 5 min</span></div>
+    <div class="row"><div class="line"><span class="name">Teams</span><span class="st ok">✓ Online</span></div></div>
+    <div class="row"><div class="line"><span class="name">WhatsApp</span><span class="st ok">✓ Online</span></div></div>
+    <div class="row"><div class="line"><span class="name">EECOMM logging</span><span class="st wa">◷ Late 7 min</span></div></div>
+  </div>
+
+  <div class="box tl">
+    <div class="head">What changed today <span class="dim">confirmed facts only</span></div>
+    <div class="row"><span class="t mono">16:57</span><span>Line 380.901 earthed at both ends <span class="dim">· Teams · CCI</span></span></div>
+    <div class="row"><span class="t mono">15:50</span><span>Line 380.901 out of service, conductor on the road <span class="dim">· Call · NCC</span></span></div>
+    <div class="row"><span class="t mono">15:20</span><span>Offshore loss corrected to 1.6 GW <span class="dim">· Teams · NCC</span></span></div>
+  </div>
+
+  <div class="box">
+    <a class="fold"><span>Assets – map and table</span><span class="dim">Show ▾</span></a>
+    <a class="fold" style="border-top:1px solid var(--line)"><span>Checklists – Conductor down on a road (3 of 7)</span><span class="dim">Show ▾</span></a>
+    <a class="fold" style="border-top:1px solid var(--line)"><span>All alerts (4)</span><span class="dim">Show ▾</span></a>
+  </div>
+</div>
+
+<div class="replay"><div class="in">
+  <button class="btn" aria-label="Play">▶</button><span class="mono dim">13:45</span><input type="range" min="0" max="100" value="62" aria-label="Replay time"><span class="mono dim">21:00</span>
+</div></div>
+
+<script>
+document.querySelectorAll('.bars').forEach(b=>{
+  const m={g:'',a:'a',r:'r',n:'g'};
+  b.innerHTML=[...b.dataset.p].map(c=>'<i class="'+m[c]+'"></i>').join('');
+});
+</script>
+</body>
+</html>

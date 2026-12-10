@@ -11,7 +11,7 @@
 
 Renk kaynağı: Elia Group logosunun SVG dosyası (wordmark `#394D55`, dalga sembolü `#FF7300`), 2026-12-10. Diğer tonlar kontrast için türetildi (hepsi beyaz üstünde ≥ 4.5:1).
 **Uygulama durumu:** mevcut kod (10, 13–19) hâlâ eski koyu temada; bu dosya hedef tasarım. Geçiş özellik 22'de, backend bitince; o zamana kadar yeni bileşen yazan mevcut koyu token'ları kullanır.
-Taslak: sohbette gösterilen "GitHub Status + Elia" mockup'ı; bu dosya tek kaynak. Tema: sadece açık.
+Görsel referans: `docs/ui-prototype-22.html` (tek dosya, mock sayılar; tarayıcıda aç). Çelişirse bu dosya geçerli. Tema: sadece açık.
 
 ## Token'lar (`web/src/styles/tokens.css`, olduğu gibi kopyala)
 ```css
@@ -78,6 +78,7 @@ Doğru: `color: var(--c-red)`. Yanlış: `color: #ff0000`, `color: red`, yeni re
 - **Butonlar:** yükseklik 40 px (telefonda 48), radius `--radius`. Birincil ("Review draft", "Align", "Approve"): `background: var(--elia-orange); color: var(--on-orange)`, 600; ekranda satır başına tek birincil buton. İkincil "Edit": beyaz, `border: 1px solid var(--line)`. "Reject": şeffaf, metin `--c-red`. Odak `box-shadow: var(--focus)`.
 - **Durum noktası:** 10 px daire; renk tokenları; yanında metin her zaman var (renk tek başına anlam taşımaz).
 - **Tablo:** satır yüksekliği 36 px, başlık `--text-dim` `--fs-xs`, satır ayırıcı `--line`, seçili satır `--surface-2`.
+- **Zaman çubukları (GitHub Status'un uptime çubukları gibi):** her hücre satırının altında senaryo başından şimdiye kadar eşit dilimler (≈ 8 dk), yükseklik 28 px, aralık 2 px, radius 2 px; yeşil = Duvar ile aynı bilgi, `--c-amber-dot` = eski değer ya da bekliyor, kırmızı = yanlış değer, `#C9D1D5` = henüz dahil değil. Altında solda başlangıç saati, sağda "now". Lejant listenin altında.
 - **Who knows what satırı:** hücre adı ("CCC · Communication"), sağda: `--c-green` ✓ "Up to date" · `--c-amber` saat ikonu "Outdated figure" · `--c-red` ✗ "Believes line is live" (en kritik yanlış inanç, kısa) · `--c-grey` "No info". Tıklayınca o hücrenin bildikleri ve kaynakları açılır. Ayrıntılı ızgara (hücre × bilgi, 24 px kare) sadece katlanmış "Who knows what – details" içinde.
 - **Stage listesi:** ✓ (`--c-green`) geçti, ● (`--c-amber`) sıradaki, ○ (`--c-grey`) bekliyor; geciken bildirim satırı `--c-red` + "{party} waiting {n} min".
 - **Kanal şeridi:** her kanal: nokta + ad (`--fs-xs`); down: nokta kırmızı + "Teams down 12 min".
