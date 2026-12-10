@@ -5,6 +5,7 @@ on:
     branches: [main]
 permissions:
   contents: read
+  pull-requests: read   # gitleaks-action lists the PR's commits; without it: "Resource not accessible by integration"
 # Actions are pinned to a commit (docs/security.md S1.5); Dependabot proposes updates (.github/dependabot.yml).
 jobs:
   python:
