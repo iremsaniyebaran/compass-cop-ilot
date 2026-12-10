@@ -216,6 +216,8 @@ export interface DataSource {
   snapshot(scenario: string, at: string | null): Promise<Snapshot>
   message(id: string): Promise<Message>
   geo(scenario: string): Promise<GeoJson>
+  /** The whole network (slim) for the map background; optional (the mock has none). */
+  grid?(): Promise<GeoJson>
   act(scenario: string, kind: DraftAction, draft: Draft, role: Role, at: string, text?: string): Promise<void>
   /** Tick a step, give the expected end, or open an incident; target: '<incident id>:<step>', '<incident id>',
    * '<type>:<place>'. Throws with the server's message when refused. */

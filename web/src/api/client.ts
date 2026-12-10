@@ -42,6 +42,7 @@ export const apiSource: DataSource = {
     call<Snapshot>(`/api/snapshot?${new URLSearchParams({ scenario, ...(at ? { at } : {}) })}`),
   message: (id) => call<Message>(messagePath(id)),
   geo: (scenario) => call<GeoJson>(`/api/geo?${new URLSearchParams({ scenario })}`),
+  grid: () => call<GeoJson>('/api/grid'),
   async act(scenario: string, kind: DraftAction, draft: Draft, role: Role, at: string, text?: string) {
     await call('/api/actions', post({ scenario, kind, target_id: draft.id, actor: role, payload: text ? { text } : {}, at }))
   },

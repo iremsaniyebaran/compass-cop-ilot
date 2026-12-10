@@ -16,6 +16,7 @@ from typing import Annotated, Literal
 from fastapi import Depends, FastAPI, Query, Request, WebSocket, WebSocketDisconnect
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
@@ -30,6 +31,7 @@ from ingest.common import BRUSSELS
 DEV_ORIGINS = ["http://localhost:5173"]
 
 app = FastAPI(title="COP-ilot", version="0.2.0")
+app.add_middleware(GZipMiddleware, minimum_size=2048)      # the map background is ~0.9 MB of GeoJSON
 app.add_middleware(CORSMiddleware, allow_origins=DEV_ORIGINS, allow_methods=["GET", "POST"],
                    allow_headers=["Content-Type"])
 
@@ -125,6 +127,12 @@ def get_align(svc: Svc, scenario: str, at: datetime | None = None) -> dict:
 def get_catchup(svc: Svc, scenario: str, at: datetime | None = None) -> CatchUp:
     """'I just walked in' (feature 13): the crisis on one page at `at`, every line with its sources."""
     return svc.catchup(_known(scenario), at)
+
+
+@app.get("/api/grid")
+def get_grid(svc: Svc) -> dict:
+    """The whole network (slim GeoJSON) for the map background."""
+    return svc.grid_context()
 
 
 @app.get("/api/checkpoints")
