@@ -59,7 +59,8 @@ jobs:
         working-directory: web
       # software bill of materials (CycloneDX), kept with the run
       - run: cyclonedx-py requirements requirements.lock --output-format JSON -o sbom-python.cdx.json
-      - run: npm sbom --sbom-format cyclonedx --omit dev > ../sbom-web.cdx.json
+      # from package-lock.json: this job does not install node_modules
+      - run: npm sbom --sbom-format cyclonedx --omit dev --package-lock-only > ../sbom-web.cdx.json
         working-directory: web
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
