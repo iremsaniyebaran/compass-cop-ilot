@@ -8,6 +8,7 @@
 - Çıkarım için Gemini de var (`feat/gemini-extractor`): `.env`'de `GEMINI_API_KEY` + `COPILOT_MODEL=gemini-3.1-flash-lite`. Önce `--limit 20`, gerçek maliyeti önbellekteki `info`'dan ölç; S2/S3'te S1 ile aynı modeli kullan.
 - S1 gerçek modelle çıkarıldı (Haiku, önbellekte); kurallar serbest metne göre düzeltildi (`fix/real-extraction-s1`): 78 uyarı, tuzak 3/11. Kalan: S2/S3 kör çalıştırma (aynı model), yönetim raporu, karar-dakika sayılarını gerçek veriyle yeniden ölç.
 - Sahadan checkpoint işaretleme, tahmini bitiş, elle olay açma ve Duvar "Incidents" sekmesi (`feat/field-checkpoints`). Genel kesintide model yokken de bilgi girişi bu yoldan.
+- Güvenlik yol haritası: `docs/security.md` (`chore/security-roadmap`). Faz 0 (S0.1–S0.6) kullanıcıyla birlikte yapılacak; önce §7'deki kararlar (demo PIN, `chain` tablosu, sertifika).
 - **Node:** react-router 8 Node ≥ 22.22 istiyor; ekip Node 24 kullanmalı (Node 22.17'de npm uyarı verir).
 - **Kontrol noktası:** Çarşamba 24:00 Dilim 0 (01–05): "S1'i oynatınca 16:57'de 380.141 topraklandı mı?"
 

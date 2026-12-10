@@ -9,7 +9,7 @@ Takım 18 Compass'ın Elia Group Grid Infrastructure Hackathon'u (Challenge 3, B
 @memory-bank/activeContext.md
 @memory-bank/progress.md
 
-Diğerleri otomatik yüklenmez. İşe başlamadan önce ilgili olanı oku: arayüz işinde `productContext.md` + `uiSystem.md` + `ui-registry.md`; okuyucu, kural, çıkarım ya da API işinde `systemPatterns.md` + `databaseSchema.md`; paket, komut, Claude çağrısı, veri seti yolu ya da CI işinde `techContext.md`; dışarıya bir şey yayımlayan, kişisel veri tutan ya da yapay zekanın karara etkisini değiştiren işte ayrıca `docs/regulations.md`.
+Diğerleri otomatik yüklenmez. İşe başlamadan önce ilgili olanı oku: arayüz işinde `productContext.md` + `uiSystem.md` + `ui-registry.md`; okuyucu, kural, çıkarım ya da API işinde `systemPatterns.md` + `databaseSchema.md`; paket, komut, Claude çağrısı, veri seti yolu ya da CI işinde `techContext.md`; dışarıya bir şey yayımlayan, kişisel veri tutan ya da yapay zekanın karara etkisini değiştiren işte ayrıca `docs/regulations.md`; kimlik, yetki, ağ, şifreleme ya da ledger işinde `docs/security.md`.
 
 | Dosya | Ne zaman bak |
 |---|---|
