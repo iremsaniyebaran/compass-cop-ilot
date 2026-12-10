@@ -31,6 +31,7 @@ export default function TopBar({ scenarios, scenario, onScenario, at, channels, 
         {hhmm(at)}
       </time>
       <ChannelStrip channels={channels} />
+      <Link className="hide-phone" to="/overview" title="Light overview (feature 22)">Overview</Link>
       <Link className="role-badge" to="/" title="Switch role">
         {role.cell} · {LEVEL[role.level]}
       </Link>

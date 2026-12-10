@@ -7,13 +7,14 @@ import CatchUpRoute from './routes/CatchUpRoute.tsx'
 import ReportRoute from './routes/ReportRoute.tsx'
 import RolePicker from './routes/RolePicker.tsx'
 import ScorecardRoute from './routes/ScorecardRoute.tsx'
-import { CellRoute, GuardedWall, PhoneRoute, SimpleRoute } from './routes/ViewRoutes.tsx'
+import { CellRoute, GuardedWall, OverviewRoute, PhoneRoute, SimpleRoute } from './routes/ViewRoutes.tsx'
 
 // Routes: productContext.md -> Ekranlar. Without a role every view goes to "/" (except /catchup, /scorecard).
 const router = createBrowserRouter([
   { path: '/', Component: RolePicker },
   { path: '/wall', Component: GuardedWall },
   { path: '/onizleme', Component: SimpleRoute },
+  { path: '/overview', Component: OverviewRoute },
   { path: '/cell/:cellId', Component: CellRoute },
   { path: '/phone', Component: PhoneRoute },
   { path: '/catchup', Component: CatchUpRoute },

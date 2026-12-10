@@ -28,7 +28,7 @@
 | 19 | En az mesaj önerisi | C | [x] (PR #13) |
 | 20 | S2 + S3 kör çalıştırma | A | [ ] S2 yapıldı (10 Aralık: 41 bulgu, izlenebilirlik %100, karne dolu); S3 bekliyor |
 | 21 | Teslim paketi: Docker Compose, on-prem notu, README testi | E | [ ] kod `main`'de (PR #14, güvenlik #21, #23, #24); Docker hiç derlenmedi, ekipte biri dener; pitch/video elle |
-| 22 | Görsel yenileme: Elia renkleri + seçilecek düzen (backend bitince) | D | [ ] renkler kesin, düzen A–D arasında seçilecek; başlamadı |
+| 22 | Görsel yenileme: Elia renkleri + D (Vercel) düzeni, ayrı sayfa `/overview` | D | [~] `/overview` yazıldı (mock ile denendi); eski Wall ve `/onizleme` aynen duruyor |
 
 **Şu an (10 Aralık):** 01–19 ve 21'in kodu `main`'de (PR #3–#24). S1 ve S2 gerçek modelle çıkarıldı. Sonradan eklenenler: saha checkpoint'leri ve olay açma (#18), harita (#18), "Do now" önceliği ve gruplama (#22), güvenlik faz 0–2a (#21, #23, #24). Kalan: S3 kör çalıştırma, yönetim raporu, Docker denemesi, pitch.
 
@@ -195,8 +195,12 @@
 - [ ] Temiz klonla README adımları çalışıyor.
 - [ ] Challenge PDF'indeki 21 satırın hepsi ✓ (`docs/COP-ilot kapsam plani v2.pdf` Bölüm 1 tablosu).
 
-### 22 Görsel yenileme: Elia renkleri + seçilecek düzen
-**Önce:** kullanıcı `docs/ui-prototypes.html`teki A–D düzenlerinden birini (ya da birleşimini) seçer; seçim `uiSystem.md` → Layout ve `productContext.md` → Duvar'a yazılır.
+### 22 Görsel yenileme: Elia renkleri + D (Vercel) düzeni
+**Seçim (kullanıcı, 2026-12-10):** D (Vercel tarzı), **eski arayüz de kalsın**. Bu yüzden yeni görünüm ayrı sayfa: `/overview` (`web/src/routes/Overview.tsx`, `styles/overview.css`, stiller `.ov` altında, koyu tema token'larına dokunmaz). Wall üst çubuğunda "Overview" linki; `/overview` sekmelerinde Full Wall / Simple / I just walked in / Report / Scorecard.
+- [x] `/overview`: 4 sayı kartı (Actions needed, Cells out of sync, Decision-minutes at risk, Channels online), Needs action (taslak aç → Approve), Who knows what (hücre başına en kötü durum), Incidents (checklist adımları); hepsi `Snapshot`'tan, replay saatiyle.
+- [ ] Gerçek API ile S1 17:10 ve 19:30'da kontrol (yerelde veri yok, sadece mock denendi).
+- [ ] İstenirse Hücre/Telefon/Karne için açık tema (eski görünümler kalacak).
+Aşağıdaki eski plan (tüm görünümleri yeni token'lara çevirmek) kullanıcının "eskisi de dursun" kararıyla askıda:
 Kullanıcı kararı (2026-12-10): 3 dakikalık sunumda jüri ilk bakışta anlasın ve araç Elia'nın kendi aracı gibi görünsün. **Backend işleri (04 gerçek çıkarım, 20 kör çalıştırma) bitince başlanır**; o zamana kadar mevcut koyu tema kalır, yeni stil parça parça uygulanmaz.
 **UI:** `uiSystem.md` (token'lar, Layout, StatusList, butonlar, Yapma) ve `productContext.md` → Duvar (durum bandı, Needs action, Who knows what, Channels, katlanmış bölümler). Önce `?mock=1` ile 1280×800 ve 375×812 ekran görüntüsü, kullanıcı onayı, sonra tüm görünümler.
 **Logic:** yeni API yok; durum bandı sayıları `Snapshot`'tan (aksiyon = Needs action satırı, senkron dışı hücre = en az bir amber/kırmızı inanç, karar-dakika = 17). Hücre satırı durumu `Belief`'ten en kötü seviye.

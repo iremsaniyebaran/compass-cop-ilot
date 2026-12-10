@@ -1,7 +1,7 @@
 # uiSystem: arayüz sistemi
 
 ## Tasarım yönü
-**Elia renkleri, açık tema** (kullanıcı kararı, 2026-12-10). **Düzen henüz seçilmedi (2026-12-10):** dört prototip var, `docs/ui-prototypes.html`: A GitHub Status, B incident.io, C Linear, D Vercel. Seçilene kadar aşağıdaki Layout ve Duvar metinleri A'yı anlatır; renkler, token'lar ve Yapma listesi dördü için ortak ve **kesin**.
+**Elia renkleri, açık tema** (kullanıcı kararı, 2026-12-10). **Düzen: D (Vercel), ayrı sayfa `/overview` (kullanıcı kararı, 2026-12-10); eski koyu Wall ve `/onizleme` olduğu gibi kalır.** Prototip `docs/ui-prototype-22-vercel.html`. `/overview` renkleri `web/src/styles/overview.css` içinde `.ov` altında tanımlı (tokens.css'e dokunulmadı). Aşağıdaki Layout bölümü A'yı (GitHub Status) anlatır ve artık sadece referans; renkler, kontrast ve Yapma listesi kesin.
  Hedef: 3 dakikalık sunumda jüri ekrana ilk bakışta "ne oluyor, kim yanlış biliyor, ne yapmalıyım" sorularını cevaplasın ve aracı Elia'nın kendi aracı gibi hissetsin.
 - Açık tema, beyaz zemin, ince gri çizgiler, bol boşluk; her bilgi tek satır, satır sonunda tek durum ya da tek buton.
 - Ekranın en üstünde tek cümlelik **durum bandı** (GitHub'daki "All Systems Operational" gibi), altında çerçeveli listeler.
