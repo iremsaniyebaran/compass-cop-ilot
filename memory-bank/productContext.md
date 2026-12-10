@@ -65,6 +65,7 @@ Yönlendirme: rol seçilmemişse her route `/`'a gider (`/scorecard` ve `/catchu
 | `GET /api/messages/{id}` | `Message` | kaynak paneli |
 | `GET /api/geo?scenario=S1` | GeoJSON FeatureCollection | `properties.asset_id` |
 | `GET /api/catchup?scenario=S1&at=<ISO>` | `CatchUp` | |
+| `GET /api/align?scenario=S1&at=<ISO>` | `{"gaps","messages":[AlignmentAction],"decided":{id:{status,by,at}}}` | en az mesaj (19); plan mesajı `POST /api/actions` (`approve_draft` vb., `target_id` = mesaj id) |
 | `GET /api/scorecard` | `{"S1":{…},"S2":{…},"S3":{…}}` | |
 | `POST /api/actions` | `{"ok":true,"approval_id":…}` | gövde: `{"scenario","kind":"approve_draft|edit_draft|reject_draft|confirm_step|add_step|approve_step","target_id","actor":{"name","cell","level"},"payload":{}}`; yetki kuralları `systemPatterns.md` |
 | `POST /api/messages/live` | `Message` | canlı mesaj girişi (`channel=live`) |
@@ -92,9 +93,11 @@ Altta: "I just walked in →" (`/catchup`) ve "Scorecard →".
 
 - Uygulama: hücre seçiminde "Main crisis room" yok (o Seviye 3); Field seçilince "Your team name" alanında öneri listesi (Field North, Field South). Rol yoksa "Continue" kapalı. Altta API durumu ("API: ok" / "API: Can't reach the COP-ilot server.").
 
+- **Kim ne biliyor (18) ve en az mesaj (19):** Duvar'ın sol alt panelinde sekmeler "Assets" | "Who knows what" (ızgara açıkken harita küçülür). Izgara: satır hücre, sütun kritik bilgi (varlık + özellik), 24 px kare; tooltip "{cell} · {asset} {attribute}: {value} · {level}"; kareye tıklayınca panel "{cell} · {level} · {value}" + kaynaklar. Lejant: "needs to know, doesn't" · "old value" · "current value". Hiç değişen bilgi yoksa "Nothing has changed yet: everyone works from the same picture." Sağ sütunun üstünde açılır kart "Fewest messages: {gaps} gaps, {n} messages" (etiket "PLAN"); her mesaj "From {from} to {to} · {dil} · closes {k} gaps", taslak ve Approve/Edit/Reject.
+
 ### Hücre (`/cell/:cellId`)
 Üç bölüm: "Your alerts" · "Drafts waiting for you" · "Asked by outside parties". Her biri boşsa "Nothing here."
-- Your alerts: o hücrenin yapması gereken (`who_should_act`) ya da o hücreyle ilgili (bayat ekip vb.) uyarılar, kapalı kart; taslağı bekleyenler hariç. Drafts waiting for you: bu hücrenin onayını bekleyen taslaklı kartlar (Approve/Edit/Reject). Asked by outside parties: bu hücreye düşen cevapsız talepler ("{requester} asked: {request} · due HH:MM", kaynak çipi). Saat Duvar'ı izler (`copilot.clock`).
+- Your alerts: o hücrenin yapması gereken (`who_should_act`) ya da o hücreyle ilgili (bayat ekip vb.) uyarılar, kapalı kart; taslağı bekleyenler hariç. Drafts waiting for you: bu hücrenin onayını bekleyen taslaklı kartlar (Approve/Edit/Reject). Asked by outside parties: bu hücreye düşen cevapsız talepler ("{requester} asked: {request} · due HH:MM", kaynak çipi). Saat Duvar'ı izler (`copilot.clock`). En altta "Who knows what" ızgarası, hücrenin kendi satırı en üstte ve vurgulu.
 
 ### Telefon (`/phone`)
 Tek sütun; sadece kullanıcının ekibine ait varlıklar/olaylar. Üstte "Stage" listesi (✓ geçti, ● sıradaki, ○ bekliyor). Kart örneği metni: "380.141 is earthed. You may approach." Çevrimdışı şerit: "Offline – showing {time}".

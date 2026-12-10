@@ -94,12 +94,44 @@ export type Snapshot = {
   assets: AssetState[]
   alerts: Alert[]
   incidents: Incident[]
-  beliefs: unknown[]
+  beliefs: Belief[]
   obligations: Obligation[]
   mismatches: unknown[]
   channels: Record<string, ChannelHealth>
   questions: Question[]
   decisions?: Decision[]            // feature 17: decisions at risk (or resolved) at this moment
+}
+
+/** Who knows what (feature 18): level 0 unaware, 1 told, 2 seen, 3 confirmed, 4 common. */
+export type Belief = {
+  cell: string
+  asset_id: string
+  attribute: string
+  value: string
+  level: 0 | 1 | 2 | 3 | 4
+  evidence_message_ids: string[]
+  as_of: string
+  current: boolean
+  needs_to_know: boolean
+}
+
+/** Fewest messages (feature 19). */
+export type AlignMessage = {
+  id: string
+  from_cell: string
+  to: string
+  lang: string
+  claim_ids: string[]
+  draft_text: string
+  closes_gaps: string[]
+  weight: number
+}
+export type AlignPlan = {
+  scenario: string
+  at: string
+  gaps: number
+  messages: AlignMessage[]
+  decided: Record<string, { status: string; by: string; at: string }>
 }
 
 export type Decision = {
@@ -181,6 +213,8 @@ export interface DataSource {
   catchup(scenario: string, at: string | null): Promise<CatchUp>
   /** Elia's 7 measures + decision-minutes per scenario (feature 14). */
   scorecard(): Promise<Scorecard>
+  /** Fewest messages that close the gaps at a moment (feature 19). */
+  align(scenario: string, at: string | null): Promise<AlignPlan>
 }
 
 export type LiveMessage = { sender: string; sender_cell: string | null; text: string; at: string }

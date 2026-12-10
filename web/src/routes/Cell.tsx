@@ -9,6 +9,7 @@ import type { Alert, DraftAction, Role } from '../api/types.ts'
 import { useScenario } from '../api/useScenario.ts'
 import { useSnapshot } from '../api/useSnapshot.ts'
 import AlertCard from '../components/AlertCard.tsx'
+import BeliefGrid from '../components/BeliefGrid.tsx'
 import EditDraftDialog from '../components/EditDraftDialog.tsx'
 import MessagePanel from '../components/MessagePanel.tsx'
 import SourceChip from '../components/SourceChip.tsx'
@@ -88,6 +89,12 @@ export default function CellPage({ mock = false }: { mock?: boolean }) {
               })}
             </ul>
           )}
+        </section>
+        <section aria-labelledby="who-knows">
+          <h2 id="who-knows" className="section-title">Who knows what</h2>
+          <div className="panel">
+            <BeliefGrid beliefs={snap?.beliefs ?? []} names={{}} highlight={cell} onOpen={(ids) => open(ids)} />
+          </div>
         </section>
       </main>
       {panel && <MessagePanel ids={panel} title="Sources" onClose={() => setPanel(null)} />}

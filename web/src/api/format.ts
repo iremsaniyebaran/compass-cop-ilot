@@ -1,5 +1,5 @@
 // Display formats (productContext.md -> Görüntüleme biçimleri). Times are shown in Brussels time.
-import type { Freshness, Score, ClaimKind } from './types.ts'
+import type { AlignMessage, ClaimKind, Draft, Freshness, Score } from './types.ts'
 
 const TZ = 'Europe/Brussels'
 
@@ -63,4 +63,10 @@ export function statusColor(value: string | undefined): StatusColor {
 export function statusText(value: string | undefined): string {
   if (!value) return 'Unknown'
   return value === 'in_service' ? 'In service' : value.charAt(0).toUpperCase() + value.slice(1).replace(/_/g, ' ')
+}
+
+/** A planned message (feature 19) as a draft, so it is approved, edited or rejected like any other. */
+export function planDraft(m: AlignMessage): Draft {
+  return { id: m.id, to: m.to, lang: m.lang, text: m.draft_text, based_on_claim_ids: m.claim_ids,
+    status: 'proposed', approved_by: null, approved_at: null }
 }

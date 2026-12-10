@@ -107,7 +107,7 @@ Write `ingest/<channel>.py` with a `read(path, scenario, root) -> list[Message]`
 | S1 answer key 1.0-rc (43 items, all 101 evidence refs checked) + evaluator + golden 14:21 example end to end (feature 16) | ✅ |
 | 7-metric scorecard (golden / blind) (feature 14) | ✅ |
 | Decisions at risk + decision-minutes without / with the tool (feature 17) | ✅ |
-| Who knows what · fewest messages | ⬜ |
+| Who knows what (3 colours, 5 levels) · fewest messages (greedy set cover) (features 18, 19) | ✅ |
 | Installable app (PWA), offline last picture (feature 15) | ✅ (phone install to be tried) |
 | On-prem note, Docker Compose | ⬜ |
 

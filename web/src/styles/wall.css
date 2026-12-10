@@ -181,3 +181,29 @@
   font: inherit; background: var(--bg); color: var(--text); border: 1px solid var(--line);
   border-radius: var(--radius); height: 40px; padding: 0 var(--sp-2);
 }
+
+/* who knows what (feature 18) */
+.bg-wrap { padding: var(--sp-2) var(--sp-3); }
+.bg-table { border-collapse: collapse; font-size: var(--fs-xs); }
+.bg-table th { font-weight: 400; color: var(--text-dim); text-align: left; padding: 2px var(--sp-2); white-space: nowrap; }
+.bg-table thead th { font-family: var(--mono); color: var(--text); }
+.bg-table tbody th { color: var(--text); }
+.bg-table tr.mine th { color: var(--c-blue); font-weight: 600; }
+.bg-table td { padding: 2px var(--sp-2); text-align: center; }
+.bg-square { display: inline-block; width: 24px; height: 24px; border-radius: 4px; border: 0; padding: 0; cursor: pointer;
+  vertical-align: middle; }
+.bg-square.grey { background: var(--c-grey); }
+.bg-square.amber { background: var(--c-amber); }
+.bg-square.green { background: var(--c-green); }
+.bg-square.approved { outline: 2px dashed var(--c-green); outline-offset: 2px; }
+.bg-square:focus-visible { outline: none; box-shadow: var(--focus); }
+.bg-na::after { content: '·'; color: var(--line); }
+.bg-legend { display: flex; align-items: center; gap: var(--sp-2); font-size: var(--fs-xs); margin: var(--sp-2) 0 0; }
+.bg-legend .bg-square { width: 12px; height: 12px; cursor: default; margin-left: var(--sp-2); }
+/* the grid needs room: the map shrinks while it is open */
+.wall-left.grid-first { grid-template-rows: minmax(110px, 0.6fr) minmax(0, 1.4fr); }
+.panel-tabs { display: flex; gap: var(--sp-1); padding: var(--sp-2) var(--sp-3) 0; }
+
+/* fewest messages (feature 19) */
+.align-panel .summary { cursor: pointer; background: none; border: 0; color: inherit; text-align: left; padding: 0; font: inherit; }
+.align-list { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--sp-2); }

@@ -1,7 +1,9 @@
 // Mock data for the Wall (feature 10) until the UI is approved and wired to the API.
 // Team-written: invented places (Testville, Otherburg...), invented messages. No Elia text.
 import type {
+  AlignPlan,
   Alert,
+  Belief,
   CatchUp,
   CatchUpLine,
   AssetState,
@@ -187,6 +189,38 @@ const CATCHUP: Record<Exclude<keyof CatchUp, 'scenario' | 'as_of'>, MockLine[]> 
   ],
 }
 
+// Who knows what: per cell and fact, [from, value, level, current] - invented, after the mock messages above.
+const BELIEFS: [string, string, string, [string, string, Belief['level'], boolean][]][] = [
+  ['380.901', 'earthed', 'yes', [['CCI', 'yes', 3, true], ['CCNO', 'yes', 2, true], ['Fire & rescue', 'no', 3, false],
+    ['CCC', 'no', 1, false], ['CCP', 'yes', 1, true], ['DSO', '', 0, false]]],
+  ['150.71', 'status', 'in_service', [['CCP', 'in_service', 3, true], ['CC-Sud', 'out', 3, false], ['CCNO', 'in_service', 1, true],
+    ['DSO', 'out', 1, false], ['CCC', '', 0, false]]],
+  ['system:offshore', 'loss_mw', '1.6', [['NCC', '1.6', 3, true], ['CCP', '1.6', 2, true], ['CCC', '2.4', 3, false],
+    ['Press', '2.4', 1, false], ['FOD Economie', '', 0, false], ['CCNO', '1.6', 4, true]]],
+]
+function mockBeliefs(when: string): Belief[] {
+  if (!before(t('17:30'), when)) return []
+  return BELIEFS.flatMap(([asset_id, attribute, , rows]) => rows.map(([cell, value, level, current]) => ({
+    cell, asset_id, attribute, value, level, current, needs_to_know: level === 0 || !current,
+    evidence_message_ids: level ? [mid(3)] : [], as_of: t('17:30'),
+  })))
+}
+
+const PLAN = [
+  { id: 'align-mock-1', from_cell: 'CCI', to: 'whatsapp: Elia - Fire test', lang: 'nl', claim_ids: [], weight: 2,
+    draft_text: 'Update 16:57: 380.901 geaard. Graag bevestigen dat jullie dit gezien hebben.', closes_gaps: ['Fire & rescue|380.901|earthed'] },
+  { id: 'align-mock-2', from_cell: 'Main crisis room', to: 'briefing', lang: 'en', claim_ids: [], weight: 5,
+    draft_text: 'Update 17:28: 380.901 earthed; 150.71 back in service; offshore 1.6 GW. Please confirm you have seen this.',
+    closes_gaps: ['CCC|380.901|earthed', 'CC-Sud|150.71|status', 'CCC|150.71|status', 'CCC|system:offshore|loss_mw'] },
+  { id: 'align-mock-3', from_cell: 'CC-Sud', to: 'whatsapp: DSO liaison', lang: 'fr', claim_ids: [], weight: 3,
+    draft_text: 'Mise à jour 17:28 : 380.901 mis à la terre; 150.71 remis en service. Merci de confirmer la bonne réception.',
+    closes_gaps: ['DSO|380.901|earthed', 'DSO|150.71|status'] },
+  { id: 'align-mock-4', from_cell: 'NCC', to: 'Press', lang: 'nl', claim_ids: [], weight: 2,
+    draft_text: 'Update 15:20: offshore 1.6 GW. Graag bevestigen dat jullie dit gezien hebben.', closes_gaps: ['Press|system:offshore|loss_mw'] },
+  { id: 'align-mock-5', from_cell: 'NCC', to: 'FOD Economie', lang: 'nl', claim_ids: [], weight: 1,
+    draft_text: 'Update 15:20: offshore 1.6 GW. Graag bevestigen dat jullie dit gezien hebben.', closes_gaps: ['FOD Economie|system:offshore|loss_mw'] },
+]
+
 function mockIncidents(when: string): Incident[] {
   const step = (step_id: string, hm: string, n: number) =>
     before(t(hm), when) ? [{ step_id, passed_at: t(hm), evidence_message_ids: [mid(n)], confirmed_by: null, notified: {} }] : []
@@ -223,7 +257,7 @@ export const mockSource: DataSource = {
       .sort((a, b) => Number(a.severity !== 'red') - Number(b.severity !== 'red') || a.created_at.localeCompare(b.created_at))
     const assets = live(ASSETS, when).map(({ from: _f, until: _u, ...a }) => a)
     return {
-      scenario, at: when, assets, alerts, incidents: mockIncidents(when), beliefs: [], obligations: mockObligations(when), mismatches: [], questions: [],
+      scenario, at: when, assets, alerts, incidents: mockIncidents(when), beliefs: mockBeliefs(when), obligations: mockObligations(when), mismatches: [], questions: [],
       channels: { teams: 'online', whatsapp: before(t('17:20'), when) && !before(t('17:35'), when) ? 'late' : 'online',
         jabber: 'online', email: 'online', call: 'online', logging: 'online', eecomm: 'online' },
     }
@@ -255,6 +289,15 @@ export const mockSource: DataSource = {
       S2: { status: 'not_run' as const },
       S3: { status: 'not_run' as const },
     }
+  },
+  async align(scenario, at): Promise<AlignPlan> {
+    const when = at ?? t('21:00')
+    if (!before(t('17:30'), when)) return { scenario, at: when, gaps: 0, messages: [], decided: {} }
+    const done = Object.fromEntries(PLAN.filter((p) => decided.has(p.id)).map((p) => {
+      const d = decided.get(p.id)!
+      return [p.id, { status: d.status === 'rejected' ? 'reject_draft' : 'approve_draft', by: d.approved_by ?? '', at: d.approved_at ?? when }]
+    }))
+    return { scenario, at: when, gaps: PLAN.reduce((n, p) => n + p.closes_gaps.length, 0), messages: PLAN, decided: done }
   },
   async catchup(scenario, at) {
     const when = at ?? t('21:00')
