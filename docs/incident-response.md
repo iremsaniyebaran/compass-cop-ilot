@@ -63,7 +63,9 @@ calls are limited to allow-listed hosts; `egress_blocked` shows refused attempts
 1. Find the entry point (security log, nginx logs, host logs, CI history).
 2. Rotate every secret that could be exposed: `COPILOT_SESSION_SECRET`, `COPILOT_BACKUP_KEY` (new backups only; keep the
    old key sealed to read old backups), `COPILOT_ANCHOR_KEY` (`python -m core.anchor keygen`; keep the old **public**
-   key to verify old anchors), `OIDC_CLIENT_SECRET` (Entra), model API keys, TLS key.
+   key to verify old anchors), `OIDC_CLIENT_SECRET` (Entra), model API keys, TLS key. `COPILOT_LEDGER_KEY`: re-encrypt with a new key on the
+   clean host (decrypt with the old one in a sealed step); a suspected passkey device loss: remove its credential
+   from `runs/passkeys.sqlite` and let the person register a new one.
 3. Rebuild the images from the pinned, scanned sources (`docker compose build --no-cache`), not from the running host.
 4. Restore the last good state on a clean host:
    ```bash

@@ -2,6 +2,7 @@
 // Errors follow the contract {"error","message"}; the message is shown as it is.
 import type { AlignPlan, CatchUp, CheckpointType, DataSource, Draft, DraftAction, GeoJson, LiveMessage, Message, Report, Role, ScenarioInfo, Scorecard, Snapshot } from './types.ts'
 import { readRole } from './session.ts'
+import { createPasskey, signWithPasskey } from './passkey.ts'
 
 export const OFFLINE = "Can't reach the COP-ilot server."
 
@@ -52,6 +53,23 @@ async function withSession<T>(write: () => Promise<T>, role: Role | null): Promi
   }
 }
 
+/** An action the server wants signed (COPILOT_SIGNED_APPROVALS, docs/security.md S2.1): make a passkey on this
+ *  device if the person has none, then sign exactly this action and send it again with the signature. */
+async function action(body: Record<string, unknown>): Promise<unknown> {
+  try {
+    return await call('/api/actions', post(body))
+  } catch (e) {
+    if (!(e instanceof ApiError) || e.code !== 'signature_required') throw e
+  }
+  const info = await call<{ registered: number }>('/api/passkeys')
+  if (info.registered === 0) {
+    const reg = await call<{ options: Record<string, unknown> }>('/api/passkeys/register/options', post({}))
+    await call('/api/passkeys/register', post({ credential: await createPasskey(reg.options) }))
+  }
+  const sign = await call<{ options: Record<string, unknown> }>('/api/actions/sign-options', post(body))
+  return call('/api/actions', post({ ...body, signature: await signWithPasskey(sign.options) }))
+}
+
 function post(body: unknown): RequestInit {
   return { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }
 }
@@ -80,10 +98,10 @@ export const apiSource: DataSource = {
   geo: (scenario) => read<GeoJson>(`/api/geo?${new URLSearchParams({ scenario })}`),
   grid: () => read<GeoJson>('/api/grid'),
   async act(scenario: string, kind: DraftAction, draft: Draft, role: Role, at: string, text?: string) {
-    await withSession(() => call('/api/actions', post({ scenario, kind, target_id: draft.id, payload: text ? { text } : {}, at })), role)
+    await withSession(() => action({ scenario, kind, target_id: draft.id, payload: text ? { text } : {}, at }), role)
   },
   async incidentAction(scenario, kind, target, role, at, payload) {
-    await withSession(() => call('/api/actions', post({ scenario, kind, target_id: target, payload: payload ?? {}, at })), role)
+    await withSession(() => action({ scenario, kind, target_id: target, payload: payload ?? {}, at }), role)
   },
   checkpointTypes: () => read<CheckpointType[]>('/api/checkpoints'),
   replay(scenario, from, speed, onSnapshot, onEnd) {

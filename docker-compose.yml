@@ -34,6 +34,10 @@ services:
       COPILOT_ANCHOR_KEY: ${COPILOT_ANCHOR_KEY:-}           # signs the chain head every 5 min (S2.2); empty = off
       COPILOT_ANCHOR_PUB: ${COPILOT_ANCHOR_PUB:-}           # public key: /api/integrity checks the anchors
       COPILOT_ANCHOR_DIR: anchors                           # in production: WORM storage, apart from runs/
+      COPILOT_LEDGER_KEY: ${COPILOT_LEDGER_KEY:-}           # ledger encrypted at rest with SQLCipher (S2.3); empty = plain
+      COPILOT_SIGNED_APPROVALS: ${COPILOT_SIGNED_APPROVALS:-off}   # off | external | all: passkey-signed approvals (S2.1)
+      COPILOT_RP_ID: ${COPILOT_RP_ID:-localhost}            # the site name passkeys are bound to
+      COPILOT_RP_ORIGINS: ${COPILOT_RP_ORIGINS:-https://localhost:8443}
       COPILOT_AUTH: ${COPILOT_AUTH:-demo}                   # oidc = organisation sign-in (S1.1, docs/security.md)
       OIDC_ISSUER: ${OIDC_ISSUER:-}
       OIDC_CLIENT_ID: ${OIDC_CLIENT_ID:-}

@@ -23,7 +23,6 @@ import hashlib
 import io
 import json
 import os
-import sqlite3
 import sys
 import tarfile
 import tempfile
@@ -33,7 +32,7 @@ from pathlib import Path
 from cryptography.exceptions import InvalidTag
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
-from core import seclog
+from core import dbcrypt, seclog
 from core.ledger import Ledger
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -67,11 +66,13 @@ def _sha(data: bytes) -> str:
 
 
 def _ledger_copy(path: Path) -> bytes:
-    """A consistent copy of a live SQLite file (online backup API), as bytes."""
+    """A consistent copy of a live SQLite file (online backup API), as bytes. An encrypted ledger (S2.3) stays
+    encrypted in the copy, with the same key."""
+    key = dbcrypt.ledger_key()
     with tempfile.TemporaryDirectory() as tmp:
         dst = Path(tmp) / "copy.sqlite"
-        src_db = sqlite3.connect(f"file:{path.as_posix()}?mode=ro", uri=True)
-        dst_db = sqlite3.connect(dst)
+        src_db = dbcrypt.connect(path, key, readonly=True)
+        dst_db = dbcrypt.connect(dst, key)
         try:
             src_db.backup(dst_db)
         finally:
