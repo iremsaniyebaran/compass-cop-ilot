@@ -422,6 +422,8 @@ class Alert(BaseModel):
     draft: Draft | None = None
     evidence_message_ids: list[str]
     created_at: datetime
+    priority: int = 2                        # 0 life safety (fire, police waiting), 1 red, 2 amber: "Do now" order
+    group: str | None = None                 # cards about the same step or fact (one per party) share a group
 
 
 # ---------------------------------------------------------------- snapshot (feature 09)
@@ -433,7 +435,7 @@ class Snapshot(BaseModel):
     scenario: str
     at: datetime
     assets: list[AssetState]
-    alerts: list[Alert]                      # red first, then the oldest
+    alerts: list[Alert]                      # life safety, red, amber; newest first in each
     incidents: list[Incident]
     beliefs: list[Belief] = Field(default_factory=list)              # feature 18
     obligations: list[Obligation]
