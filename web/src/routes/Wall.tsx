@@ -10,6 +10,7 @@ import BeliefGrid from '../components/BeliefGrid.tsx'
 import IncidentStatus from '../components/IncidentStatus.tsx'
 import OpenIncident from '../components/OpenIncident.tsx'
 import AlertCard from '../components/AlertCard.tsx'
+import AlertGroup from '../components/AlertGroup.tsx'
 import AssetTable from '../components/AssetTable.tsx'
 import EditDraftDialog from '../components/EditDraftDialog.tsx'
 import GridMap from '../components/GridMap.tsx'
@@ -168,8 +169,20 @@ export default function Wall({ mock = false }: Props) {
     [snap],
   )
   const alerts = snap?.alerts ?? []
-  const doNow = alerts.slice(0, 3)
-  const rest = alerts.slice(3)
+  // Do now: the first three of the server's order (life safety, red, amber; newest first), one per step or fact
+  const doNow: Alert[] = []
+  for (const a of alerts) {
+    if (doNow.length === 3) break
+    if (!a.group || !doNow.some((d) => d.group === a.group)) doNow.push(a)
+  }
+  const rest = alerts.filter((a) => !doNow.includes(a))
+  // the list: cards about the same step or fact (one per party) become one group card, in the same order
+  const listed: Alert[][] = []
+  for (const a of rest) {
+    const same = a.group ? listed.find((g) => g[0].group === a.group) : undefined
+    if (same) same.push(a)
+    else listed.push([a])
+  }
   const openSource = (ids: string[], title = 'Sources') => setPanel({ ids, title })
   const selectAsset = (id: string) => {
     setSelected(id)
@@ -258,11 +271,15 @@ export default function Wall({ mock = false }: Props) {
         <div className="panel alerts-panel">
           <div className="alert-list">
             {plan && <AlignPanel plan={plan} onAct={(m, kind) => actPlan(m, kind)} onEdit={setEditingPlan} />}
-            <h2 className="section-title">Alerts {rest.length > 0 && <span className="dim mono">{rest.length}</span>}</h2>
-            {snap && rest.length === 0 && <p className="empty">Nothing else right now.</p>}
-            {rest.map((a) => (
-              <AlertCard key={a.id} alert={a} compact onOpenSource={(ids) => openSource(ids)} onAct={act} onEdit={setEditing} />
-            ))}
+            <h2 className="section-title">Alerts {listed.length > 0 && <span className="dim mono">{listed.length}</span>}</h2>
+            {snap && listed.length === 0 && <p className="empty">Nothing else right now.</p>}
+            {listed.map((g) =>
+              g.length > 1 ? (
+                <AlertGroup key={g[0].group} alerts={g} onOpenSource={(ids) => openSource(ids)} onAct={act} onEdit={setEditing} />
+              ) : (
+                <AlertCard key={g[0].id} alert={g[0]} compact onOpenSource={(ids) => openSource(ids)} onAct={act} onEdit={setEditing} />
+              ),
+            )}
           </div>
         </div>
       </main>
