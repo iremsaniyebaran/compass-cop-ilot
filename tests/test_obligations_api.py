@@ -294,6 +294,8 @@ def test_scorecard_matches_the_evaluator_and_keeps_blind_scenarios_blind(tmp_pat
     assert s1["status"] == "golden" and s1["evaluation"] == json.loads(json.dumps(evaluate(key, findings)))
     m = {x["id"]: x for x in s1["measures"]}
     assert len(m) == 8 and m["traceability"]["value"] == "100%" and m["false_alarms"]["value"] == "0"
-    assert m["decision_minutes"]["value"] == "44 / –" and "median 5 min" in m["time_to_understand"]["detail"]
+    # the key decision is not flagged in this fixture, so with the tool it keeps its 44 minutes
+    assert m["decision_minutes"]["value"] == "44 / 44" and "median 5 min" in m["time_to_understand"]["detail"]
+    assert "the tool measured" in m["decision_minutes"]["detail"]
     assert m["handover_quality"]["ok"] is True
 

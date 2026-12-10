@@ -1,0 +1,4 @@
+19/01/2027, 00:00 - Messages and calls are end-to-end encrypted. [TEST FIXTURE - written by the team, not Elia data]
+19/01/2027, 13:35 - Robin North created group "Field North"
+19/01/2027, 13:40 - Robin North: Testville is out, please go and isolate it.
+19/01/2027, 14:10 - Sam Field: On our way to Testville to isolate.

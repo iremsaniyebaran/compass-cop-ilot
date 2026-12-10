@@ -132,6 +132,7 @@ class Snapshot(BaseModel):
     mismatches: list[ExternalMismatch]
     channels: dict[str, ChannelHealth]
     questions: list[Question]
+    decisions: list[Decision] = []    # özellik 17: risk altında ya da kapanmış kararlar
 ```
 ```python
 class CatchUpLine(BaseModel):          # özellik 13: her satır kaynaklı

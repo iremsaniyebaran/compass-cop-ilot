@@ -1,0 +1,8 @@
+[TEST FIXTURE - written by the team, not Elia data]
+CALL NOTE  —  2027-01-19 13:50
+From: Robin North (Regional crisis cell lead North, Elia)
+To:   Dana Customer (Plant manager, Test Plant)
+Medium: phone
+Logged by: Lee Comms
+------------------------------------------------------------
+Testville is out, power back around 16:00.

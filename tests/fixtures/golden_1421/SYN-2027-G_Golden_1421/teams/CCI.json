@@ -1,0 +1,8 @@
+{
+  "label": "[TEST FIXTURE - written by the team, not Elia data]",
+  "team": "Test crisis",
+  "channel": "CCI",
+  "messages": [
+    {"id": "1", "createdDateTime": "2027-01-19T14:05:00+01:00", "from": {"user": {"displayName": "Alex Infra"}}, "body": {"contentType": "text", "content": "Testville is back in service."}}
+  ]
+}

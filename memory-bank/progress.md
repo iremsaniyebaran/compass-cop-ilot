@@ -22,14 +22,14 @@
 | 13 | "I just walked in" sayfası (devir notu) | B, C, D | [x] (PR #10) |
 | 14 | Karne: 7 ölçü + bulgular dosyası | C, A | [ ] kod hazır, API'ye bağlı (`feat/14-15-scorecard-roles`) |
 | 15 | Rol seçimi, Hücre ve Telefon görünümleri, PWA | D | [ ] kod hazır, API'ye bağlı (aynı dal); telefona kurulum kullanıcıda (https gerekir) |
-| 16 | Cevap anahtarı tamam + 14:21 altın senaryo + not | A | [ ] |
-| 17 | Risk altındaki kararlar + karar-dakika | B, C | [ ] |
+| 16 | Cevap anahtarı tamam + 14:21 altın senaryo + not | A | [ ] kod hazır (`feat/16-17-key-decisions`, #11'in üstünde); anahtar 1.0-rc: A'nın gözden geçirmesi + S1-O05 mentor teyidi açık |
+| 17 | Risk altındaki kararlar + karar-dakika | B, C | [ ] kod hazır (aynı dal) |
 | 18 | Kim ne biliyor (3 renk) | C, D | [ ] |
 | 19 | En az mesaj önerisi | C | [ ] |
 | 20 | S2 + S3 kör çalıştırma | A | [ ] |
 | 21 | Teslim paketi: Docker Compose, on-prem notu, README testi | E | [ ] |
 
-**Şu an:** 01–13 `main`'de (PR #3–#10). 14 + 15 `feat/14-15-scorecard-roles`'ta, sayfalar API'ye bağlı. API kredisi gelince tam S1 çıkarımı ve değerlendirme. Önceden bitenler (şema, Teams okuyucu, güncellik, kaynak sınıfı, checkpoint, kanal sinyali, S1 anahtarı + değerlendirici): `changelog.md`.
+**Şu an:** 01–13 `main`'de (PR #3–#10). PR #11 (14 + 15) birleştirme bekliyor; 16 + 17 `feat/16-17-key-decisions`'ta (#11'in üstünde). API kredisi gelince tam S1 çıkarımı ve değerlendirme. Önceden bitenler (şema, Teams okuyucu, güncellik, kaynak sınıfı, checkpoint, kanal sinyali, S1 anahtarı + değerlendirici): `changelog.md`.
 
 ---
 
@@ -159,14 +159,17 @@
 ### 16 Cevap anahtarı tamam + altın senaryo
 **Logic:** `sim/answer_keys/S1.json` v1.0 (A gözden geçirir; S1-O05 mentorla teyit); `tests/fixtures/golden_1421/` PDF'teki 14:21 örneği (kendi yazdığımız 4 mesaj); `docs/how-we-built.md` (nasıl yaptık notu).
 **Bitti sayılır:**
-- [ ] Altın senaryo testi beklenen 5 çıktıyı doğruluyor.
+- [x] Altın senaryo testi beklenen 5 çıktıyı doğruluyor: `tests/test_golden_1421.py`, `tests/fixtures/golden_1421/` (roster, Teams, WhatsApp, çağrı notu; basın taslağı docx testte üretilir; `extraction.json` = beklenen el çıkarımı) gerçek okuyuculardan ve tam `snapshot`'tan geçiyor; ayrıca ekip C'nin kararı 14:10'dan beri risk altında, müşteri sözü CCNO teyidinden (14:30) sonra.
+- Anahtar: `python -m sim.check_key S1` → 43 madde, 101 kanıt referansının hepsi bir mesaja denk geliyor; sürüm `1.0-rc`. Anahtar sistemin çıktısına göre değiştirilmedi. v1.0 için A'nın gözden geçirmesi ve S1-O05'in mentorla teyidi gerekiyor.
+- `docs/how-we-built.md` yazıldı (Türkçe; sonuçlar ve sınırları dahil).
 
 ## Dilim 3 (Perşembe 20:00): farkımız (her biri ya bütün ya hiç)
 
 ### 17 Risk altındaki kararlar + karar-dakika
 **Logic:** Kararlar mesajlardan + ACTIES'ten (`DecisionKind`); `depends_on` karar anındaki durumdan kuralla; dayanak değişince `at_risk_since`; karar-dakika = (güncellendiği an − dayanağın değiştiği an).
 **Bitti sayılır:**
-- [ ] S1 E40 kararı 44 dk; karnede araçsız/araçlı karar-dakika.
+- [x] S1 E40 kararı 44 dk (itfaiyeye geri arama sözü: risk 16:57, kapanış 17:41; fixture testi `tests/test_decisions.py` ve gerçek S1); karnede araçsız/araçlı karar-dakika: S1 689 / 136 (araç kendi replay'inde 7 karar için 605 dk ölçtü).
+- S1 `sim.evaluate`: risk altındaki karar 4/7 (D01, D03, D04, D05), yanlış alarm 0/11. Yakalanmayanlar D02 (ORES 19:22), D06 (19:00 basın taslağı), D07 (E40 şerit tahmini): mesajları henüz çıkarılmadı.
 
 ### 18 Kim ne biliyor
 **UI:** Duvar ve Hücre'de her hücre × kritik bilgi için gri / sarı / yeşil; detay panelinde 5 seviye (`Level`).

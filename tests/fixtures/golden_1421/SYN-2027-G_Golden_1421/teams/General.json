@@ -1,0 +1,9 @@
+{
+  "label": "[TEST FIXTURE - written by the team, not Elia data]",
+  "team": "Test crisis",
+  "channel": "General",
+  "messages": [
+    {"id": "1", "createdDateTime": "2027-01-19T13:30:00+01:00", "from": {"user": {"displayName": "Robin North"}}, "body": {"contentType": "text", "content": "Substation Testville is out."}},
+    {"id": "2", "createdDateTime": "2027-01-19T14:30:00+01:00", "from": {"user": {"displayName": "Robin North"}}, "body": {"contentType": "text", "content": "Confirmed from CC Noord: Testville back in service."}}
+  ]
+}

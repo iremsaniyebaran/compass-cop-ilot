@@ -104,9 +104,10 @@ Write `ingest/<channel>.py` with a `read(path, scenario, root) -> list[Message]`
 | Alert cards, who needs to know, drafts in the recipient's language, approvals, send log (feature 07) | ✅ (template drafts; model polish needs API credit) |
 | Wall: Do now, table, map, alert cards, replay, live input (feature 10) | ✅ |
 | External message check (feature 12) | ✅ |
-| S1 answer key v0.1 (43 items) + evaluator | ✅ |
+| S1 answer key 1.0-rc (43 items, all 101 evidence refs checked) + evaluator + golden 14:21 example end to end (feature 16) | ✅ |
 | 7-metric scorecard (golden / blind) (feature 14) | ✅ |
-| Who knows what · decisions at risk · fewest messages · decision-minutes | ⬜ |
+| Decisions at risk + decision-minutes without / with the tool (feature 17) | ✅ |
+| Who knows what · fewest messages | ⬜ |
 | Installable app (PWA), offline last picture (feature 15) | ✅ (phone install to be tried) |
 | On-prem note, Docker Compose | ⬜ |
 
