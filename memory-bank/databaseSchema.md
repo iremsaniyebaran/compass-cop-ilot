@@ -133,6 +133,7 @@ class Snapshot(BaseModel):
     channels: dict[str, ChannelHealth]
     questions: list[Question]
     decisions: list[Decision] = []    # özellik 17: risk altında ya da kapanmış kararlar
+    # beliefs: list[Belief]           # özellik 18: Belief'e current: bool, needs_to_know: bool eklendi
 ```
 ```python
 class CatchUpLine(BaseModel):          # özellik 13: her satır kaynaklı

@@ -113,6 +113,12 @@ def get_geo(scenario: str, svc: Svc) -> dict:
     return svc.geo(_known(scenario))
 
 
+@app.get("/api/align")
+def get_align(svc: Svc, scenario: str, at: datetime | None = None) -> dict:
+    """Fewest messages (feature 19): '{gaps} gaps, {n} messages', each with a draft a person approves."""
+    return svc.align(_known(scenario), at)
+
+
 @app.get("/api/catchup", response_model=CatchUp)
 def get_catchup(svc: Svc, scenario: str, at: datetime | None = None) -> CatchUp:
     """'I just walked in' (feature 13): the crisis on one page at `at`, every line with its sources."""
@@ -154,6 +160,8 @@ def post_action(body: ActionIn, svc: Svc) -> dict:
     with svc.ledger(scenario) as led:
         if body.kind.endswith("_draft"):
             draft = next((a.draft for a in snap.alerts if a.draft and a.draft.id == body.target_id), None)
+            if draft is None and body.target_id.startswith("align-"):
+                draft = svc.plan_draft(scenario, body.at, body.target_id)      # a fewest-messages draft (19)
             if draft is None:
                 raise ApiError(404, "not_found", "Draft not found.")
             approval = act_on_draft(led, scenario, draft, body.kind, actor, snap.at, body.payload.get("text"))

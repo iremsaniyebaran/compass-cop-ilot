@@ -20,16 +20,16 @@
 | 11 | Kalan okuyucular (basın, sosyal, form, not) | B | [x] (PR #9) |
 | 12 | Dış mesaj bekçisi + dış uyumsuzluk | B, C | [x] (PR #10) |
 | 13 | "I just walked in" sayfası (devir notu) | B, C, D | [x] (PR #10) |
-| 14 | Karne: 7 ölçü + bulgular dosyası | C, A | [ ] kod hazır, API'ye bağlı (`feat/14-15-scorecard-roles`) |
-| 15 | Rol seçimi, Hücre ve Telefon görünümleri, PWA | D | [ ] kod hazır, API'ye bağlı (aynı dal); telefona kurulum kullanıcıda (https gerekir) |
-| 16 | Cevap anahtarı tamam + 14:21 altın senaryo + not | A | [ ] kod hazır (`feat/16-17-key-decisions`, #11'in üstünde); anahtar 1.0-rc: A'nın gözden geçirmesi + S1-O05 mentor teyidi açık |
-| 17 | Risk altındaki kararlar + karar-dakika | B, C | [ ] kod hazır (aynı dal) |
-| 18 | Kim ne biliyor (3 renk) | C, D | [ ] |
-| 19 | En az mesaj önerisi | C | [ ] |
+| 14 | Karne: 7 ölçü + bulgular dosyası | C, A | [x] (PR #11) |
+| 15 | Rol seçimi, Hücre ve Telefon görünümleri, PWA | D | [x] (PR #11); telefona kurulum kullanıcıda (https gerekir) |
+| 16 | Cevap anahtarı tamam + 14:21 altın senaryo + not | A | [x] (PR #12); anahtar 1.0-rc: A'nın gözden geçirmesi + S1-O05 mentor teyidi açık |
+| 17 | Risk altındaki kararlar + karar-dakika | B, C | [x] (PR #12) |
+| 18 | Kim ne biliyor (3 renk) | C, D | [ ] kod hazır, arayüz onaylandı, API'ye bağlı (`feat/18-19-beliefs-minimal`) |
+| 19 | En az mesaj önerisi | C | [ ] kod hazır, arayüz onaylandı, API'ye bağlı (aynı dal) |
 | 20 | S2 + S3 kör çalıştırma | A | [ ] |
 | 21 | Teslim paketi: Docker Compose, on-prem notu, README testi | E | [ ] |
 
-**Şu an:** 01–13 `main`'de (PR #3–#10). PR #11 (14 + 15) birleştirme bekliyor; 16 + 17 `feat/16-17-key-decisions`'ta (#11'in üstünde). API kredisi gelince tam S1 çıkarımı ve değerlendirme. Önceden bitenler (şema, Teams okuyucu, güncellik, kaynak sınıfı, checkpoint, kanal sinyali, S1 anahtarı + değerlendirici): `changelog.md`.
+**Şu an:** 01–17 `main`'de (PR #3–#12). 18 + 19 `feat/18-19-beliefs-minimal`'da (ızgara ve plan arayüzü onaylandı, API'ye bağlı). API kredisi gelince tam S1 çıkarımı ve değerlendirme. Önceden bitenler (şema, Teams okuyucu, güncellik, kaynak sınıfı, checkpoint, kanal sinyali, S1 anahtarı + değerlendirici): `changelog.md`.
 
 ---
 
@@ -174,12 +174,12 @@
 ### 18 Kim ne biliyor
 **UI:** Duvar ve Hücre'de her hücre × kritik bilgi için gri / sarı / yeşil; detay panelinde 5 seviye (`Level`).
 **Bitti sayılır:**
-- [ ] S1 19:22'de ORES/CC-Sud Arlon–Bastogne için sarı/gri, 19:41'den sonra yeşil.
+- [x] S1 19:22'de ORES/CC-Sud Arlon–Bastogne için sarı/gri, 19:41'den sonra yeşil: 220.142 için 19:22'de DSO (ORES), Neighbouring TSO (Creos) ve CCC (19:00 basın taslağı) amber, CC-Sud yeşil (kendisi devreye aldı); 19:45'te hepsi yeşil. S1'in 17 Arlon–Bastogne mesajı oturumda elle çıkarıldı (`manual`); bu, O02, B04 ve D02'yi de yakalattı. Duvar'da "Who knows what" sekmesi, Hücre'de kendi satırı vurgulu ızgara; kareye tıklayınca seviye + kaynaklar.
 
 ### 19 En az mesaj önerisi
 **Logic:** `align/minimal.py` greedy set cover: farkları kapatan en az mesaj; "N gaps, M messages" + her mesaj taslağıyla; onaylanınca düğümler yeşil.
 **Bitti sayılır:**
-- [ ] Testte bilinen küçük örnekte optimuma eşit sonuç.
+- [x] Testte bilinen küçük örnekte optimuma eşit sonuç (`tests/test_beliefs_minimal.py`: greedy 3 = kaba kuvvet optimumu 3). S1 19:22: 9 boşluk, 7 mesaj (CC-Sud → DSO WhatsApp grubu: 220.142 + Balen-Noord; Creos'a doğrudan…). Duvar'da "Fewest messages: N gaps, M messages" açılır bölümü; onaylanan mesajın kapattığı kareler yeşil kesik çerçeveli ("approved, not sent by the system").
 
 ### 20 S2 + S3 kör çalıştırma
 **Logic:** Perşembe 20:00'de bir kez çalıştırılır; sonuç olduğu gibi karneye; kod S2/S3'e bakılarak değiştirilmez.

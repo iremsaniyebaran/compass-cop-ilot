@@ -24,6 +24,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 
 from align.alerts import asset_name, build, region_cells
+from align.beliefs import beliefs
 from align.decisions import Risk, risks
 from align.drafts import make
 from align.incidents import incidents as find_incidents
@@ -225,5 +226,5 @@ def snapshot(data: ScenarioData, at: datetime) -> Snapshot:
     return Snapshot(
         scenario=data.scenario, at=at, assets=picture(ctx, at, region_cells(data.grid)), alerts=alerts,
         incidents=incs, obligations=[d.obligation for d in dues], channels=channels, questions=questions,
-        mismatches=mismatches, decisions=[r.decision for r in found],
+        mismatches=mismatches, decisions=[r.decision for r in found], beliefs=beliefs(ctx, at, data.grid),
     )

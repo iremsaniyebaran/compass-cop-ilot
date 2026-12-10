@@ -3,7 +3,10 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { hhmm } from '../api/format.ts'
 import { lastSnapshot, openingAt, readRole, rememberSnapshot, saveClock, scenarioRange } from '../api/session.ts'
 import { useData } from '../api/source.tsx'
-import type { Alert, DraftAction, GeoJson, LiveMessage, Role, ScenarioInfo, Snapshot } from '../api/types.ts'
+import { planDraft } from '../api/format.ts'
+import type { AlignMessage, AlignPlan, Alert, DraftAction, GeoJson, LiveMessage, Role, ScenarioInfo, Snapshot } from '../api/types.ts'
+import AlignPanel from '../components/AlignPanel.tsx'
+import BeliefGrid from '../components/BeliefGrid.tsx'
 import AlertCard from '../components/AlertCard.tsx'
 import AssetTable from '../components/AssetTable.tsx'
 import EditDraftDialog from '../components/EditDraftDialog.tsx'
@@ -36,6 +39,9 @@ export default function Wall({ mock = false }: Props) {
   const [editing, setEditing] = useState<Alert | null>(null)
   const [tick, setTick] = useState(0)
   const [liveOpen, setLiveOpen] = useState(false)
+  const [tab, setTab] = useState<'assets' | 'beliefs'>('assets')
+  const [plan, setPlan] = useState<AlignPlan | null>(null)
+  const [editingPlan, setEditingPlan] = useState<AlignMessage | null>(null)
   const serverReplay = playing && !!source.replay
 
   const info = scenarios.find((s) => s.id === scenario)
@@ -126,6 +132,26 @@ export default function Wall({ mock = false }: Props) {
     [source, scenario, role, snap],
   )
 
+  useEffect(() => {
+    if (!snap) return
+    let alive = true
+    source.align(scenario, snap.at).then((p) => alive && setPlan(p), () => alive && setPlan(null))
+    return () => {
+      alive = false
+    }
+  }, [source, scenario, snap, tick])
+
+  const actPlan = (m: AlignMessage, kind: DraftAction, text?: string) => {
+    if (!snap) return
+    source.act(scenario, kind, planDraft(m), role, snap.at, text).then(
+      () => setTick((n) => n + 1),
+      (e: unknown) => setError(e instanceof Error && e.message ? e.message : 'Your action was not saved. Try again.'),
+    )
+  }
+  const approvedGaps = new Set(
+    (plan?.messages ?? []).filter((m) => plan?.decided[m.id] && plan.decided[m.id].status !== 'reject_draft').flatMap((m) => m.closes_gaps),
+  )
+
   const addLive = (msg: LiveMessage) => {
     setLiveOpen(false)
     source.live?.(scenario, msg).then(
@@ -193,14 +219,26 @@ export default function Wall({ mock = false }: Props) {
       </section>
 
       <main className="wall-main">
-        <div className="wall-left">
+        <div className={`wall-left ${tab === 'beliefs' ? 'grid-first' : ''}`}>
           <GridMap geo={geo} status={status} selected={selected} onSelect={selectAsset} />
           <div className="panel table-panel">
-            {snap && <AssetTable assets={snap.assets} names={names} at={snap.at} selected={selected} onSelect={selectAsset} />}
+            <div className="panel-tabs" role="tablist" aria-label="Table">
+              <button type="button" role="tab" className="btn small" aria-selected={tab === 'assets'} aria-pressed={tab === 'assets'} onClick={() => setTab('assets')}>
+                Assets
+              </button>
+              <button type="button" role="tab" className="btn small" aria-selected={tab === 'beliefs'} aria-pressed={tab === 'beliefs'} onClick={() => setTab('beliefs')}>
+                Who knows what
+              </button>
+            </div>
+            {snap && tab === 'assets' && <AssetTable assets={snap.assets} names={names} at={snap.at} selected={selected} onSelect={selectAsset} />}
+            {snap && tab === 'beliefs' && (
+              <BeliefGrid beliefs={snap.beliefs} names={names} approved={approvedGaps} onOpen={(ids, title) => openSource(ids, title)} />
+            )}
           </div>
         </div>
         <div className="panel alerts-panel">
           <div className="alert-list">
+            {plan && <AlignPanel plan={plan} onAct={(m, kind) => actPlan(m, kind)} onEdit={setEditingPlan} />}
             <h2 className="section-title">Alerts {rest.length > 0 && <span className="dim mono">{rest.length}</span>}</h2>
             {snap && rest.length === 0 && <p className="empty">Nothing else right now.</p>}
             {rest.map((a) => (
@@ -233,6 +271,16 @@ export default function Wall({ mock = false }: Props) {
 
       {panel && <MessagePanel ids={panel.ids} title={panel.title} onClose={() => setPanel(null)} />}
       {liveOpen && snap && <LiveInputDialog at={snap.at} onSave={addLive} onCancel={() => setLiveOpen(false)} />}
+      {editingPlan && (
+        <EditDraftDialog
+          draft={planDraft(editingPlan)}
+          onCancel={() => setEditingPlan(null)}
+          onSave={(text) => {
+            actPlan(editingPlan, 'edit_draft', text)
+            setEditingPlan(null)
+          }}
+        />
+      )}
       {editing?.draft && (
         <EditDraftDialog
           draft={editing.draft}

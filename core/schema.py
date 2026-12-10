@@ -173,6 +173,8 @@ class Belief(BaseModel):
     level: Level
     evidence_message_ids: list[str]
     as_of: datetime
+    current: bool = False                    # feature 18: the value is the confirmed picture (green), else old (amber)
+    needs_to_know: bool = False              # on the fact's notify list; an unaware cell shows grey only if so
 
 
 # ---------------------------------------------------------------- decisions

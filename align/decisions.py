@@ -91,6 +91,17 @@ def _knows_at(ctx: Context, party: str, key: tuple[str, str], after: datetime, a
     return None
 
 
+def _confirmed(ctx: Context, cs: list[Claim], truth: Claim, t: datetime) -> bool:
+    """A cell that may confirm the attribute said the current value since it last changed (up to t)."""
+    ok = {canonical_cell(x) for x in authority(truth.attribute)}
+    for c in reversed([c for c in cs if c.recorded_at <= t]):
+        if not same_value(truth.attribute, c.value, c.unit, truth.value, truth.unit):
+            return False                                # reached the previous value: nobody confirmed this one
+        if ctx.sender_cell(c) in ok:
+            return True
+    return False
+
+
 def risks(ctx: Context, at: datetime) -> list[Risk]:
     strong = [c for c in _picture_claims(ctx, at) if _strong(c)]
     history: dict[tuple[str, str], list[Claim]] = {}
@@ -115,7 +126,7 @@ def risks(ctx: Context, at: datetime) -> list[Risk]:
                 truth = truth_then(t)
                 if truth is None or same_value(key[1], truth.value, truth.unit, b.value, b.unit):
                     continue
-                if customer and ctx.sender_cell(truth) not in {canonical_cell(x) for x in authority(key[1])}:
+                if customer and not _confirmed(ctx, history.get(key, []), truth, t):
                     continue                            # customers hear only confirmed news (rule 27)
                 found = (b, truth, max(t, start), truth_then)
                 break

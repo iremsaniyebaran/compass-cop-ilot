@@ -16,12 +16,13 @@ from align.approvals import apply, latest_by_draft
 from align.catchup import catchup
 from align.findings import replay
 from align.metrics import scorecard
+from align.minimal import plan
 from align.snapshot import ScenarioData, snapshot
 from core.assets import Grid
 from core.assets import load as load_grid
 from core.context import Context
 from core.ledger import Ledger
-from core.schema import CatchUp, Snapshot
+from core.schema import CatchUp, Draft, Snapshot
 from ingest import roster
 from ingest.common import data_root, scenario_dir
 from sim.evaluate import KEYS
@@ -161,3 +162,21 @@ class Service:
                                               self.geo(sid)["features"], key)
             out[sid] = self._scores[sid]
         return out
+
+    def align(self, scenario: str, at: datetime | None = None) -> dict:
+        """Fewest messages (feature 19): open gaps and the messages that close them, with any approvals so far."""
+        data, snap = self.data(scenario), self.snapshot(scenario, at)
+        n, actions = plan(data.ctx, snap.at, data.grid)
+        decided = latest_by_draft(self._approvals.get(scenario, []), snap.at)
+        approved = {a.id: {"status": decided[a.id]["kind"], "by": decided[a.id]["actor_name"], "at": decided[a.id]["at"]}
+                    for a in actions if a.id in decided}
+        return {"scenario": scenario, "at": snap.at.isoformat(), "gaps": n,
+                "messages": [a.model_dump(mode="json") for a in actions], "decided": approved}
+
+    def plan_draft(self, scenario: str, at: datetime | None, action_id: str) -> Draft | None:
+        """A planned message as a draft, so a person can approve, edit or reject it like any other."""
+        data, snap = self.data(scenario), self.snapshot(scenario, at)
+        _, actions = plan(data.ctx, snap.at, data.grid)
+        a = next((x for x in actions if x.id == action_id), None)
+        return None if a is None else Draft(id=a.id, to=a.to, lang=a.lang, text=a.draft_text,
+                                            based_on_claim_ids=a.claim_ids)

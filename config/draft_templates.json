@@ -21,6 +21,11 @@
       "fr": "Correction : {asset} est {value} (confirmé par {by} à {time}), et non {old}. Pouvez-vous rectifier ?",
       "en": "Correction: {asset} is {value} (confirmed by {by} at {time}), not {old}. Could you correct this?"
     },
+    "align_update": {
+      "nl": "Update {time}: {facts}. Graag bevestigen dat jullie dit gezien hebben.",
+      "fr": "Mise à jour {time} : {facts}. Merci de confirmer la bonne réception.",
+      "en": "Update {time}: {facts}. Please confirm you have seen this."
+    },
     "update_needed": {
       "nl": "Update {time}: {asset} is nu {value}. Ons eerdere bericht ({old}) is niet meer actueel.",
       "fr": "Mise à jour {time} : {asset} est maintenant {value}. Notre message précédent ({old}) n'est plus d'actualité.",
