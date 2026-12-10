@@ -3,7 +3,7 @@
   "title": "Winter storm Aurel with icing",
   "date": "2027-01-19",
   "tz": "+01:00",
-  "version": "0.1 (draft by team, to be reviewed by Person A)",
+  "version": "1.0-rc (all 101 evidence refs point at a message: python -m sim.check_key S1; review by Person A and S1-O05 with the Elia mentor still open)",
   "notes": [
     "Our own answer key; Elia's official key is held by the jury.",
     "No text is copied from the dataset: evidence is referenced by channel, time and a file hint only.",

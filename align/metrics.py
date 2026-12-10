@@ -15,8 +15,10 @@ holds their keys, so those measures read "n/a (blind)".
   handover quality   share of 'I just walked in' lines with sources, and of open items with an owner (100%)
   time to understand the catch-up page length (one screen) and how many minutes after a change could be known
                      the tool showed it (median, against the key)
-  decision-minutes   minutes decisions ran on wrong information: without the tool (key baseline); with the tool
-                     comes with feature 17
+  decision-minutes   minutes decisions ran on wrong information. Without the tool: the key's minutes. With the
+                     tool: for each key decision the tool flagged, the minutes from the fact change to the moment
+                     the card showed (if the crisis room acts on the card); unflagged ones keep the key's minutes.
+                     The detail also gives what the tool itself measured over the replay (align/decisions.py).
 """
 
 from __future__ import annotations
@@ -24,6 +26,7 @@ from __future__ import annotations
 import statistics
 from dataclasses import asdict, dataclass
 
+from align.decisions import risks
 from align.snapshot import ScenarioData
 from core.schema import CatchUp, Snapshot
 from sim.evaluate import _minutes, evaluate, overlaps
@@ -119,13 +122,26 @@ def time_to_understand(page: CatchUp, key: dict | None, findings: list[dict]) ->
     return Measure("time_to_understand", "Time to understand", f"{lines} lines", detail, lines <= 30)
 
 
-def decision_minutes(report: dict | None) -> Measure:
-    if report is None:
-        return Measure("decision_minutes", "Decision-minutes on wrong information (without tool / with tool)",
-                       BLIND, "", None)
-    return Measure("decision_minutes", "Decision-minutes on wrong information (without tool / with tool)",
-                   f"{report['decision_minutes_baseline']} / –",
-                   "without the tool: from the key; with the tool: comes with feature 17 (decisions at risk)", None)
+def decision_minutes(data: ScenarioData, end: Snapshot, report: dict | None, key: dict | None,
+                     findings: list[dict]) -> Measure:
+    label = "Decision-minutes on wrong information (without tool / with tool)"
+    found = risks(data.ctx, end.at)
+    measured = sum(r.minutes(end.at) for r in found)
+    own = f"the tool measured {measured} decision-minutes over {len(found)} decisions at risk in the replay"
+    if report is None or key is None:
+        return Measure("decision_minutes", label, f"– / {measured}", f"{BLIND}; {own}", None)
+    with_tool = 0
+    for item in (i for i in key["items"] if i["category"] == "decision_at_risk"):
+        seen = [_minutes(f["first_seen"]) for f in findings
+                if f.get("category") == "decision_at_risk" and overlaps(item, f)]
+        if seen and item.get("fact_changed_at"):
+            with_tool += max(0, min(seen) - _minutes(item["fact_changed_at"]))
+        else:
+            with_tool += item.get("decision_minutes", 0)
+    without = report["decision_minutes_baseline"]
+    return Measure("decision_minutes", label, f"{without} / {with_tool}",
+                   f"without the tool: the key; with the tool: minutes until the card showed, for the decisions it "
+                   f"flagged; {own}", with_tool < without)
 
 
 def scorecard(data: ScenarioData, end: Snapshot, page: CatchUp, findings: list[dict], features: list[dict],
@@ -134,7 +150,7 @@ def scorecard(data: ScenarioData, end: Snapshot, page: CatchUp, findings: list[d
     measures = [
         traceability(data, findings), conflict_detection(report), false_alarms(report), teams_up_to_date(end),
         map_coherence(end, features), handover_quality(page), time_to_understand(page, key, findings),
-        decision_minutes(report),
+        decision_minutes(data, end, report, key, findings),
     ]
     return {"status": "golden" if key else "blind", "as_of": end.at.isoformat(),
             "measures": [asdict(m) for m in measures], "evaluation": report}

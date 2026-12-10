@@ -433,3 +433,4 @@ class Snapshot(BaseModel):
     mismatches: list[ExternalMismatch] = Field(default_factory=list)  # feature 12
     channels: dict[str, ChannelHealth]
     questions: list[Question]
+    decisions: list[Decision] = Field(default_factory=list)            # feature 17: at risk or resolved

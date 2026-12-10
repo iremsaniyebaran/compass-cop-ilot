@@ -13,6 +13,9 @@ Alerts added here on top of align/alerts.py (06-07):
                      or for an authority).
   channel_down       a channel missed two heartbeats: facts from it may be out of date.
 Feature 12 adds external_mismatch and update_needed (align/outbound_check.py).
+Feature 17: a decision at risk (align/decisions.py) adds its line to the card that already shows the same
+problem (stale team, late notification, outgoing text, external mismatch, call-back); otherwise it gets a
+card of its own, "Decision at risk: {decision}".
 """
 
 from __future__ import annotations
@@ -21,19 +24,30 @@ from dataclasses import dataclass, field
 from datetime import datetime
 
 from align.alerts import asset_name, build, region_cells
+from align.decisions import Risk, risks
 from align.drafts import make
 from align.incidents import incidents as find_incidents
 from align.language import party_lang
 from align.obligations import obligations as find_obligations
 from align.obligations import red_after
 from align.outbound_check import alerts as outside_alerts
+from align.who_needs import _notify
 from core.assets import Grid
 from core.channel_health import status
 from core.checkpoints import lagging_notifications
 from core.conflict import picture, stale
 from core.context import Context
 from core.parties import cells_for, party_kind
-from core.schema import Alert, ChannelHealth, Heartbeat, Question, Severity, Snapshot, SourceClass
+from core.schema import (
+    Alert,
+    ChannelHealth,
+    DecisionStatus,
+    Heartbeat,
+    Question,
+    Severity,
+    Snapshot,
+    SourceClass,
+)
 from sim.heartbeats import sources as hb_sources
 
 
@@ -139,6 +153,53 @@ def _channel_alerts(data: ScenarioData, at: datetime, channels: dict[str, Channe
     return out
 
 
+def _covers(a: Alert, r: Risk) -> bool:
+    asset, attr, _ = r.decision.depends_on[0]
+    mid = r.decision.message_id
+    parties = r.parties or {r.decision.owner_cell}
+    if a.kind in ("stale_team", "customer_callback"):
+        return any(a.id == f"{a.kind}:{asset}:{attr}:{p}" for p in parties)
+    if a.kind == "late_notification":                # same asset, same step (the fact the decision waits for)
+        steps = _notify()["steps"]
+        step = steps.get(f"{attr}:{r.truth.value}") or steps.get(f"{attr}:*")
+        party = a.id.rsplit(":", 1)[-1]
+        return (step is not None and f":{asset}:" in f"{a.id}:" and a.id.endswith(f":{step}:{party}")
+                and party_kind(party) == "cell" and bool(set(cells_for(party)) & parties))
+    if a.kind in ("outbound_check", "update_needed"):
+        return a.id.startswith(f"{a.kind}:{mid}:")
+    if a.kind == "external_mismatch":
+        return a.id.startswith(f"mismatch:{mid}:")
+    return False
+
+
+def _decision_alerts(data: ScenarioData, at: datetime, alerts: list[Alert], found: list[Risk]) -> list[Alert]:
+    """Annotate the card that shows the same problem; give the rest a card of their own."""
+    ctx, out = data.ctx, list(alerts)
+    for r in found:
+        if r.decision.status is not DecisionStatus.at_risk:
+            continue
+        d, b, t = r.decision, r.basis, r.truth
+        hit = next((n for n, a in enumerate(out) if _covers(a, r)), None)
+        if hit is not None:
+            if out[hit].decision_at_risk is None:
+                out[hit] = out[hit].model_copy(update={"decision_at_risk": d.summary})
+            continue
+        name = asset_name(data.grid, b.asset_id)
+        outside = sorted(r.parties)
+        to = outside[0] if outside else d.owner_cell
+        draft = make("stale_team", to, party_lang(ctx, to), name, t, ctx.sender_cell(t), b.value)
+        out.append(Alert(
+            id=f"decision_at_risk:{d.id}", kind="decision_at_risk",
+            severity=Severity.red if d.external or d.kind.value in ("dispatch", "promise") else Severity.amber,
+            title=f"Decision at risk: {d.summary}",
+            what_changed=(f"{d.summary} ({ctx.chip(d.message_id)}) rests on {name} {b.attribute} {b.value}; "
+                          f"the picture: {t.value} since {d.at_risk_since:%H:%M} ({ctx.chip(t.message_id)})"),
+            decision_at_risk=d.summary, who_should_act=ctx.sender_cell(t), draft=draft,
+            evidence_message_ids=r.evidence, created_at=d.at_risk_since,
+        ))
+    return out
+
+
 def snapshot(data: ScenarioData, at: datetime) -> Snapshot:
     ctx = data.ctx
     incs = find_incidents(ctx, at, data.grid)
@@ -155,6 +216,8 @@ def snapshot(data: ScenarioData, at: datetime) -> Snapshot:
             if (x.resolved_at is None or x.resolved_at > at) and (t := truths.get(x.truth_claim_ids[0]))}
     alerts = [a for a in alerts if a.kind != "stale_team" or a.id not in said]
     alerts += late + outside + _obligation_alerts(data, at) + _channel_alerts(data, at, channels)
+    found = risks(ctx, at)
+    alerts = _decision_alerts(data, at, alerts, found)
     alerts.sort(key=lambda a: (a.severity is not Severity.red, a.created_at, a.id))
     dues = find_obligations(ctx, data.questions, at)
     answered = {d.obligation.id.removeprefix("obligation:"): d.obligation.answered_at for d in dues}
@@ -162,5 +225,5 @@ def snapshot(data: ScenarioData, at: datetime) -> Snapshot:
     return Snapshot(
         scenario=data.scenario, at=at, assets=picture(ctx, at, region_cells(data.grid)), alerts=alerts,
         incidents=incs, obligations=[d.obligation for d in dues], channels=channels, questions=questions,
-        mismatches=mismatches,
+        mismatches=mismatches, decisions=[r.decision for r in found],
     )

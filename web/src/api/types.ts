@@ -99,6 +99,20 @@ export type Snapshot = {
   mismatches: unknown[]
   channels: Record<string, ChannelHealth>
   questions: Question[]
+  decisions?: Decision[]            // feature 17: decisions at risk (or resolved) at this moment
+}
+
+export type Decision = {
+  id: string
+  message_id: string
+  owner_cell: string
+  kind: 'dispatch' | 'external_text' | 'promise' | 'operation'
+  summary: string
+  depends_on: [string, string, string][]
+  external: boolean
+  status: 'active' | 'at_risk' | 'resolved'
+  at_risk_since: string | null
+  resolved_at: string | null
 }
 
 export type Message = {

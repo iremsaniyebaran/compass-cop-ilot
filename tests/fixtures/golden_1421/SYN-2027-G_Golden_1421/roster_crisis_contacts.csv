@@ -1,0 +1,6 @@
+name,role,crisis_cell,organisation,email,phone,label
+Robin North,Regional crisis cell lead North,CCNO,Elia,robin@test.example,+32 000 00 01 01,fictional
+Sam Field,Maintenance team lead,Field North,Elia,sam@test.example,+32 000 00 01 02,fictional
+Alex Infra,CCI lead (Infrastructure),CCI,Elia,alex@test.example,+32 000 00 01 03,fictional
+Lee Comms,Spokesperson,CCC,Elia,lee@test.example,+32 000 00 01 04,fictional
+Dana Customer,Plant manager,Grid user,Test Plant,dana@test.example,+32 000 00 01 05,fictional
