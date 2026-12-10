@@ -10,18 +10,20 @@ SHA-256(previous link + row_hash). `verify()` (or `python -m core.ledger verify 
 finds a changed, removed or slipped-in row. Rows already in a ledger made before the chain existed are sealed
 once, when the chain table is created. Limit: whoever can rewrite the file can also rebuild a whole new chain;
 anchoring the head outside the machine is phase 2 (S2.2). `head()` gives the value to note down.
+
+Encrypted at rest (S2.3): with COPILOT_LEDGER_KEY set the file is a SQLCipher database (core/dbcrypt.py).
 """
 
 from __future__ import annotations
 
 import hashlib
 import json
-import sqlite3
 import sys
 from collections.abc import Iterable
 from pathlib import Path
 from typing import Self
 
+from core import dbcrypt
 from core.schema import Claim, Decision, Message, Question
 
 MIGRATION = """
@@ -83,6 +85,29 @@ CREATE TABLE IF NOT EXISTS heartbeats (
   PRIMARY KEY (scenario, source, at)
 );
 
+CREATE TABLE IF NOT EXISTS signatures (
+  approval_id        INTEGER PRIMARY KEY REFERENCES approvals (id),
+  credential_id      TEXT NOT NULL,
+  public_key         TEXT NOT NULL,
+  alg                INTEGER NOT NULL,
+  action_json        TEXT NOT NULL,
+  nonce              TEXT NOT NULL,
+  client_data        TEXT NOT NULL,
+  authenticator_data TEXT NOT NULL,
+  signature          TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS tombstones (
+  tbl           TEXT NOT NULL,
+  row_id        TEXT NOT NULL,
+  original_hash TEXT NOT NULL,
+  redacted_hash TEXT NOT NULL,
+  reason        TEXT NOT NULL,
+  by_role       TEXT NOT NULL,
+  at            TEXT NOT NULL,
+  PRIMARY KEY (tbl, row_id)
+);
+
 CREATE TABLE IF NOT EXISTS chain (
   seq         INTEGER PRIMARY KEY AUTOINCREMENT,
   tbl         TEXT NOT NULL,
@@ -92,7 +117,11 @@ CREATE TABLE IF NOT EXISTS chain (
   UNIQUE (tbl, row_key)
 );
 
-CREATE TRIGGER IF NOT EXISTS messages_no_update  BEFORE UPDATE ON messages  BEGIN SELECT RAISE(ABORT, 'append-only'); END;
+CREATE TRIGGER IF NOT EXISTS messages_no_update  BEFORE UPDATE ON messages  WHEN NOT EXISTS (SELECT 1 FROM tombstones WHERE tbl = 'messages' AND row_id = OLD.id) BEGIN SELECT RAISE(ABORT, 'append-only'); END;
+CREATE TRIGGER IF NOT EXISTS signatures_no_update BEFORE UPDATE ON signatures BEGIN SELECT RAISE(ABORT, 'append-only'); END;
+CREATE TRIGGER IF NOT EXISTS signatures_no_delete BEFORE DELETE ON signatures BEGIN SELECT RAISE(ABORT, 'append-only'); END;
+CREATE TRIGGER IF NOT EXISTS tombstones_no_update BEFORE UPDATE ON tombstones BEGIN SELECT RAISE(ABORT, 'append-only'); END;
+CREATE TRIGGER IF NOT EXISTS tombstones_no_delete BEFORE DELETE ON tombstones BEGIN SELECT RAISE(ABORT, 'append-only'); END;
 CREATE TRIGGER IF NOT EXISTS messages_no_delete  BEFORE DELETE ON messages  BEGIN SELECT RAISE(ABORT, 'append-only'); END;
 CREATE TRIGGER IF NOT EXISTS claims_no_update    BEFORE UPDATE ON claims    BEGIN SELECT RAISE(ABORT, 'append-only'); END;
 CREATE TRIGGER IF NOT EXISTS claims_no_delete    BEFORE DELETE ON claims    BEGIN SELECT RAISE(ABORT, 'append-only'); END;
@@ -110,7 +139,8 @@ CREATE TRIGGER IF NOT EXISTS chain_no_delete     BEFORE DELETE ON chain     BEGI
 
 # chained tables and the column(s) that name a row (never the rowid: VACUUM may renumber it)
 KEYS = {"messages": ("id",), "claims": ("id",), "decisions": ("id",), "questions": ("id",), "approvals": ("id",),
-        "heartbeats": ("scenario", "source", "at")}
+        "heartbeats": ("scenario", "source", "at"), "tombstones": ("tbl", "row_id"), "signatures": ("approval_id",)}
+REDACTED = "[removed under the retention policy]"
 GENESIS = "0" * 64
 
 
@@ -123,12 +153,22 @@ class Ledger:
         self.path = Path(path)
         if str(path) != ":memory:":
             self.path.parent.mkdir(parents=True, exist_ok=True)
-        self.db = sqlite3.connect(str(path))
+        self.db = dbcrypt.connect(path, dbcrypt.ledger_key())
         had_chain = self.db.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'chain'").fetchone()
+        self._upgrade_retention()
         self.db.executescript(MIGRATION)
         self._upgrade_approvals()
         if not had_chain:
             self._seal_existing()
+
+    def _upgrade_retention(self) -> None:
+        """A ledger made before retention (S2.5): its message trigger refused every UPDATE. The new one allows the
+        one redaction a tombstone announces; MIGRATION then creates it (and the tombstones table)."""
+        row = self.db.execute("SELECT sql FROM sqlite_master WHERE type = 'trigger' AND name = 'messages_no_update'"
+                              ).fetchone()
+        if row is not None and "tombstones" not in row[0]:
+            self.db.execute("DROP TRIGGER messages_no_update")
+            self.db.commit()
 
     def _upgrade_approvals(self) -> None:
         """A ledger made before 'set_eta' / 'open_incident' existed: rebuild the approvals table with the new
@@ -205,10 +245,16 @@ class Ledger:
                 return False, n, f"chain#{seq}: unknown table {tbl}"
             if link != _sha(prev + row_hash):
                 return False, n, f"chain#{seq}: link broken"
-            row = self._row(tbl, tuple(json.loads(key_text)))
+            key = tuple(json.loads(key_text))
+            row = self._row(tbl, key)
             if row is None:
                 return False, n, f"{tbl} {key_text}: row removed"
-            if _sha(json.dumps([tbl, *row], ensure_ascii=False, default=str)) != row_hash:
+            now = _sha(json.dumps([tbl, *row], ensure_ascii=False, default=str))
+            stone = self._tombstone(tbl, key)
+            if stone is not None:        # redacted under the retention policy (S2.5): announced, then exactly this
+                if stone[0] != row_hash or stone[1] != now:
+                    return False, n, f"{tbl} {key_text}: redacted row changed"
+            elif now != row_hash:
                 return False, n, f"{tbl} {key_text}: row changed"
             seen.add((tbl, key_text))
             prev = link
@@ -217,6 +263,66 @@ class Ledger:
                 if (tbl, self._key_text(tuple(key))) not in seen:
                     return False, n, f"{tbl} {self._key_text(tuple(key))}: row not in the chain"
         return True, n, None
+
+    # ---------------------------------------------------------------- signed approvals (S2.1)
+
+    SIGNATURE_COLS = ("approval_id", "credential_id", "public_key", "alg", "action_json", "nonce", "client_data",
+                      "authenticator_data", "signature")
+
+    def add_signature(self, approval_id: int, **evidence) -> None:
+        """The passkey signature behind one approval (core/passkeys.py); chained like every row."""
+        values = (approval_id, *(evidence[c] for c in self.SIGNATURE_COLS[1:]))
+        self.db.execute(f"INSERT INTO signatures VALUES ({', '.join('?' * len(values))})", values)
+        self._link("signatures", (approval_id,))
+        self.db.commit()
+
+    def signatures(self) -> list[dict]:
+        return [dict(zip(self.SIGNATURE_COLS, r, strict=True))
+                for r in self.db.execute(f"SELECT {', '.join(self.SIGNATURE_COLS)} FROM signatures ORDER BY approval_id")]
+
+    def approval(self, approval_id: int) -> dict | None:
+        rows = [r for r in self.db.execute("SELECT scenario FROM approvals WHERE id = ?", (approval_id,))]
+        if not rows:
+            return None
+        return next((a for a in self.approvals(rows[0][0]) if a["id"] == approval_id), None)
+
+    # ---------------------------------------------------------------- retention (S2.5)
+
+    def _tombstone(self, tbl: str, key: tuple) -> tuple[str, str] | None:
+        if len(key) != 1:
+            return None
+        return self.db.execute("SELECT original_hash, redacted_hash FROM tombstones WHERE tbl = ? AND row_id = ?",
+                               (tbl, str(key[0]))).fetchone()
+
+    def redact_messages(self, ids: Iterable[str], reason: str, by_role: str, at: str) -> int:
+        """Remove the raw content of these messages (text, sender, recipients, conversation); keep id, time, channel,
+        cell and source class so claims, decisions and approvals still point somewhere. First a tombstone (chained)
+        names the original row's hash and the redacted row's hash, then the row is redacted: the chain stays
+        whole and verify() checks the row is exactly what the tombstone announced. Returns how many were redacted."""
+        done = 0
+        for mid in ids:
+            row = self._row("messages", (mid,))
+            if row is None or self._tombstone("messages", (mid,)) is not None:
+                continue
+            chained = self.db.execute("SELECT row_hash FROM chain WHERE tbl = 'messages' AND row_key = ?",
+                                      (self._key_text((mid,)),)).fetchone()
+            if chained is None:
+                continue
+            m = Message.model_validate_json(row[-1])
+            redacted = m.model_copy(update={"text": REDACTED, "sender": "[removed]", "recipients": [],
+                                            "conversation": None}).model_dump_json()
+            new_hash = _sha(json.dumps(["messages", *row[:-1], redacted], ensure_ascii=False, default=str))
+            self.db.execute("INSERT INTO tombstones VALUES (?, ?, ?, ?, ?, ?, ?)",
+                            ("messages", mid, chained[0], new_hash, reason, by_role, at))
+            self._link("tombstones", ("messages", mid))
+            self.db.execute("UPDATE messages SET json = ? WHERE id = ?", (redacted, mid))
+            done += 1
+        self.db.commit()
+        return done
+
+    def tombstones(self) -> list[dict]:
+        cols = ("tbl", "row_id", "original_hash", "redacted_hash", "reason", "by_role", "at")
+        return [dict(zip(cols, r, strict=True)) for r in self.db.execute(f"SELECT {', '.join(cols)} FROM tombstones")]
 
     def close(self) -> None:
         self.db.close()
@@ -301,9 +407,30 @@ class Ledger:
 
 
 def main(argv: list[str]) -> int:
-    """python -m core.ledger verify runs/S1/ledger.sqlite [...]: exit 1 if any ledger is broken."""
+    """python -m core.ledger verify runs/S1/ledger.sqlite [...]: exit 1 if any ledger is broken.
+    python -m core.ledger keygen | encrypt <ledger.sqlite> [...]: encryption at rest (S2.3)."""
+    from dotenv import load_dotenv
+
+    load_dotenv()
+    if argv[:1] == ["keygen"]:
+        print(f"{dbcrypt.KEY_ENV}={dbcrypt.new_key()}")
+        return 0
+    if argv[:1] == ["encrypt"] and len(argv) > 1:
+        try:
+            key = dbcrypt.ledger_key()
+            if key is None:
+                raise dbcrypt.LedgerKeyError(f"Set {dbcrypt.KEY_ENV} first (python -m core.ledger keygen).")
+            for path in argv[1:]:
+                dbcrypt.encrypt_file(Path(path), key)
+                with Ledger(path) as led:
+                    ok, n, _ = led.verify()
+                print(f"{path}: encrypted, chain {'OK' if ok else 'BROKEN'} {n} rows")
+        except dbcrypt.LedgerKeyError as e:
+            print(f"ledger: {e}", file=sys.stderr)
+            return 1
+        return 0
     if len(argv) < 2 or argv[0] != "verify":
-        print("usage: python -m core.ledger verify <ledger.sqlite> [...]")
+        print("usage: python -m core.ledger verify|encrypt <ledger.sqlite> [...]  |  python -m core.ledger keygen")
         return 2
     bad = 0
     for path in argv[1:]:

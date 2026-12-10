@@ -10,6 +10,8 @@ messages ─┬─< claims        (message_id)
 approvals   insan eylemleri (taslak onayı, adım teyidi, adım ekleme/onaylama)
 heartbeats  kanal / cihaz sinyalleri
 chain       hash zinciri: yukarıdaki her satır için bir kayıt (docs/security.md S0.4)
+signatures  passkey imzası, onay başına en fazla bir (S2.1)
+tombstones  saklama kuralıyla karartılan satırın kaydı (S2.5)
 ```
 
 ## Şema kuralları
@@ -17,6 +19,10 @@ chain       hash zinciri: yukarıdaki her satır için bir kayıt (docs/security
 - `json` sütunu Pydantic `model_dump_json()`; okuma `Model.model_validate_json()`.
 - Her tabloda UPDATE ve DELETE tetikleyiciyle reddedilir.
 - **Hash zinciri (2026-12-10, güvenlik S0.4):** `Ledger` her yazdığı satır için `chain`'e bir kayıt ekler: `row_hash = SHA-256(json([tablo, *satır]))`, `link = SHA-256(önceki link + row_hash)`. Satır anahtarı birincil anahtar (rowid değil; VACUUM değiştirebilir). Zincirden önce yapılmış bir ledger açılınca var olan satırlar bir kez mühürlenir. `python -m core.ledger verify <dosya>` değişen, silinen ya da zincir dışı eklenen satırı bulur (çıkış kodu 1). Sınır: dosyayı yeniden yazabilen yepyeni bir zincir de kurabilir; zincir başını dışarıda saklamak Faz 2 (S2.2).
+- **İmzalı çapa (S2.2):** zincir başı Ed25519 ile imzalanıp ayrı depoya yazılır (`core/anchor.py`); `Ledger.link_at(n)` "ilk n satırdan sonraki halka". Baştan kurulmuş sahte zincir çapayla uyuşmaz.
+- **Şifreli dosya (S2.3):** `COPILOT_LEDGER_KEY` varsa ledger SQLCipher (AES-256) dosyasıdır (`core/dbcrypt.py`); anahtarsız açılmaz, düz ledger anahtarla açılmaz (`python -m core.ledger encrypt` çevirir).
+- **İmzalı onay (S2.1):** `signatures` satırı onayın tam içeriğini (`action_json`), tek kullanımlık `nonce`'u, açık anahtarı ve doğrulayıcının imzaladığı veriyi tutar; `python -m core.passkeys verify` sadece bu satırlarla kanıtlar.
+- **Saklama (S2.5):** ham mesaj silinmez, karartılır: önce zincirlenen `tombstones` satırı (asıl ve karartılmış satırın özeti, neden, rol, zaman), sonra `messages.json` güncellenir. `messages_no_update` tetikleyicisi sadece mezar taşı olan satıra izin verir; `verify()` karartılmış satırın tam olarak duyurulan özetle aynı olduğunu denetler. Eski ledger açılınca tetikleyici yükseltilir.
 
 ## Migration (tam SQL, `core/ledger.py` bunu çalıştırır)
 ```sql
@@ -78,7 +84,43 @@ CREATE TABLE IF NOT EXISTS heartbeats (
   PRIMARY KEY (scenario, source, at)
 );
 
-CREATE TRIGGER IF NOT EXISTS messages_no_update  BEFORE UPDATE ON messages  BEGIN SELECT RAISE(ABORT, 'append-only'); END;
+CREATE TABLE IF NOT EXISTS signatures (
+  approval_id        INTEGER PRIMARY KEY REFERENCES approvals (id),
+  credential_id      TEXT NOT NULL,
+  public_key         TEXT NOT NULL,
+  alg                INTEGER NOT NULL,
+  action_json        TEXT NOT NULL,
+  nonce              TEXT NOT NULL,
+  client_data        TEXT NOT NULL,
+  authenticator_data TEXT NOT NULL,
+  signature          TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS tombstones (
+  tbl           TEXT NOT NULL,
+  row_id        TEXT NOT NULL,
+  original_hash TEXT NOT NULL,
+  redacted_hash TEXT NOT NULL,
+  reason        TEXT NOT NULL,
+  by_role       TEXT NOT NULL,
+  at            TEXT NOT NULL,
+  PRIMARY KEY (tbl, row_id)
+);
+
+CREATE TABLE IF NOT EXISTS chain (
+  seq         INTEGER PRIMARY KEY AUTOINCREMENT,
+  tbl         TEXT NOT NULL,
+  row_key     TEXT NOT NULL,
+  row_hash    TEXT NOT NULL,
+  link        TEXT NOT NULL,
+  UNIQUE (tbl, row_key)
+);
+
+CREATE TRIGGER IF NOT EXISTS messages_no_update  BEFORE UPDATE ON messages  WHEN NOT EXISTS (SELECT 1 FROM tombstones WHERE tbl = 'messages' AND row_id = OLD.id) BEGIN SELECT RAISE(ABORT, 'append-only'); END;
+CREATE TRIGGER IF NOT EXISTS signatures_no_update BEFORE UPDATE ON signatures BEGIN SELECT RAISE(ABORT, 'append-only'); END;
+CREATE TRIGGER IF NOT EXISTS signatures_no_delete BEFORE DELETE ON signatures BEGIN SELECT RAISE(ABORT, 'append-only'); END;
+CREATE TRIGGER IF NOT EXISTS tombstones_no_update BEFORE UPDATE ON tombstones BEGIN SELECT RAISE(ABORT, 'append-only'); END;
+CREATE TRIGGER IF NOT EXISTS tombstones_no_delete BEFORE DELETE ON tombstones BEGIN SELECT RAISE(ABORT, 'append-only'); END;
 CREATE TRIGGER IF NOT EXISTS messages_no_delete  BEFORE DELETE ON messages  BEGIN SELECT RAISE(ABORT, 'append-only'); END;
 CREATE TRIGGER IF NOT EXISTS claims_no_update    BEFORE UPDATE ON claims    BEGIN SELECT RAISE(ABORT, 'append-only'); END;
 CREATE TRIGGER IF NOT EXISTS claims_no_delete    BEFORE DELETE ON claims    BEGIN SELECT RAISE(ABORT, 'append-only'); END;
@@ -90,16 +132,6 @@ CREATE TRIGGER IF NOT EXISTS approvals_no_update BEFORE UPDATE ON approvals BEGI
 CREATE TRIGGER IF NOT EXISTS approvals_no_delete BEFORE DELETE ON approvals BEGIN SELECT RAISE(ABORT, 'append-only'); END;
 CREATE TRIGGER IF NOT EXISTS heartbeats_no_update BEFORE UPDATE ON heartbeats BEGIN SELECT RAISE(ABORT, 'append-only'); END;
 CREATE TRIGGER IF NOT EXISTS heartbeats_no_delete BEFORE DELETE ON heartbeats BEGIN SELECT RAISE(ABORT, 'append-only'); END;
-
--- hash chain (docs/security.md S0.4)
-CREATE TABLE IF NOT EXISTS chain (
-  seq         INTEGER PRIMARY KEY AUTOINCREMENT,
-  tbl         TEXT NOT NULL,
-  row_key     TEXT NOT NULL,
-  row_hash    TEXT NOT NULL,
-  link        TEXT NOT NULL,
-  UNIQUE (tbl, row_key)
-);
 CREATE TRIGGER IF NOT EXISTS chain_no_update     BEFORE UPDATE ON chain     BEGIN SELECT RAISE(ABORT, 'append-only'); END;
 CREATE TRIGGER IF NOT EXISTS chain_no_delete     BEFORE DELETE ON chain     BEGIN SELECT RAISE(ABORT, 'append-only'); END;
 ```

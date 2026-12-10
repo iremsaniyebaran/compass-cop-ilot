@@ -1,0 +1,4 @@
+{
+  "_comment": "Retention of raw crisis messages (docs/security.md S2.5, GDPR Art. 5(1)(e)). The period is Elia's decision with its DPO; until it is set (null) nothing is removed automatically and `python -m core.retention purge` needs --days. Removed: message text, sender, recipients, conversation. Kept: claims (with their short quotes), decisions, approvals, the hash chain, anchors.",
+  "raw_messages_days": null
+}

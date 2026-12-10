@@ -22,10 +22,10 @@ from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import JSONResponse, RedirectResponse
 from pydantic import BaseModel, Field
 
-from align.approvals import Actor, act_on_draft
+from align.approvals import Actor, act_on_draft, needed_level
 from api import auth, oidc, scope
 from api.service import NotReady, Service, scenarios
-from core import anchor, seclog, textsafe, trust
+from core import anchor, passkeys, seclog, textsafe, trust
 from core.checkpoints import can_confirm, library
 from core.ledger import Ledger
 from core.parties import field_region
@@ -129,6 +129,27 @@ def current_session(request: Request, copilot_session: Annotated[str | None, Coo
 
 
 Sess = Annotated[auth.Session, Depends(current_session)]
+
+
+@app.exception_handler(passkeys.PasskeyError)
+async def _passkey(request: Request, e: passkeys.PasskeyError) -> JSONResponse:
+    if e.code == "signature_required":
+        seclog.event("signature_missing", path=request.url.path, client=_client(request), **_who(request))
+    return _error(403 if e.code in ("signature_required", "no_passkey") else 400, e.code, e.message)
+
+
+_ceremonies: passkeys.Ceremonies | None = None
+
+
+def get_passkeys() -> passkeys.Ceremonies:
+    """Passkey ceremonies and the credential store (S2.1), made on first use."""
+    global _ceremonies
+    if _ceremonies is None:
+        _ceremonies = passkeys.Ceremonies(passkeys.Store())
+    return _ceremonies
+
+
+Keys = Annotated[passkeys.Ceremonies, Depends(get_passkeys)]
 
 
 @app.exception_handler(PermissionError)
@@ -348,6 +369,13 @@ class ActionIn(BaseModel):
     actor: ActorIn | None = None            # ignored: the actor comes from the signed session (S0.1)
     payload: dict = Field(default_factory=dict)
     at: datetime | None = None              # the replay moment the person saw (default: scenario end)
+    signature: dict | None = None           # a passkey assertion over this action (S2.1), when policy asks
+
+
+def _signed_action(body: ActionIn, actor: Actor) -> str:
+    """The exact text a passkey signs for this action (core/passkeys.py action_json)."""
+    return passkeys.action_json(body.scenario, body.kind, body.target_id, body.payload,
+                                body.at.isoformat() if body.at else None, actor.name, actor.cell, int(actor.level))
 
 
 # a field team may confirm steps, give the expected end and open an incident, on its own region's incidents only
@@ -379,29 +407,73 @@ def _check_incident_action(body: ActionIn, actor: Actor, snap) -> None:
 
 
 @app.post("/api/actions")
-def post_action(body: ActionIn, svc: Svc, session: Sess) -> dict:
+def post_action(body: ActionIn, svc: Svc, session: Sess, keys: Keys) -> dict:
     scenario = _known(body.scenario)
     actor = session.actor
-    if len(json.dumps(body.payload)) > 8000:
+    if len(json.dumps(body.payload)) > 8000 or len(json.dumps(body.signature or {})) > 16000:
         raise ApiError(422, "invalid", "Something in this request is invalid.")
     snap = svc.snapshot(scenario, body.at)
+    draft = None
+    if body.kind.endswith("_draft"):
+        draft = next((a.draft for a in snap.alerts if a.draft and a.draft.id == body.target_id), None)
+        if draft is None and body.target_id.startswith("align-"):
+            draft = svc.plan_draft(scenario, body.at, body.target_id)      # a fewest-messages draft (19)
+        if draft is None:
+            raise ApiError(404, "not_found", "Draft not found.")
+        level = int(needed_level(draft))
+    else:
+        level = int(NEEDED[body.kind])
+        if actor.level < level:
+            raise PermissionError(body.kind)
+        if body.kind in ("confirm_step", "set_eta", "open_incident"):
+            _check_incident_action(body, actor, snap)
+    evidence = None
+    if body.signature is not None or passkeys.needs_signature(body.kind, level):      # S2.1
+        if body.signature is None:
+            raise passkeys.PasskeyError("signature_required", "Confirm this with your passkey.")
+        if actor.level < level:
+            raise PermissionError(body.kind)              # never ask a device to sign what the role can't do
+        evidence = keys.check(body.signature, _signed_action(body, actor), actor.name, actor.cell)
     with svc.ledger(scenario) as led:
-        if body.kind.endswith("_draft"):
-            draft = next((a.draft for a in snap.alerts if a.draft and a.draft.id == body.target_id), None)
-            if draft is None and body.target_id.startswith("align-"):
-                draft = svc.plan_draft(scenario, body.at, body.target_id)      # a fewest-messages draft (19)
-            if draft is None:
-                raise ApiError(404, "not_found", "Draft not found.")
+        if draft is not None:
             approval = act_on_draft(led, scenario, draft, body.kind, actor, snap.at, body.payload.get("text"))
         else:
-            if actor.level < NEEDED[body.kind]:
-                raise PermissionError(body.kind)
-            if body.kind in ("confirm_step", "set_eta", "open_incident"):
-                _check_incident_action(body, actor, snap)
             approval = led.add_approval(scenario, body.kind, body.target_id, actor.name, actor.cell,
                                         int(actor.level), snap.at.isoformat(), json.dumps(body.payload))
+        if evidence is not None:
+            led.add_signature(approval, **evidence)
     svc.forget(scenario)
-    return {"ok": True, "approval_id": approval}
+    return {"ok": True, "approval_id": approval, "signed": evidence is not None}
+
+
+@app.post("/api/actions/sign-options")
+def post_sign_options(body: ActionIn, session: Sess, keys: Keys) -> dict:
+    """What the browser's passkey must sign for this exact action (S2.1)."""
+    _known(body.scenario)
+    return {"options": keys.sign_options(_signed_action(body, session.actor), session.actor.name,
+                                         session.actor.cell)}
+
+
+class PasskeyIn(BaseModel):
+    credential: dict
+
+
+@app.get("/api/passkeys")
+def get_passkeys_info(session: Sess, keys: Keys) -> dict:
+    a = session.actor
+    return {"policy": passkeys.policy(), "registered": len(keys.store.of(passkeys.person(a.name, a.cell)))}
+
+
+@app.post("/api/passkeys/register/options")
+def post_passkey_options(session: Sess, keys: Keys) -> dict:
+    return {"options": keys.register_options(session.actor.name, session.actor.cell)}
+
+
+@app.post("/api/passkeys/register")
+def post_passkey(body: PasskeyIn, session: Sess, keys: Keys) -> dict:
+    if len(json.dumps(body.credential)) > 16000:
+        raise ApiError(422, "invalid", "Something in this request is invalid.")
+    return {"ok": True, "credential_id": keys.register(session.actor.name, session.actor.cell, body.credential)}
 
 
 class LiveIn(BaseModel):

@@ -16,6 +16,8 @@ dependencies = [
   "beautifulsoup4>=4.15",
   "joserfc>=1.3",          # S1.1: verify the identity provider's signed ID tokens (docs/security.md)
   "cryptography>=46",      # S1.7: AES-256-GCM encrypted backups
+  "webauthn>=3.0",         # S2.1: passkey-signed approvals (py_webauthn)
+  "sqlcipher3-wheels>=0.5.7",  # S2.3: the ledger encrypted at rest (SQLCipher, AES-256)
 ]
 
 [project.optional-dependencies]

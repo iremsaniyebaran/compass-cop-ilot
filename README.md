@@ -145,6 +145,7 @@ Write `ingest/<channel>.py` with a `read(path, scenario, root) -> list[Message]`
 | On-prem note, Docker Compose (feature 21) | ✅ |
 | Security phase 0: signed sessions, verified live input, hash-chained ledger, TLS 1.3 with ML-KEM, hardened containers | ✅ (Docker to be tried) |
 | Security phase 2, first half: signed chain anchors (Ed25519), network zones as code (IEC 62443), NIS2 incident runbook | ✅ code + tests (WORM store and network devices at Elia) |
+| Security phase 2, second half: passkey-signed approvals (optional), ledger encrypted at rest (SQLCipher, optional), retention with chained tombstones | ✅ code + tests (retention period from the DPO; real devices to be tried) |
 | Security phase 1: organisation sign-in (OIDC + MFA, optional), who reads what, model egress control, prompt-injection test set, supply chain (locks, audit, SBOM), security log, encrypted backups | ✅ code + tests (real tenant and pen test at Elia) |
 | S2 + S3 blind run (feature 20) | ⬜ (needs model access) |
 

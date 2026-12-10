@@ -55,6 +55,14 @@ per start), `COPILOT_ADMIN_PIN` (crisis management PIN; empty = none, as in the 
 - **Signed anchors.** With `COPILOT_ANCHOR_KEY` set, the API signs each ledger's chain head every 5 minutes into
   `anchors/` (put it on WORM storage). `python -m core.anchor verify` (public key only) catches even a ledger rebuilt
   from scratch with a fresh chain. With anchoring on, the container keeps the ledger across restarts.
+- **Encrypted ledger.** With `COPILOT_LEDGER_KEY` (from Elia's key vault) every ledger is a SQLCipher file (AES-256
+  pages with a per-page HMAC). `python -m core.ledger encrypt <file>` turns an existing one into an encrypted one.
+- **Signed approvals.** `COPILOT_SIGNED_APPROVALS=external` makes approvals to outside parties need a passkey (the
+  person's fingerprint, face or PIN on their own device); the signature is bound to exactly what was approved and is
+  checked later with `python -m core.passkeys verify <ledger>`, without trusting the server.
+- **Retention.** After the crisis, `python -m core.retention purge <S> --days N --by <role> --reason <ref> --yes`
+  blanks raw messages older than N days (text, sender, recipients) behind a chained tombstone; claims, decisions,
+  approvals, the chain and its anchors stay valid. The period is Elia's DPO decision (`config/retention.json`).
 - Network zones and allowed flows: `docs/network.md`. If COP-ilot itself is attacked: `docs/incident-response.md`.
 - Full threat model and roadmap: `docs/security.md`.
 
