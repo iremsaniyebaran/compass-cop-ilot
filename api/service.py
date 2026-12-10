@@ -14,6 +14,8 @@ from pathlib import Path
 
 from align.approvals import apply, latest_by_draft
 from align.catchup import catchup
+from align.findings import replay
+from align.metrics import scorecard
 from align.snapshot import ScenarioData, snapshot
 from core.assets import Grid
 from core.assets import load as load_grid
@@ -22,6 +24,7 @@ from core.ledger import Ledger
 from core.schema import CatchUp, Snapshot
 from ingest import roster
 from ingest.common import data_root, scenario_dir
+from sim.evaluate import KEYS
 from sim.heartbeats import simulate
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -37,6 +40,12 @@ def scenarios() -> list[dict]:
 
 
 @lru_cache
+def grid_geojson() -> dict:
+    path = data_root() / "grid" / "Belgium_synthetic_named.geo.json"
+    return json.loads(path.read_text(encoding="utf-8")) if path.exists() else {"features": []}
+
+
+@lru_cache
 def grid() -> Grid | None:
     path = data_root() / "grid"
     return load_grid(path) if path.exists() else None
@@ -44,11 +53,14 @@ def grid() -> Grid | None:
 
 class Service:
     def __init__(self, runs_dir: Path = ROOT / "runs", grid_loader=grid, cache_dir: Path = ROOT / "cache",
-                 client_factory=None):
+                 client_factory=None, geojson_loader=grid_geojson, keys_dir: Path = KEYS):
         self.runs_dir = runs_dir
         self.grid_loader = grid_loader
         self.cache_dir = cache_dir
         self.client_factory = client_factory      # None: the real Anthropic client (core.extract._client)
+        self.geojson_loader = geojson_loader
+        self.keys_dir = keys_dir
+        self._scores: dict[str, dict] = {}
         self._data: dict[str, ScenarioData] = {}
         self._approvals: dict[str, list[dict]] = {}
         self._snapshots: dict[tuple[str, str], Snapshot] = {}
@@ -89,6 +101,7 @@ class Service:
         """Drop cached state after a write (live message, approval)."""
         with self._lock:
             self._data.pop(scenario, None)
+            self._scores.pop(scenario, None)
             for key in [k for k in self._snapshots if k[0] == scenario]:
                 del self._snapshots[key]
 
@@ -112,3 +125,39 @@ class Service:
     def catchup(self, scenario: str, at: datetime | None = None) -> CatchUp:
         """'I just walked in' at `at` (default: scenario end), from the same cached snapshot as the Wall."""
         return catchup(self.data(scenario), self.snapshot(scenario, at))
+
+    def geo(self, scenario: str) -> dict:
+        """GeoJSON of the assets the scenario talks about: one feature per asset, coloured by the table."""
+        snap = self.snapshot(scenario)
+        status = {s.asset_id: s.value for s in snap.assets if s.attribute == "status"}
+        wanted = {s.asset_id for s in snap.assets}
+        features, seen = [], set()
+        for f in self.geojson_loader()["features"]:
+            p = f.get("properties", {})
+            for aid in (p.get("site_id"), p.get("circuit_id"), p.get("circuit_group")):
+                if aid in wanted and aid not in seen:
+                    seen.add(aid)
+                    props = {"asset_id": aid, "name": p.get("display_name") or p.get("name"), "kv": p.get("kv"),
+                             "status": status.get(aid, "unknown")}
+                    features.append({"type": "Feature", "geometry": f["geometry"], "properties": props})
+                    break
+        return {"type": "FeatureCollection", "features": features}
+
+    def scorecard(self) -> dict:
+        """Per scenario: 'not_run' until its pipeline has run; else the 7 measures + decision-minutes."""
+        out = {}
+        for sc in scenarios():
+            sid = sc["id"]
+            if not self.ledger_path(sid).exists():
+                out[sid] = {"status": "not_run"}
+                continue
+            if sid not in self._scores:
+                data, end = self.data(sid), self.snapshot(sid)
+                path = self.runs_dir / sid / "findings.json"
+                findings = json.loads(path.read_text(encoding="utf-8")) if path.exists() else replay(data)
+                key_path = self.keys_dir / f"{sid}.json"
+                key = json.loads(key_path.read_text(encoding="utf-8")) if key_path.exists() else None
+                self._scores[sid] = scorecard(data, end, catchup(data, end), findings,
+                                              self.geo(sid)["features"], key)
+            out[sid] = self._scores[sid]
+        return out

@@ -1,0 +1,36 @@
+/* Cell and Phone views (feature 15, uiSystem.md -> Layout, Stage listesi). Tokens only. */
+.view { min-height: 100vh; padding: 0 var(--sp-4) var(--sp-4); box-sizing: border-box; }
+.view-body { max-width: 960px; margin: 0 auto; padding-top: var(--sp-4); display: grid; gap: var(--sp-4); }
+.view-title { font-size: var(--fs-xl); font-weight: 600; margin: 0; }
+.view-list { display: grid; gap: var(--sp-2); }
+.view-lines { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-2); }
+.view-lines li { display: flex; flex-wrap: wrap; gap: var(--sp-2); align-items: baseline; font-size: var(--fs-s);
+  padding-left: var(--sp-2); border-left: 3px solid var(--c-amber); }
+.view-lines li.red { border-left-color: var(--c-red); }
+.view .cu-flag { font-family: var(--mono); font-size: var(--fs-xs); }
+.view .cu-flag.red { color: var(--c-red); }
+.view .cu-flag.amber { color: var(--c-amber); }
+.view .banner { margin: 0; }
+.banner.offline { border-left-color: var(--c-amber); }
+
+/* phone */
+.phone-card h3 { font-size: var(--fs-l); }
+.phone-stage { padding: var(--sp-3) var(--sp-4); }
+.stages { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-1); font-size: var(--fs-s); }
+.stages li { display: flex; gap: var(--sp-2); align-items: baseline; }
+.stage-mark { width: 1.2em; text-align: center; font-family: var(--mono); }
+.stages .done .stage-mark { color: var(--c-green); }
+.stages .next .stage-mark { color: var(--c-amber); }
+.stages .wait { color: var(--text-dim); }
+.stages .wait .stage-mark { color: var(--c-grey); }
+.stage-late { color: var(--c-red); font-size: var(--fs-s); margin: var(--sp-2) 0 0; }
+
+@media (max-width: 767px) {
+  .view { padding: 0 var(--sp-3) var(--sp-3); }
+  .view .topbar { height: 56px; gap: var(--sp-3); overflow-x: auto; scrollbar-width: none; }
+  .view .clock { font-size: var(--fs-xl); }
+  .view .channels { flex-wrap: nowrap; overflow-x: auto; }
+  .view .hide-phone { display: none; }
+  .view .btn { height: 48px; }
+  .view-body { padding-top: var(--sp-3); gap: var(--sp-3); }
+}

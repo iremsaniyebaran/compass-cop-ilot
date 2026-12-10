@@ -89,7 +89,7 @@ Write `ingest/<channel>.py` with a `read(path, scenario, root) -> list[Message]`
 | Freshness rules (current / uncertain / expired) | ✅ |
 | Source classes (authority / partner / world / public) | ✅ |
 | Incident checkpoints: library, stage, late notifications, permissions (AI drafts only) | ✅ |
-| Role levels (field / cell / admin) | ✅ (rules) · ⬜ (UI) |
+| Role levels (field / cell / admin): role picker, Cell and Phone views (feature 15) | ✅ |
 | Channel health from 5-minute heartbeats | ✅ |
 | Obligations + unanswered outside questions, late notifications, channel-down alerts (feature 08) | ✅ |
 | Snapshot API, source messages, map GeoJSON, actions, live messages, WebSocket replay (feature 09) | ✅ |
@@ -105,8 +105,9 @@ Write `ingest/<channel>.py` with a `read(path, scenario, root) -> list[Message]`
 | Wall: Do now, table, map, alert cards, replay, live input (feature 10) | ✅ |
 | External message check (feature 12) | ✅ |
 | S1 answer key v0.1 (43 items) + evaluator | ✅ |
-| 7-metric scorecard (golden / blind) | ⬜ |
+| 7-metric scorecard (golden / blind) (feature 14) | ✅ |
 | Who knows what · decisions at risk · fewest messages · decision-minutes | ⬜ |
+| Installable app (PWA), offline last picture (feature 15) | ✅ (phone install to be tried) |
 | On-prem note, Docker Compose | ⬜ |
 
 All data in this project is synthetic. The Elia dataset is not included in this repository.

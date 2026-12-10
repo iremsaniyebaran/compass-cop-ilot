@@ -16,12 +16,12 @@
 | 07 | Kim bilmeli, taslak, onay, gönderim kaydı, müşteri hatırlatması | C, B | [x] (PR #7); taslaklar şablonla (LLM cilası kredi gelince) |
 | 08 | Yetkili talepleri, checkpoint işaretleme, kanal sinyali | C | [x] (PR #8) |
 | 09 | Anlık görüntü API'si + replay | C | [x] (PR #8) |
-| 10 | Duvar görünümü: tablo + harita + uyarı kartları + replay | D | [ ] kod hazır, API'ye bağlı (PR #9, birleştirme bekliyor) |
-| 11 | Kalan okuyucular (basın, sosyal, form, not) | B | [ ] kod hazır (PR #9, birleştirme bekliyor) |
-| 12 | Dış mesaj bekçisi + dış uyumsuzluk | B, C | [ ] kod hazır (`feat/12-13-outbound-catchup`, #9'un üstünde) |
-| 13 | "I just walked in" sayfası (devir notu) | B, C, D | [ ] kod hazır, API'ye bağlı (`feat/12-13-outbound-catchup`) |
-| 14 | Karne: 7 ölçü + bulgular dosyası | C, A | [ ] |
-| 15 | Rol seçimi, Hücre ve Telefon görünümleri, PWA | D | [ ] |
+| 10 | Duvar görünümü: tablo + harita + uyarı kartları + replay | D | [x] (PR #9) |
+| 11 | Kalan okuyucular (basın, sosyal, form, not) | B | [x] (PR #9) |
+| 12 | Dış mesaj bekçisi + dış uyumsuzluk | B, C | [x] (PR #10) |
+| 13 | "I just walked in" sayfası (devir notu) | B, C, D | [x] (PR #10) |
+| 14 | Karne: 7 ölçü + bulgular dosyası | C, A | [ ] kod hazır, API'ye bağlı (`feat/14-15-scorecard-roles`) |
+| 15 | Rol seçimi, Hücre ve Telefon görünümleri, PWA | D | [ ] kod hazır, API'ye bağlı (aynı dal); telefona kurulum kullanıcıda (https gerekir) |
 | 16 | Cevap anahtarı tamam + 14:21 altın senaryo + not | A | [ ] |
 | 17 | Risk altındaki kararlar + karar-dakika | B, C | [ ] |
 | 18 | Kim ne biliyor (3 renk) | C, D | [ ] |
@@ -29,7 +29,7 @@
 | 20 | S2 + S3 kör çalıştırma | A | [ ] |
 | 21 | Teslim paketi: Docker Compose, on-prem notu, README testi | E | [ ] |
 
-**Şu an:** 01–09 `main`'de (PR #3–#8). PR #9 (10 + 11) birleştirme bekliyor; 12 + 13 `feat/12-13-outbound-catchup`'ta (#9'un üstünde), sayfa API'ye bağlı. API kredisi gelince tam S1 çıkarımı ve değerlendirme. Önceden bitenler (şema, Teams okuyucu, güncellik, kaynak sınıfı, checkpoint, kanal sinyali, S1 anahtarı + değerlendirici): `changelog.md`.
+**Şu an:** 01–13 `main`'de (PR #3–#10). 14 + 15 `feat/14-15-scorecard-roles`'ta, sayfalar API'ye bağlı. API kredisi gelince tam S1 çıkarımı ve değerlendirme. Önceden bitenler (şema, Teams okuyucu, güncellik, kaynak sınıfı, checkpoint, kanal sinyali, S1 anahtarı + değerlendirici): `changelog.md`.
 
 ---
 
@@ -146,14 +146,15 @@
 **UI:** `/scorecard`: 7 ölçü + karar-dakika, S1 / S2 / S3 sütunları.
 **Logic:** `core/pipeline.py` `runs/<S>/findings.json` yazar (`sim/evaluate.py` biçimi); `align/metrics.py` 7 ölçüyü hesaplar.
 **Bitti sayılır:**
-- [ ] `python -m sim.evaluate S1 runs/S1/findings.json` çalışıyor; sonuç karnede aynı.
+- [x] `python -m sim.evaluate S1 runs/S1/findings.json` çalışıyor; sonuç karnede aynı: karne `evaluate()`'i aynı bulgular dosyasıyla çağırır (test: `test_scorecard_matches_the_evaluator_and_keeps_blind_scenarios_blind`; S1: çelişki 2/6, yanlış alarm 0/11 iki yerde de). S2/S3 çalıştırılmadı: "Not run yet".
+- Sayfa API'ye bağlı (`/scorecard?mock=1` mock): gerçek S1 karnesi değerlendiriciyle aynı (çelişki 2/6, yanlış alarm 0/11, karar-dakika 689 / –). Karar-dakikanın araçlı değeri 17'de.
 
 ### 15 Rol seçimi, Hücre ve Telefon görünümleri, PWA
 **UI:** `/` "Who are you?", `/cell/:cellId`, `/phone` (`productContext.md`); `vite-plugin-pwa` ile kurulabilir; son `Snapshot` çevrimdışı gösterilir.
 **Bitti sayılır:**
-- [ ] 375×812'de Telefon görünümü kaydırmasız ilk kartı gösteriyor.
-- [ ] Ağ kesikken sayfa açılıyor ve "Offline – showing 16:57" şeridi çıkıyor.
-- [ ] Telefonda "Ana ekrana ekle" ile kuruluyor (Chrome Android'de denendi).
+- [x] 375×812'de Telefon görünümü kaydırmasız ilk kartı gösteriyor: gerçek S1 + API, Field North, 17:10: "380.141 is earthed. You may approach." + 7 adım (3 ✓, ● Fire out / site safe) + "fire waiting 13 min · Line earthed". Hücre (CCNO, 17:10): 1 uyarı, 4 taslak (itfaiyeye NL). `?mock=1` mock'u tutar.
+- [x] Ağ kesikken sayfa açılıyor ve "Offline – showing …" şeridi çıkıyor: API kapalıyken Duvar son görüntüyü "Offline – showing 17:10" ile gösterdi; önizleme sunucusu tamamen kapalıyken sayfa service worker'dan açıldı (`npm run build` + `web-preview`).
+- [ ] Telefonda "Ana ekrana ekle" ile kuruluyor (Chrome Android'de denendi): manifest + service worker hazır (önizlemede `activated`); telefonda deneme kullanıcıda. Dikkat: service worker güvenli bağlam ister (https ya da localhost); telefondan LAN IP'si (http) ile açılınca kurulmaz, 21'de https'li yayın ya da tünel gerekir.
 
 ### 16 Cevap anahtarı tamam + altın senaryo
 **Logic:** `sim/answer_keys/S1.json` v1.0 (A gözden geçirir; S1-O05 mentorla teyit); `tests/fixtures/golden_1421/` PDF'teki 14:21 örneği (kendi yazdığımız 4 mesaj); `docs/how-we-built.md` (nasıl yaptık notu).

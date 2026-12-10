@@ -8,7 +8,9 @@ import type {
   DataSource,
   Draft,
   GeoJson,
+  Incident,
   Message,
+  Obligation,
   ScenarioInfo,
 } from './types.ts'
 
@@ -185,6 +187,26 @@ const CATCHUP: Record<Exclude<keyof CatchUp, 'scenario' | 'as_of'>, MockLine[]> 
   ],
 }
 
+function mockIncidents(when: string): Incident[] {
+  const step = (step_id: string, hm: string, n: number) =>
+    before(t(hm), when) ? [{ step_id, passed_at: t(hm), evidence_message_ids: [mid(n)], confirmed_by: null, notified: {} }] : []
+  return [{
+    id: 'line_down_on_road:380.901', incident_type: 'line_down_on_road', asset_ids: ['380.901'], opened_at: t('15:50'),
+    owner_cell: 'CCNO',
+    checklist: { incident_type: 'line_down_on_road', label: 'Conductor down on a road', steps: [
+      { id: 'opened', label: 'Line opened at both ends' }, { id: 'located', label: 'Location confirmed by patrol' },
+      { id: 'earthed', label: 'Line earthed' }, { id: 'site_safe', label: 'Site handed over to fire brigade' }] },
+    steps: [...step('opened', '15:50', 1), ...step('earthed', '16:57', 3)],
+  }]
+}
+
+function mockObligations(when: string): Obligation[] {
+  if (!before(t('16:40'), when)) return []
+  return [{ id: 'cadence:FOD Economie', message_id: mid(7), requester: 'FOD Economie', source_class: 'authority',
+    request: 'update every 30 minutes', owner_cell: 'CCC', due_at: t('17:10'), opened_at: t('16:40'),
+    answered_at: null, answer_message_id: null }]
+}
+
 const decided = new Map<string, Pick<Draft, 'status' | 'approved_by' | 'approved_at' | 'text'>>()
 
 export const mockSource: DataSource = {
@@ -201,7 +223,7 @@ export const mockSource: DataSource = {
       .sort((a, b) => Number(a.severity !== 'red') - Number(b.severity !== 'red') || a.created_at.localeCompare(b.created_at))
     const assets = live(ASSETS, when).map(({ from: _f, until: _u, ...a }) => a)
     return {
-      scenario, at: when, assets, alerts, incidents: [], beliefs: [], obligations: [], mismatches: [], questions: [],
+      scenario, at: when, assets, alerts, incidents: mockIncidents(when), beliefs: [], obligations: mockObligations(when), mismatches: [], questions: [],
       channels: { teams: 'online', whatsapp: before(t('17:20'), when) && !before(t('17:35'), when) ? 'late' : 'online',
         jabber: 'online', email: 'online', call: 'online', logging: 'online', eecomm: 'online' },
     }
@@ -213,6 +235,26 @@ export const mockSource: DataSource = {
   },
   async geo() {
     return MOCK_GEO
+  },
+  async scorecard() {
+    const m = (id: string, label: string, value: string, detail: string, ok: boolean | null) => ({ id, label, value, detail, ok })
+    return {
+      S1: {
+        status: 'golden' as const, as_of: t('20:55'),
+        measures: [
+          m('traceability', 'Traceability', '100%', '24/24 alerts cite their sources; 61/61 claims quote their message word for word', true),
+          m('conflict_detection', 'Conflict detection', '67%', '2 of 3 conflicts in the key found; missed: T-C03', false),
+          m('false_alarms', 'False alarms', '0', '0 of 6 false-alarm traps triggered', true),
+          m('teams_up_to_date', 'Teams up to date', '1', 'still on old information at 20:55: CC-Sud', false),
+          m('map_coherence', 'Map coherence', '0', '5 assets on the map; 0 with more than one pin; 0 pins whose colour differs from the table', true),
+          m('handover_quality', 'Handover quality', '100%', "18/18 lines of 'I just walked in' cite sources; 4/4 open items have an owner", true),
+          m('time_to_understand', 'Time to understand', '18 lines', "'I just walked in' has 18 lines on one page; changes shown a median 2 min after they could be known (6 items)", true),
+          m('decision_minutes', 'Decision-minutes on wrong information (without tool / with tool)', '312 / –', 'without the tool: from the key; with the tool: comes with feature 17 (decisions at risk)', null),
+        ],
+      },
+      S2: { status: 'not_run' as const },
+      S3: { status: 'not_run' as const },
+    }
   },
   async catchup(scenario, at) {
     const when = at ?? t('21:00')

@@ -1,0 +1,17 @@
+/* "Who are you?" (feature 15). Tokens only. */
+.roles { max-width: 560px; margin: 0 auto; padding: var(--sp-8) var(--sp-4); display: grid; gap: var(--sp-4); }
+.roles-title { font-size: var(--fs-xl); font-weight: 600; margin: 0; }
+.roles > p { margin: 0; }
+.roles-levels { display: grid; gap: var(--sp-3); }
+.roles-level {
+  display: grid; gap: var(--sp-1); text-align: left; min-height: 64px; padding: var(--sp-3) var(--sp-4);
+  background: var(--surface); color: var(--text); border: 1px solid var(--line); border-radius: var(--radius);
+  font: inherit; cursor: pointer;
+}
+.roles-level:hover { background: var(--surface-2); }
+.roles-level.on { border-color: var(--c-green); box-shadow: inset 4px 0 0 var(--c-green); }
+.roles-level:focus-visible { outline: none; box-shadow: var(--focus); }
+.roles-go { justify-self: start; height: 48px; }
+.roles-links { display: flex; gap: var(--sp-6); font-size: var(--fs-s); }
+.roles-links a { color: var(--c-blue); }
+.roles-api { font-size: var(--fs-xs); margin: 0; }

@@ -1,0 +1,18 @@
+/* Scorecard (feature 14). Tokens only; header reuses .cu-top from catchup.css look. */
+.scorecard { min-height: 100vh; padding: 0 var(--sp-4) var(--sp-4); box-sizing: border-box; display: grid;
+  gap: var(--sp-3); align-content: start; }
+.scorecard .cu-top { display: flex; align-items: center; gap: var(--sp-6); min-height: 56px;
+  border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+.scorecard .brand { color: var(--text); text-decoration: none; font-weight: 600; font-size: var(--fs-l); }
+.scorecard .cu-title { font-size: var(--fs-l); font-weight: 600; margin: 0; }
+.scorecard .banner { margin: 0; }
+.sc-panel { overflow-x: auto; }
+.sc-table { width: 100%; border-collapse: collapse; font-size: var(--fs-s); }
+.sc-table th, .sc-table td { text-align: left; vertical-align: top; padding: var(--sp-3); border-bottom: 1px solid var(--line); }
+.sc-table thead th { font-weight: 400; color: var(--text); font-size: var(--fs-s); white-space: nowrap; }
+.sc-table tbody th { font-weight: 600; width: 22%; }
+.sc-cell { display: grid; gap: var(--sp-1); }
+.sc-value { font-size: var(--fs-l); font-weight: 600; display: inline-flex; align-items: center; gap: var(--sp-2); }
+.sc-detail { font-size: var(--fs-xs); color: var(--text-dim); }
+.sc-foot { font-size: var(--fs-xs); margin: 0; }
+.sc-foot a { color: var(--c-blue); }

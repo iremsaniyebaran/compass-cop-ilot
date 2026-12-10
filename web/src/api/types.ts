@@ -135,6 +135,10 @@ export type CatchUp = {
   said_outside: CatchUpLine[]
 }
 
+export type Measure = { id: string; label: string; value: string; detail: string; ok: boolean | null }
+export type ScenarioScore = { status: 'not_run' } | { status: 'golden' | 'blind'; as_of: string; measures: Measure[] }
+export type Scorecard = Record<string, ScenarioScore>
+
 export type ScenarioInfo = { id: string; label: string; date: string; start: string; end: string }
 
 export type GeoFeature = {
@@ -161,6 +165,8 @@ export interface DataSource {
   live?(scenario: string, msg: LiveMessage): Promise<Message>
   /** 'I just walked in' at a moment (feature 13). */
   catchup(scenario: string, at: string | null): Promise<CatchUp>
+  /** Elia's 7 measures + decision-minutes per scenario (feature 14). */
+  scorecard(): Promise<Scorecard>
 }
 
 export type LiveMessage = { sender: string; sender_cell: string | null; text: string; at: string }
