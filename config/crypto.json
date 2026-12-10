@@ -1,0 +1,22 @@
+{
+  "_comment": "Crypto agility (docs/security.md phase 3): every algorithm COP-ilot uses, in one place. Change an algorithm here, not in code. Hybrid = a classic and a post-quantum algorithm together; both must hold. core/pqc.py reads this; tests check that nginx and the code follow it.",
+  "hash": "SHA-256",
+  "anchors": {
+    "suite": ["Ed25519", "ML-DSA-65"],
+    "classic_only_until": "2026-12-11T00:00:00+00:00"
+  },
+  "archives": {
+    "suite": ["Ed25519", "ML-DSA-65"],
+    "planned": "SLH-DSA (FIPS 205) next to them once the cryptography library offers it"
+  },
+  "backup_cipher": "AES-256-GCM",
+  "ledger_cipher": "SQLCipher 4: AES-256-CBC pages, HMAC-SHA512 per page, PBKDF2 skipped (raw 256-bit key)",
+  "sessions": "HMAC-SHA256",
+  "id_tokens": ["RS256", "PS256", "ES256"],
+  "tls": {"min_version": "TLSv1.3", "groups": ["X25519MLKEM768", "X25519", "prime256v1"]},
+  "outbound_tls": {"require_pq": false, "min_openssl": "3.5"},
+  "passkeys": {
+    "algorithms": ["Ed25519", "ES256", "RS256"],
+    "planned": "ML-DSA passkeys once browsers and authenticators offer them"
+  }
+}

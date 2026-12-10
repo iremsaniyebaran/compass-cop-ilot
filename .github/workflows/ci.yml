@@ -21,6 +21,12 @@ jobs:
       - run: ruff check .
       # includes the prompt-injection set (tests/test_injection.py) on every PR (S1.4)
       - run: pytest -q -m "not dataset"
+      # cryptographic bill of materials (CycloneDX 1.6): what COP-ilot uses where, and what is post-quantum
+      - run: python -m core.pqc cbom > cbom.cdx.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: cbom
+          path: cbom.cdx.json
   web:
     runs-on: ubuntu-latest
     defaults:
