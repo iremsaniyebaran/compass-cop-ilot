@@ -43,7 +43,10 @@ function Stages({ inc, at, onDone }: { inc: Incident; at: string; onDone?: (step
             <span className="stage-mark" aria-hidden="true">{mark}</span>
             <span>{s.label.replace(/\s*\([^)]*\)/g, '')}</span>
             {done && <span className="mono dim"> {hhmm(st.passed_at)}{st.by_hand ? ` · ${st.confirmed_by}` : ''}</span>}
-            {!done && onDone && (
+            {!done && st?.reported_by && (
+              <span className="stage-sent">Sent to crisis management · {hhmm(st.reported_at)}</span>
+            )}
+            {!done && !st?.reported_by && onDone && (
               <button type="button" className="btn small stage-done" onClick={() => onDone(s.id)}
                 aria-label={`Mark done: ${s.label}`}>
                 Done

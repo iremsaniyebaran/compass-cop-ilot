@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>COP-ilot – UI prototype C (Linear style)</title>
+<!-- Static prototype for feature 22, option C (Linear-style grouped list). Mock numbers only, no dataset text. -->
+<style>
+:root{--elia-orange:#FF7300;--elia-slate:#394D55;--on-orange:#1E2A30;--orange-tint:#FFF1E6;--bg:#fff;--side:#F7F8F8;--hover:#F2F3F4;--line:#ECEEEF;--text:#1E2A30;--text-dim:#6B777D;--c-red:#C62828;--c-amber:#9A6700;--amber-dot:#E0B000;--c-green:#1E7A46}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-family:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;font-size:14px}
+.mono{font-family:"IBM Plex Mono",ui-monospace,Consolas,monospace}
+.dim{color:var(--text-dim)}
+.app{display:grid;grid-template-columns:220px minmax(0,1fr) 360px;min-height:100vh}
+aside{background:var(--side);border-right:1px solid var(--line);padding:14px 10px}
+.brand{display:flex;align-items:center;gap:8px;font-weight:600;padding:4px 8px 14px}
+.stripe{width:18px;height:5px;border-radius:3px;background:var(--elia-orange)}
+.nav a{display:flex;justify-content:space-between;padding:6px 8px;border-radius:6px;color:var(--text);cursor:pointer}
+.nav a:hover{background:var(--hover)}
+.nav a.on{background:#E9ECED;font-weight:500}
+.nav .n{color:var(--text-dim);font-size:12px}
+.sec{font-size:12px;color:var(--text-dim);padding:16px 8px 6px}
+main{min-width:0}
+.bar{display:flex;align-items:center;justify-content:space-between;padding:10px 20px;border-bottom:1px solid var(--line)}
+.bar b{font-weight:500}
+.chips{display:flex;gap:6px}
+.chip{border:1px solid var(--line);border-radius:6px;padding:3px 9px;font-size:13px;color:var(--text-dim);background:#fff}
+.chip.on{color:var(--text);border-color:#D5DADC;background:var(--hover)}
+.group{display:flex;align-items:center;gap:8px;padding:8px 20px;background:var(--side);border-bottom:1px solid var(--line);font-weight:500;font-size:13px}
+.group .n{color:var(--text-dim);font-weight:400}
+.row{display:grid;grid-template-columns:16px 70px minmax(0,1fr) auto auto 60px;align-items:center;gap:12px;padding:9px 20px;border-bottom:1px solid var(--line);cursor:pointer}
+.row:hover{background:var(--hover)}
+.row.sel{background:var(--orange-tint)}
+.ico{width:14px;height:14px;border-radius:50%;border:2px solid currentColor;display:inline-block}
+.ico.full{background:currentColor}
+.ico.half{background:linear-gradient(90deg,currentColor 50%,transparent 50%)}
+.id{color:var(--text-dim);font-size:12px}
+.title{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.title .ev{color:var(--text-dim);margin-left:8px}
+.lab{border:1px solid var(--line);border-radius:999px;padding:1px 8px;font-size:12px;color:var(--text-dim);white-space:nowrap}
+.lab i{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:5px;vertical-align:0}
+.who{font-size:12px;color:var(--text-dim);white-space:nowrap}
+.t{font-size:12px;color:var(--text-dim);text-align:right}
+.red{color:var(--c-red)}.amb{color:var(--amber-dot)}.grn{color:var(--c-green)}.org{color:var(--elia-orange)}.gry{color:#B7C0C4}
+.peek{background:#fff;border-left:1px solid var(--line);padding:18px 20px}
+.peek h2{font-size:18px;font-weight:600;margin:6px 0 12px}
+.peek .kv{display:grid;grid-template-columns:110px 1fr;gap:8px 10px;font-size:13px;margin-bottom:16px}
+.peek .kv span:nth-child(odd){color:var(--text-dim)}
+.msg{background:var(--side);border-radius:8px;padding:10px 12px;line-height:1.5;margin:8px 0 12px}
+.btn{border-radius:6px;padding:7px 14px;font-weight:600;font-size:13px;cursor:pointer;font-family:inherit;border:1px solid var(--line);background:#fff;color:var(--text)}
+.btn.pri{background:var(--elia-orange);border-color:var(--elia-orange);color:var(--on-orange)}
+.act{font-size:13px;border-top:1px solid var(--line);padding-top:12px;margin-top:16px}
+.act div{padding:5px 0}
+kbd{font-family:inherit;font-size:11px;border:1px solid var(--line);border-radius:4px;padding:0 5px;color:var(--text-dim);background:#fff}
+</style>
+</head>
+<body>
+<div class="app">
+<aside>
+  <div class="brand"><span class="stripe"></span>COP-ilot</div>
+  <div class="nav">
+    <a class="on">Needs action <span class="n">2</span></a>
+    <a>Who knows what</a>
+    <a>Checklists</a>
+    <a>Channels</a>
+    <a>Sources</a>
+  </div>
+  <div class="sec">Incidents</div>
+  <div class="nav">
+    <a><span><i class="ico full red" style="width:8px;height:8px;border:none;margin-right:6px"></i>Conductor down</span><span class="n">3/7</span></a>
+    <a><span><i class="ico full amb" style="width:8px;height:8px;border:none;margin-right:6px"></i>Offshore loss</span><span class="n">1/4</span></a>
+    <a><span><i class="ico full amb" style="width:8px;height:8px;border:none;margin-right:6px"></i>Iced substation</span><span class="n">1/4</span></a>
+    <a><span><i class="ico full grn" style="width:8px;height:8px;border:none;margin-right:6px"></i>DSO outage</span><span class="n">3/4</span></a>
+  </div>
+  <div class="sec">S1 Winter storm · <span class="mono">17:10</span></div>
+  <div class="nav"><a>I just walked in</a><a>Scorecard</a></div>
+</aside>
+
+<main>
+  <div class="bar"><b>Needs action</b><div class="chips"><span class="chip on">All cells</span><span class="chip">Mine</span><span class="chip">Level 3</span></div><span class="dim" style="font-size:12px"><kbd>A</kbd> approve · <kbd>E</kbd> edit</span></div>
+
+  <div class="group"><i class="ico full red"></i>Act now <span class="n">2</span></div>
+  <div class="row sel"><i class="ico full red"></i><span class="id mono">ACT-14</span><span class="title">Fire brigade thinks line 380.901 is live<span class="ev">earthed 16:57, not told</span></span><span class="lab"><i style="background:var(--elia-orange)"></i>Draft ready</span><span class="who">CCNO</span><span class="t mono">13m</span></div>
+  <div class="row"><i class="ico full red"></i><span class="id mono">ACT-12</span><span class="title">FOD Economie asked for an update<span class="ev">due 17:10</span></span><span class="lab"><i style="background:var(--c-red)"></i>Overdue</span><span class="who">CCC</span><span class="t mono">32m</span></div>
+
+  <div class="group"><i class="ico half amb"></i>Check <span class="n">3</span></div>
+  <div class="row"><i class="ico half amb"></i><span class="id mono">CHK-09</span><span class="title">Press line says 2.4 GW, confirmed 1.6 GW<span class="ev">corrected 15:20</span></span><span class="lab"><i style="background:var(--elia-orange)"></i>Draft ready</span><span class="who">CCC</span><span class="t mono">1h</span></div>
+  <div class="row"><i class="ico half amb"></i><span class="id mono">CHK-11</span><span class="title">Second transformer at Testville-Sud iced too?<span class="ev">one field report</span></span><span class="lab"><i style="background:var(--amber-dot)"></i>Open question</span><span class="who">CC-Sud</span><span class="t mono">25m</span></div>
+  <div class="row"><i class="ico half amb"></i><span class="id mono">CHK-13</span><span class="title">EECOMM logging silent<span class="ev">last heartbeat 7 min ago</span></span><span class="lab"><i style="background:var(--amber-dot)"></i>Channel late</span><span class="who">IT</span><span class="t mono">7m</span></div>
+
+  <div class="group"><i class="ico grn"></i>Done today <span class="n">6</span></div>
+  <div class="row"><i class="ico full grn"></i><span class="id mono">ACT-03</span><span class="title dim">Police told the road is closed</span><span class="lab"><i style="background:var(--c-green)"></i>Approved by Level 3</span><span class="who">CCC</span><span class="t mono">16:05</span></div>
+  <div class="row"><i class="ico full grn"></i><span class="id mono">ACT-05</span><span class="title dim">DSO count aligned to 38,000 households</span><span class="lab"><i style="background:var(--c-green)"></i>Approved by Level 3</span><span class="who">CCNO</span><span class="t mono">16:31</span></div>
+</main>
+
+<div class="peek">
+  <span class="id mono">ACT-14 · Conductor down on a road</span>
+  <h2>Fire brigade thinks line 380.901 is live</h2>
+  <div class="kv">
+    <span>Status</span><span class="red">Act now</span>
+    <span>What changed</span><span>Earthed at both ends 16:57</span>
+    <span>Source</span><span class="mono">16:57 · Teams · CCI</span>
+    <span>Decision at risk</span><span>Fire brigade keeps 30 m away, cannot put out the car fire</span>
+    <span>Who should act</span><span>CCNO</span>
+  </div>
+  <b>Draft to Fire &amp; rescue</b> <span class="dim">· Dutch</span>
+  <div class="msg">Lijn 380.901 is sinds 16:57 aan beide kanten geaard. U mag naderen en blussen.</div>
+  <div style="display:flex;gap:8px"><button class="btn pri">Approve</button><button class="btn">Edit</button><button class="btn" style="color:var(--c-red)">Reject</button></div>
+  <div class="act">
+    <div class="dim"><span class="mono">16:57</span> COP-ilot noticed the change in Teams</div>
+    <div class="dim"><span class="mono">17:02</span> Checklist: notice to fire due (5 min)</div>
+    <div class="dim"><span class="mono">17:03</span> COP-ilot drafted a message · waiting for a person</div>
+  </div>
+</div>
+</div>
+</body>
+</html>

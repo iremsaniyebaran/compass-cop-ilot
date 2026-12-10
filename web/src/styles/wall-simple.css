@@ -1,0 +1,63 @@
+/* Wall in the Elia look (feature 22): one list on the left, one big map on the right, the rest behind tabs.
+   Same data and actions as the classic Wall (Wall.tsx); tokens only, so it also reads in the classic theme. */
+.ws { height: 100vh; display: flex; flex-direction: column; box-sizing: border-box; background: var(--bg); }
+.ws > * { flex: none; }
+.ws > .ws-main { flex: 1; }
+.ws-top { display: flex; align-items: center; gap: var(--sp-4); padding: 10px 20px; background: var(--surface); border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+.ws-brand { font-weight: 600; font-size: 18px; display: inline-flex; align-items: center; gap: 10px; }
+.ws-stripe { width: 22px; height: 6px; border-radius: 3px; background: var(--elia-orange, var(--c-blue)); }
+.ws-top select { font: inherit; font-size: var(--fs-s); height: 34px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); color: var(--text); padding: 0 8px; }
+.ws-clock { font-family: var(--mono); font-weight: 600; font-size: 28px; line-height: 1; }
+.ws-channels { display: inline-flex; align-items: center; gap: 6px; font-size: var(--fs-s); color: var(--text-dim); }
+.ws-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--c-green); }
+.ws-channels.warn { color: var(--c-red); } .ws-channels.warn .ws-dot { background: var(--c-red); }
+.ws-spacer { flex: 1; }
+.ws-link { font-size: var(--fs-s); color: var(--text-dim); }
+.ws-role { font-size: var(--fs-s); border: 1px solid var(--line); border-radius: 999px; padding: 4px 12px; color: var(--text); text-decoration: none; white-space: nowrap; }
+.ws-banner { margin: 10px 20px 0; }
+
+.ws-main { display: grid; grid-template-rows: minmax(0, 1fr); grid-template-columns: minmax(360px, 42fr) 58fr; gap: 16px; padding: 16px 20px; min-height: 0; }
+
+/* the one list */
+.ws-list { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); display: grid; grid-template-rows: auto minmax(0, 1fr); min-height: 0; overflow: hidden; }
+.ws-list-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 14px 16px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+.ws-list-head h2 { margin: 0; font-size: 18px; font-weight: 600; }
+.ws-filter { display: flex; gap: 2px; background: var(--surface-2); border-radius: 8px; padding: 2px; }
+.ws-filter button { border: 0; background: transparent; color: var(--text-dim); font: inherit; font-size: 13px; padding: 5px 10px; border-radius: 6px; cursor: pointer; }
+.ws-filter button.on { background: var(--surface); color: var(--text); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08); font-weight: 600; }
+.ws-rows { overflow: auto; }
+.ws-item { border-bottom: 1px solid var(--line); }
+.ws-item.open { box-shadow: inset 3px 0 0 var(--elia-orange, var(--c-blue)); }
+.ws-row { width: 100%; display: grid; grid-template-columns: 10px minmax(0, 1fr) 16px; gap: 12px; align-items: center; padding: 12px 16px; background: none; border: 0; text-align: left; font: inherit; color: inherit; cursor: pointer; }
+.ws-row:hover { background: var(--surface-2); }
+.ws-row:focus-visible { outline: none; box-shadow: inset var(--focus); }
+.ws-sev { width: 10px; height: 10px; border-radius: 50%; background: var(--c-grey); }
+.ws-sev.red { background: var(--c-red); } .ws-sev.amber { background: var(--c-amber); } .ws-sev.green { background: var(--c-green); }
+.ws-row-text { display: grid; gap: 2px; min-width: 0; }
+.ws-row-title { font-size: 15px; font-weight: 500; line-height: 1.35; }
+.ws-row-meta { font-size: 12.5px; color: var(--text-dim); }
+.ws-chev { color: var(--text-dim); font-size: 18px; text-align: center; }
+.ws-detail { padding: 0 16px 14px 38px; display: grid; gap: 8px; }
+.ws-detail .card { margin: 0; }
+
+/* the map and what sits behind tabs */
+.ws-right { display: grid; grid-template-rows: minmax(0, 1fr) auto auto; gap: 10px; min-height: 0; }
+.ws-map { position: relative; min-height: 0; border-radius: var(--radius); overflow: hidden; border: 1px solid var(--line); }
+.ws-map .map { height: 100%; min-height: 220px; border: 0; border-radius: 0; }
+.ws-tabs { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.ws-tabs button { font: inherit; font-size: 14px; border: 1px solid var(--line); background: var(--surface); color: var(--text); border-radius: 999px; padding: 6px 14px; cursor: pointer; }
+.ws-tabs button.on { border-color: var(--elia-orange, var(--c-blue)); color: var(--c-blue); font-weight: 600; }
+.ws-tabs .ws-close { margin-left: auto; border-color: transparent; color: var(--text-dim); }
+.ws-drawer { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); max-height: 42vh; overflow: auto; padding: 4px 8px; }
+.ws-drawer .panel-tabs { display: none; }
+
+@media (max-width: 1000px) {
+  .ws { height: auto; min-height: 100vh; }
+  .ws-main { grid-template-columns: 1fr; }
+  .ws-rows { max-height: 60vh; }
+  .ws-map { height: 320px; }
+}
+
+/* ReplayBar and banners carry the classic Wall's grid areas; here they just stack */
+.ws > * { grid-area: auto; }
+.ws > .replay { padding: 0 20px; background: var(--surface); }

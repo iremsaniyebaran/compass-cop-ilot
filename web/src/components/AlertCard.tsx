@@ -11,11 +11,13 @@ type Props = {
   onOpenSource: (ids: string[]) => void
   onAct: (alert: Alert, kind: DraftAction, text?: string) => void
   onEdit: (alert: Alert) => void
+  /** crisis management confirms a step a field team said is done (kind step_report) */
+  onConfirmStep?: (alert: Alert) => void
 }
 
 const LANG: Record<string, string> = { nl: 'Dutch', fr: 'French', en: 'English' }
 
-export default function AlertCard({ alert, compact = false, onOpenSource, onAct, onEdit }: Props) {
+export default function AlertCard({ alert, compact = false, onOpenSource, onAct, onEdit, onConfirmStep }: Props) {
   const [open, setOpen] = useState(!compact)
   const [draftOpen, setDraftOpen] = useState(false)
   const d = alert.draft
@@ -72,6 +74,13 @@ export default function AlertCard({ alert, compact = false, onOpenSource, onAct,
           <span className="text" onClick={() => setDraftOpen(!draftOpen)}>
             {d.text}
           </span>
+        </div>
+      )}
+      {alert.kind === 'step_report' && onConfirmStep && (
+        <div className="actions">
+          <button type="button" className="btn primary" onClick={() => onConfirmStep(alert)}>
+            Confirm step
+          </button>
         </div>
       )}
       {d && !decided && (

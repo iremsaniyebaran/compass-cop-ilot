@@ -90,18 +90,23 @@ Başlık "Who are you?"; alt satır "Pick your role. You can switch any time."
 Altta: "I just walked in →" (`/catchup`) ve "Scorecard →".
 
 ### Duvar (`/wall`)
-- **Do now** şeridi: başlık "Do now", en fazla 3 kart (red önce, sonra en eski). Boşsa "Nothing needs action right now."
+- **Düzen (2026-12-10, A seçeneği; düzen henüz seçilmedi, bkz. `uiSystem.md`):** üstten alta durum bandı → "Needs action" → "Who knows what" → "Channels" → katlanmış "Assets" / "Checklists" / "All alerts" → replay çubuğu. Ayrıntı `uiSystem.md` → Layout.
+- **Durum bandı metni:** "{a} actions needed · {c} cells out of sync" (sıfır olan kısım yazılmaz); sağda "{n} decision-minutes at risk". Hepsi sıfırsa "Everyone has the same picture".
+- **Needs action:** başlık "Needs action", sağda "AI drafts, a person approves". Satır: başlık (tek cümle, sade dil: "Fire brigade thinks line 380.141 is live") + altında kanıt ("Earthed 16:57 by NCC · not told for 33 min") + tek buton ("Review draft" / "Align"). Satıra tıklayınca aşağıdaki uyarı kartı açılır. Boşsa "Nothing needs action right now."
+- **Who knows what:** başlık "Who knows what", sağda "per crisis cell". Hücre başına satır; durum metinleri "Up to date", "Outdated figure", "Believes {kısa yanlış inanç}", "No info".
+- **Channels:** başlık "Channels"; satır "Teams" → "Online" / "Late {n} min" / "Silent {n} min".
+- Needs action sırası: red önce, sonra en eski; en fazla 3 satır.
 - **Uyarı kartı** (her yerde aynı): 1. satır ikon + başlık; "What changed:" + bir cümle + kaynak çipi (`16:57 · Teams · CCI`); "Decision at risk:" (yoksa satır yok); "Who should act:" hücre; taslak kutusu (alıcı, dil, metin) + butonlar "Approve", "Edit", "Reject". Onaydan sonra kart: "Approved by {name} at {time}. Not sent automatically – send it from your usual channel."
 - **Tablo:** sütunlar "Asset", "Status", "Since", "Label", "Score", "Freshness", "Sources". Satıra tıkla → sağ panelde kaynak mesajlar.
 - **Harita:** varlık başına tek pin/çizgi; renk: out `--c-red`, degraded `--c-amber`, in service `--c-green`, unknown `--c-grey`. Tıklayınca tablo satırına kayar.
 - **Durumlar:** yükleniyor "Loading scenario…"; API hatası "Can't reach the COP-ilot server. Showing last picture from {time}."; işlem kaydedilemezse "Your action was not saved. Try again."; mock modunda üstte amber şerit "Mock data – the Wall is not connected to the API yet."
-- **Uyarı listesi (sağ):** başlık "Alerts" + sayı; Do now'a girmeyen kartlar kapalı (başlık + tek satır), tıklayınca açılır, "Collapse" ile kapanır; boşsa "Nothing else right now." Kart başında önem etiketi: kırmızı "ACT", amber "CHECK" (renk tek başına anlam taşımasın diye).
+- **All alerts (katlanmış):** başlık "All alerts" + sayı; Needs action'a girmeyen kartlar kapalı (başlık + tek satır), tıklayınca açılır, "Collapse" ile kapanır; boşsa "Nothing else right now." Kart başında önem etiketi: kırmızı "ACT", amber "CHECK" (renk tek başına anlam taşımasın diye).
 - **Live input diyaloğu:** başlık "Live input"; alanlar "Your name", "Cell (empty: outside Elia)", "Message"; butonlar "Add message", "Cancel". Mock modunda düğme kapalı ("Live input needs the API (not in mock mode)").
 - **Reddedilen taslak:** kart sol kenarı gri, satır "Rejected by {name} at {time}." Tablo boşsa "No assets reported yet."
 
 - Uygulama: hücre seçiminde "Main crisis room" yok (o Seviye 3); Field seçilince "Your team name" alanında öneri listesi (Field North, Field South). Rol yoksa "Continue" kapalı. Altta API durumu ("API: ok" / "API: Can't reach the COP-ilot server.").
 
-- **Kim ne biliyor (18) ve en az mesaj (19):** Duvar'ın sol alt panelinde sekmeler "Assets" | "Who knows what" (ızgara açıkken harita küçülür). Izgara: satır hücre, sütun kritik bilgi (varlık + özellik), 24 px kare; tooltip "{cell} · {asset} {attribute}: {value} · {level}"; kareye tıklayınca panel "{cell} · {level} · {value}" + kaynaklar. Lejant: "needs to know, doesn't" · "old value" · "current value". Hiç değişen bilgi yoksa "Nothing has changed yet: everyone works from the same picture." Sağ sütunun üstünde açılır kart "Fewest messages: {gaps} gaps, {n} messages" (etiket "PLAN"); her mesaj "From {from} to {to} · {dil} · closes {k} gaps", taslak ve Approve/Edit/Reject.
+- **Kim ne biliyor (18) ve en az mesaj (19):** Ayrıntılı ızgara katlanmış "Who knows what – details" bölümünde. Izgara: satır hücre, sütun kritik bilgi (varlık + özellik), 24 px kare; tooltip "{cell} · {asset} {attribute}: {value} · {level}"; kareye tıklayınca panel "{cell} · {level} · {value}" + kaynaklar. Lejant: "needs to know, doesn't" · "old value" · "current value". Hiç değişen bilgi yoksa "Nothing has changed yet: everyone works from the same picture." "Needs action" kutusunun üstünde açılır kart "Fewest messages: {gaps} gaps, {n} messages" (etiket "PLAN"); her mesaj "From {from} to {to} · {dil} · closes {k} gaps", taslak ve Approve/Edit/Reject.
 
 ### Hücre (`/cell/:cellId`)
 Üç bölüm: "Your alerts" · "Drafts waiting for you" · "Asked by outside parties". Her biri boşsa "Nothing here."

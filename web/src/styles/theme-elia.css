@@ -1,0 +1,52 @@
+/* Elia look (feature 22, option D): light, Elia colours, for every view. Only active with <html data-theme="elia">;
+   the classic dark theme (tokens.css) stays the default and is not changed. Values: uiSystem.md -> Token'lar
+   (text contrast >= 4.5:1 on white; orange only for primary buttons, focus and selection, never a status). */
+:root[data-theme='elia'] {
+  --bg: #FAFAFA;
+  --surface: #FFFFFF;
+  --surface-2: #F3F4F5;
+  --line: #E3E6E8;
+  --text: #1E2A30;
+  --text-dim: #5F6F76;
+  --c-red: #C62828;
+  --c-amber: #9A6700;
+  --c-green: #1E7A46;
+  --c-grey: #7D8A90;
+  --c-blue: #B35000;          /* links, selection: Elia orange, darkened to 5.2:1 on white */
+  --elia-orange: #FF7300;
+  --on-orange: #1E2A30;
+  --radius: 8px;
+  --focus: 0 0 0 3px rgba(255, 115, 0, 0.45);
+  --map-label: #1E2A30;
+  --map-halo: rgba(255, 255, 255, 0.95);
+  color-scheme: light;
+}
+[data-theme='elia'] body { -webkit-font-smoothing: antialiased; }
+
+/* cards and panels: white, soft border, a little shadow (Vercel-like) */
+[data-theme='elia'] .panel,
+[data-theme='elia'] .card,
+[data-theme='elia'] .dialog { box-shadow: 0 1px 2px rgba(30, 42, 48, 0.05); }
+[data-theme='elia'] .topbar { background: var(--surface); margin: 0 calc(-1 * var(--sp-4)); padding: 0 var(--sp-4); }
+[data-theme='elia'] .topbar .brand::before {
+  content: ''; display: inline-block; width: 20px; height: 6px; border-radius: 3px; background: var(--elia-orange);
+  margin-right: 10px; vertical-align: middle;
+}
+
+/* primary button: orange with dark text (white on #FF7300 fails contrast) */
+[data-theme='elia'] .btn.primary { background: var(--elia-orange); border-color: var(--elia-orange); color: var(--on-orange); }
+[data-theme='elia'] .btn.primary:hover { background: #F06C00; }
+[data-theme='elia'] .btn { background: var(--surface); }
+[data-theme='elia'] .btn:hover:not(:disabled) { border-color: #C9D0D3; }
+[data-theme='elia'] input[type='range'] { accent-color: var(--elia-orange); }
+
+/* map chrome on a light basemap */
+[data-theme='elia'] .map .maplibregl-ctrl-group button .maplibregl-ctrl-icon { filter: none; }
+[data-theme='elia'] .map .maplibregl-ctrl-attrib { background: rgba(255, 255, 255, 0.8); }
+[data-theme='elia'] .map-popup .maplibregl-popup-content { box-shadow: 0 4px 16px rgba(30, 42, 48, 0.12); }
+[data-theme='elia'] .backdrop { background: rgb(30 42 48 / 0.35); }
+[data-theme='elia'] .drawer { box-shadow: -8px 0 24px rgba(30, 42, 48, 0.08); }
+
+/* links: no browser purple; the chosen role card in orange */
+[data-theme='elia'] a { color: var(--c-blue); }
+[data-theme='elia'] .roles-level.on { border-color: var(--elia-orange); box-shadow: inset 4px 0 0 var(--elia-orange); }

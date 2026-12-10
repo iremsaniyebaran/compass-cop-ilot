@@ -16,14 +16,34 @@ export default function OpenIncident({ scenario, role, at, onDone, onError }: Pr
     source.checkpointTypes().then(setTypes, () => setTypes([]))
   }, [source])
 
-  const open = () => {
-    if (!type || !place.trim()) return
-    source.incidentAction(scenario, 'open_incident', `${type}:${place.trim()}`, role, at).then(
+  // the phone's position goes with the incident (browser GPS: no map or address service is called)
+  const canLocate = typeof navigator !== 'undefined' && 'geolocation' in navigator && window.isSecureContext
+  const [useGps, setUseGps] = useState(canLocate && role.level === 1)
+  const [locating, setLocating] = useState(false)
+
+  const send = (payload?: Record<string, number>) => {
+    source.incidentAction(scenario, 'open_incident', `${type}:${place.trim()}`, role, at, payload).then(
       () => {
         setPlace('')
         onDone()
       },
       (e: Error) => onError(e.message),
+    )
+  }
+  const open = () => {
+    if (!type || !place.trim()) return
+    if (!useGps || !canLocate) return send()
+    setLocating(true)
+    navigator.geolocation.getCurrentPosition(
+      (p) => {
+        setLocating(false)
+        send({ lat: p.coords.latitude, lon: p.coords.longitude, accuracy: Math.round(p.coords.accuracy) })
+      },
+      () => {
+        setLocating(false)
+        send()                                    // no position (refused, indoors): the place name still counts
+      },
+      { enableHighAccuracy: true, timeout: 8000, maximumAge: 60000 },
     )
   }
 
@@ -46,7 +66,12 @@ export default function OpenIncident({ scenario, role, at, onDone, onError }: Pr
       </select>
       <input aria-label="Asset or place" placeholder="e.g. 380.141, Bastogne 220 kV or Nevele pylon 23" value={place}
         onChange={(e) => setPlace(e.target.value)} />
-      <button type="submit" className="btn small" disabled={!type || !place.trim()}>Open</button>
+      {canLocate && (
+        <label className="open-incident-gps">
+          <input type="checkbox" checked={useGps} onChange={(e) => setUseGps(e.target.checked)} /> Send my location
+        </label>
+      )}
+      <button type="submit" className="btn small" disabled={!type || !place.trim() || locating}>{locating ? 'Locating…' : 'Open'}</button>
     </form>
   )
 }

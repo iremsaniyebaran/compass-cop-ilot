@@ -59,6 +59,9 @@ export type StepState = {
   notified: Record<string, string>
   /** ticked in the app by a person (field team or cell), not read from a message */
   by_hand?: boolean
+  /** a field team said it is done but may not confirm it: waits for crisis management */
+  reported_by?: string | null
+  reported_at?: string | null
 }
 
 export type Incident = {
@@ -74,6 +77,8 @@ export type Incident = {
   eta?: string | null
   eta_by?: string | null
   updated_at?: string | null
+  /** where an incident opened in the app is: phone GPS, a known substation or a town named in the text */
+  location?: { lon: number; lat: number; source: 'gps' | 'place' | 'asset'; label: string } | null
 }
 
 export type CheckpointType = { incident_type: string; label: string; steps: { id: string; label: string }[] }
@@ -231,7 +236,7 @@ export interface DataSource {
   /** Tick a step, give the expected end, or open an incident; target: '<incident id>:<step>', '<incident id>',
    * '<type>:<place>'. Throws with the server's message when refused. */
   incidentAction(scenario: string, kind: IncidentAction, target: string, role: Role, at: string,
-    payload?: Record<string, string>): Promise<void>
+    payload?: Record<string, string | number>): Promise<void>
   /** Incident types a person can open (the checkpoint library). */
   checkpointTypes(): Promise<CheckpointType[]>
   /** Server-side replay: a Snapshot every second; returns a stop function. Mock: none (local clock). */

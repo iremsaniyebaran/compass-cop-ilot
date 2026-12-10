@@ -14,8 +14,9 @@ import StatusDot from './StatusDot.tsx'
 
 maplibregl.setWorkerUrl(workerUrl)
 
-const BASEMAP = 'https://tiles.openfreemap.org/styles/dark'
-const STATUS_TEXT: Record<string, string> = { out: 'Out', partial: 'Partial', in_service: 'In service', unknown: 'Status unknown' }
+// read when a map starts (not at import: the theme is set after the modules load); Elia look = light basemap
+const basemap = () => `https://tiles.openfreemap.org/styles/${document.documentElement.dataset.theme === 'elia' ? 'positron' : 'dark'}`
+const STATUS_TEXT: Record<string, string> = { out: 'Out', partial: 'Partial', in_service: 'In service', unknown: 'Status unknown', field: 'Reported from the field' }
 
 type Props = {
   geo: GeoJson
@@ -43,9 +44,10 @@ async function pickStyle(): Promise<{ style: string | maplibregl.StyleSpecificat
   try {
     const ctrl = new AbortController()
     const timer = setTimeout(() => ctrl.abort(), 2500)
-    const res = await fetch(BASEMAP, { signal: ctrl.signal })
+    const url = basemap()
+    const res = await fetch(url, { signal: ctrl.signal })
     clearTimeout(timer)
-    if (res.ok) return { style: BASEMAP, labels: true }
+    if (res.ok) return { style: url, labels: true }
   } catch {
     // offline: fall through
   }
@@ -73,7 +75,7 @@ export default function GridMap({ geo, status, selected, focus, onSelect }: Prop
     pickStyle().then(({ style, labels }) => {
       if (cancelled) return
       const color = ['match', ['get', 'status'], 'out', css('--c-red'), 'partial', css('--c-amber'),
-        'in_service', css('--c-green'), css('--c-grey')] as unknown as string
+        'in_service', css('--c-green'), 'field', css('--c-blue'), css('--c-grey')] as unknown as string
       const known = ['!=', ['get', 'status'], 'unknown'] as unknown as maplibregl.FilterSpecification
       const m = new maplibregl.Map({
         container, style, center: [4.45, 50.6], zoom: 6.6, minZoom: 5.5, maxZoom: 13,
@@ -120,7 +122,7 @@ export default function GridMap({ geo, status, selected, focus, onSelect }: Prop
             layout: { 'text-field': ['coalesce', ['get', 'name'], ['get', 'asset_id']], 'text-font': ['Noto Sans Regular'],
               'text-size': 11, 'text-offset': [0, 1.2], 'text-anchor': 'top', 'text-max-width': 12,
               'symbol-placement': 'point', 'text-optional': true },
-            paint: { 'text-color': '#e6e9ef', 'text-halo-color': 'rgba(0,0,0,0.85)', 'text-halo-width': 1.5 } })
+            paint: { 'text-color': css('--map-label'), 'text-halo-color': css('--map-halo'), 'text-halo-width': 1.5 } })
         }
         for (const layer of ['lines-hit', 'points', 'points-unknown']) {
           m.on('click', layer, (e: maplibregl.MapMouseEvent & { features?: maplibregl.MapGeoJSONFeature[] }) => {
@@ -172,9 +174,14 @@ export default function GridMap({ geo, status, selected, focus, onSelect }: Prop
     })
   }, [geo, status])
 
-  // fit to the scenario's assets once they arrive
+  // fit to the scenario's assets once they arrive (again only when the set of features changes, e.g. a field
+  // team opened an incident somewhere new: a fresh snapshot with the same features must not move the view)
+  const fitKey = useRef('')
   useEffect(() => {
     if (geo.features.length === 0) return
+    const key = geo.features.map((f) => f.properties.asset_id).join('|')
+    if (key === fitKey.current) return
+    fitKey.current = key
     const b = new maplibregl.LngLatBounds()
     for (const f of geo.features) {
       if (f.geometry.type === 'Point') b.extend(f.geometry.coordinates)
@@ -225,6 +232,7 @@ export default function GridMap({ geo, status, selected, focus, onSelect }: Prop
         <StatusDot color="amber" label="Partial" />
         <StatusDot color="green" label="In service" />
         <StatusDot color="grey" label="Unknown" />
+        <StatusDot color="blue" label="From the field" />
         <span className="map-legend-grid">Elia grid</span>
       </div>
     </div>

@@ -5,6 +5,7 @@ import { apiSource } from '../api/client.ts'
 import { mockSource } from '../api/mock.ts'
 import { DataContext } from '../api/source.tsx'
 import CellPage from './Cell.tsx'
+import OverviewPage from './Overview.tsx'
 import PhonePage from './Phone.tsx'
 import RequireRole from './RequireRole.tsx'
 import SimplePage from './Simple.tsx'
@@ -44,6 +45,15 @@ export function SimpleRoute() {
   return (
     <RequireRole>
       <Source>{() => <SimplePage />}</Source>
+    </RequireRole>
+  )
+}
+
+/** /overview: the light, Elia-coloured dashboard (feature 22, option D); the Wall stays at /wall. */
+export function OverviewRoute() {
+  return (
+    <RequireRole>
+      <Source>{() => <OverviewPage />}</Source>
     </RequireRole>
   )
 }

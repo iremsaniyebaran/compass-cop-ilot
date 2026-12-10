@@ -28,6 +28,7 @@
 | 19 | En az mesaj önerisi | C | [x] (PR #13) |
 | 20 | S2 + S3 kör çalıştırma | A | [ ] S2 yapıldı (10 Aralık: 41 bulgu, izlenebilirlik %100, karne dolu); S3 bekliyor |
 | 21 | Teslim paketi: Docker Compose, on-prem notu, README testi | E | [ ] kod `main`'de (PR #14, güvenlik #21, #23, #24); Docker hiç derlenmedi, ekipte biri dener; pitch/video elle |
+| 22 | Görsel yenileme: Elia renkleri + D (Vercel) düzeni, ayrı sayfa `/overview` | D | [~] `/overview` yazıldı (mock ile denendi); eski Wall ve `/onizleme` aynen duruyor |
 
 **Şu an (10 Aralık):** 01–19 ve 21'in kodu `main`'de (PR #3–#24). S1 ve S2 gerçek modelle çıkarıldı. Sonradan eklenenler: saha checkpoint'leri ve olay açma (#18), harita (#18), "Do now" önceliği ve gruplama (#22), güvenlik faz 0–2a (#21, #23, #24). Kalan: S3 kör çalıştırma, yönetim raporu, Docker denemesi, pitch.
 
@@ -193,6 +194,24 @@
 **Bitti sayılır:**
 - [ ] Temiz klonla README adımları çalışıyor.
 - [ ] Challenge PDF'indeki 21 satırın hepsi ✓ (`docs/COP-ilot kapsam plani v2.pdf` Bölüm 1 tablosu).
+
+### 22 Görsel yenileme: Elia renkleri + D (Vercel) düzeni
+**Seçim (kullanıcı, 2026-12-10):** D (Vercel tarzı), **eski arayüz de kalsın**. Bu yüzden yeni görünüm ayrı sayfa: `/overview` (`web/src/routes/Overview.tsx`, `styles/overview.css`, stiller `.ov` altında, koyu tema token'larına dokunmaz). Wall üst çubuğunda "Overview" linki; `/overview` sekmelerinde Full Wall / Simple / I just walked in / Report / Scorecard.
+- [x] `/overview`: 4 sayı kartı (Actions needed, Cells out of sync, Decision-minutes at risk, Channels online), Needs action (taslak aç → Approve), Who knows what (hücre başına en kötü durum), Incidents (checklist adımları); hepsi `Snapshot`'tan, replay saatiyle.
+- [ ] Gerçek API ile S1 17:10 ve 19:30'da kontrol (yerelde veri yok, sadece mock denendi).
+- [x] **Elia görünümü (tüm uygulama):** `<html data-theme="elia">` ile her ekran (Wall, Hücre, Telefon, `/onizleme`, I just walked in, Karne, Rapor, giriş) açık tema + Elia renkleri; harita açık altlık (positron). Klasik koyu tema varsayılan ve değişmedi. Anahtar: üst çubukta / girişte "Elia look" ↔ "Classic look" düğmesi ya da herhangi bir adrese `?theme=elia` / `?theme=classic` (localStorage `copilot.theme`). Dosyalar: `web/src/api/theme.ts`, `components/ThemeSwitch.tsx`, `styles/theme-elia.css`.
+- [x] **Sade Wall (Elia görünümünde `/wall`):** kullanıcı eski düzeni "bilgi yığını, köşeye sıkışmış harita" buldu. Elia görünümünde Wall: üstte tek satır (senaryo, saat, "N channels online" ya da sessiz kanal adı, rol), solda tek liste "Needs action" (her madde tek satır, All/Act/Check filtresi; tıklayınca AlertCard'lar açılır ve harita o varlığa uçar), sağda büyük harita, altında sekmeler (Assets, Who knows what, Incidents, Fewest messages) kapalı gelir. Aynı veri ve aksiyonlar (`Wall.tsx` içinde `eliaLook` dalı, `styles/wall-simple.css`). Klasik Wall değişmedi. Gerçek S1 17:10 ile denendi.
+- [ ] Kullanıcı beğenirse demoda Elia görünümü gösterilecek (karar kullanıcıda).
+Aşağıdaki eski plan (tüm görünümleri yeni token'lara çevirmek) kullanıcının "eskisi de dursun" kararıyla askıda:
+Kullanıcı kararı (2026-12-10): 3 dakikalık sunumda jüri ilk bakışta anlasın ve araç Elia'nın kendi aracı gibi görünsün. **Backend işleri (04 gerçek çıkarım, 20 kör çalıştırma) bitince başlanır**; o zamana kadar mevcut koyu tema kalır, yeni stil parça parça uygulanmaz.
+**UI:** `uiSystem.md` (token'lar, Layout, StatusList, butonlar, Yapma) ve `productContext.md` → Duvar (durum bandı, Needs action, Who knows what, Channels, katlanmış bölümler). Önce `?mock=1` ile 1280×800 ve 375×812 ekran görüntüsü, kullanıcı onayı, sonra tüm görünümler.
+**Logic:** yeni API yok; durum bandı sayıları `Snapshot`'tan (aksiyon = Needs action satırı, senkron dışı hücre = en az bir amber/kırmızı inanç, karar-dakika = 17). Hücre satırı durumu `Belief`'ten en kötü seviye.
+**Bitti sayılır:**
+- [ ] `web/src/styles/tokens.css` yeni token'larla; koyu renk token'ı kalmadı.
+- [ ] Duvar: bant → Needs action → Who knows what → Channels → katlanmış Assets / Checklists / All alerts; 1280×800'de kaydırmadan bant + Needs action + Who knows what görünüyor.
+- [ ] Hücre, Telefon, I just walked in, Karne aynı token'larla.
+- [ ] Turuncu sadece birincil buton, aksiyon kenarı ve logo şeridinde; turuncu üstünde beyaz metin yok; Elia logosu yok.
+- [ ] 14:21 altın senaryo yeni ekranda baştan sona oynuyor; `npm run lint && npm run build` temiz; `ui-registry.md` güncel.
 
 ## Geride kalırsak: kesme sırası (her biri bütünüyle çıkar)
 1. Soy ağacı görünümü → çelişki kartındaki iki cümle yeter.

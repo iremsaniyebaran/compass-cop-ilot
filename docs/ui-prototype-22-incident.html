@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>COP-ilot – UI prototype B (incident view)</title>
+<!-- Static prototype for feature 22, option B (incident-centred layout). Mock numbers only, no dataset text. -->
+<style>
+:root{--elia-orange:#FF7300;--elia-slate:#394D55;--on-orange:#1E2A30;--orange-text:#B35000;--orange-tint:#FFF1E6;--bg:#FAFAF9;--card:#fff;--surface:#F4F5F5;--line:#E6E8E9;--text:#1E2A30;--text-dim:#5F6F76;--c-red:#C62828;--red-tint:#FDECEC;--c-amber:#9A6700;--amber-tint:#FFF6D6;--c-green:#1E7A46;--green-tint:#E7F4EC;--radius:10px}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-family:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;font-size:15px}
+.mono{font-family:"IBM Plex Mono",ui-monospace,Consolas,monospace}
+.dim{color:var(--text-dim)}
+.app{display:grid;grid-template-columns:260px minmax(0,1fr) 280px;min-height:100vh}
+aside.nav{border-right:1px solid var(--line);background:var(--card);padding:16px 12px}
+.brand{display:flex;align-items:center;gap:8px;padding:4px 8px 16px;font-weight:600;font-size:17px}
+.stripe{width:22px;height:6px;border-radius:3px;background:var(--elia-orange)}
+.sec{font-size:12px;color:var(--text-dim);padding:12px 8px 6px;letter-spacing:.02em}
+.inc{display:block;padding:10px 10px;border-radius:8px;margin-bottom:4px;cursor:pointer}
+.inc:hover{background:var(--surface)}
+.inc.on{background:var(--orange-tint)}
+.inc .id{font-size:12px;color:var(--text-dim)}
+.inc .t{font-weight:500;margin:2px 0 6px;line-height:1.3}
+.pill{display:inline-flex;align-items:center;gap:5px;border-radius:999px;padding:2px 9px;font-size:12px;font-weight:500;border:1px solid transparent}
+.p-red{background:var(--red-tint);color:var(--c-red)}
+.p-amb{background:var(--amber-tint);color:var(--c-amber)}
+.p-grn{background:var(--green-tint);color:var(--c-green)}
+.p-org{background:var(--orange-tint);color:var(--orange-text)}
+.p-gry{background:var(--surface);color:var(--text-dim);border-color:var(--line)}
+main{padding:24px 32px;min-width:0}
+.crumb{font-size:13px;color:var(--text-dim);margin-bottom:6px}
+h1{font-size:24px;font-weight:600;margin:0 0 10px}
+.pills{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:18px}
+.tabs{display:flex;gap:22px;border-bottom:1px solid var(--line);margin-bottom:20px}
+.tabs a{padding:8px 0;color:var(--text-dim);font-weight:500;cursor:pointer}
+.tabs a.on{color:var(--text);border-bottom:2px solid var(--elia-orange)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:18px 20px;margin-bottom:16px}
+.ai{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--text-dim);margin-bottom:12px}
+.ai b{color:var(--text);font-weight:600}
+.qa h3{font-size:14px;margin:14px 0 4px;font-weight:600}
+.qa h3:first-of-type{margin-top:0}
+.qa p{margin:0;line-height:1.55}
+.src{font-size:12px;border:1px solid var(--line);border-radius:999px;padding:1px 8px;color:var(--text-dim);white-space:nowrap}
+.draft{border:1px solid var(--line);border-left:4px solid var(--elia-orange);border-radius:0 var(--radius) var(--radius) 0}
+.draft .msg{background:var(--surface);border-radius:8px;padding:12px 14px;margin:10px 0 14px;line-height:1.5}
+.btns{display:flex;gap:8px}
+.btn{border-radius:8px;padding:9px 16px;font-weight:600;font-size:14px;cursor:pointer;font-family:inherit;border:1px solid var(--line);background:var(--card);color:var(--text)}
+.btn.pri{background:var(--elia-orange);border-color:var(--elia-orange);color:var(--on-orange)}
+.btn.rej{color:var(--c-red)}
+.steps{list-style:none;margin:0;padding:0}
+.steps li{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--line)}
+.steps li:first-child{border-top:none}
+.ck{width:20px;height:20px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:12px;flex:none}
+.ck.d{background:var(--c-green);color:#fff}.ck.n{border:2px solid var(--elia-orange)}.ck.w{border:2px solid var(--line)}
+.steps .late{margin-left:auto}
+aside.side{border-left:1px solid var(--line);background:var(--card);padding:24px 20px}
+.prop{display:flex;justify-content:space-between;align-items:center;padding:9px 0;font-size:14px}
+.prop span:first-child{color:var(--text-dim)}
+.side h4{font-size:13px;color:var(--text-dim);font-weight:500;margin:22px 0 8px}
+.tl{border-left:2px solid var(--line);margin-left:6px;padding-left:14px}
+.tl div{position:relative;padding:0 0 14px;font-size:14px;line-height:1.4}
+.tl div::before{content:"";position:absolute;left:-20px;top:4px;width:10px;height:10px;border-radius:50%;background:var(--card);border:2px solid var(--text-dim)}
+.tl div.hot::before{border-color:var(--elia-orange);background:var(--elia-orange)}
+.who{display:flex;justify-content:space-between;padding:7px 0;font-size:14px}
+</style>
+</head>
+<body>
+<div class="app">
+
+<aside class="nav">
+  <div class="brand"><span class="stripe"></span>COP-ilot <span class="dim" style="font-weight:400;font-size:12px">for Elia crisis rooms</span></div>
+  <div class="sec">S1 WINTER STORM · 17:10</div>
+  <div class="inc on"><div class="id mono">INC-01</div><div class="t">Conductor down on a road</div><span class="pill p-red">● Critical</span> <span class="pill p-org">Needs approval</span></div>
+  <div class="inc"><div class="id mono">INC-02</div><div class="t">Offshore capacity loss</div><span class="pill p-amb">● Major</span> <span class="pill p-amb">Figures differ</span></div>
+  <div class="inc"><div class="id mono">INC-03</div><div class="t">Substation iced, cannot switch</div><span class="pill p-amb">● Major</span> <span class="pill p-gry">Waiting</span></div>
+  <div class="inc"><div class="id mono">INC-04</div><div class="t">Loss of supply to a DSO area</div><span class="pill p-grn">● Minor</span> <span class="pill p-grn">On track</span></div>
+  <div class="sec">VIEWS</div>
+  <div class="inc">Whole picture</div>
+  <div class="inc">I just walked in</div>
+  <div class="inc">Scorecard</div>
+</aside>
+
+<main>
+  <div class="crumb mono">INC-01 · opened 15:50 · 1 h 20 min</div>
+  <h1>Conductor down on a road</h1>
+  <div class="pills">
+    <span class="pill p-red">● Critical</span><span class="pill p-amb">Responding</span><span class="pill p-gry">Owner: CCI</span><span class="pill p-gry">Line 380.901</span><span class="pill p-org">2 decisions at risk</span>
+  </div>
+  <div class="tabs"><a class="on">Overview</a><a>Who knows what</a><a>Checklist 3/7</a><a>Sources 41</a></div>
+
+  <div class="card qa">
+    <div class="ai"><span class="stripe" style="width:14px;height:4px"></span><b>COP-ilot summary</b> · read from 41 messages · rules decide, people approve</div>
+    <h3>What is true now?</h3>
+    <p>Line 380.901 is out of service and earthed at both ends since 16:57. <span class="src mono">16:57 · Teams · CCI</span></p>
+    <h3>Who has it wrong?</h3>
+    <p>Fire and rescue still waits for the "line earthed" message, so they keep 30 m away and cannot put out the car fire. <span class="src mono">16:10 · Call · Fire &amp; rescue</span></p>
+    <h3>What should happen next?</h3>
+    <p>Tell fire and police the line is earthed. The checklist expected this within 5 minutes; it is 13 minutes late.</p>
+  </div>
+
+  <div class="card draft">
+    <div style="display:flex;justify-content:space-between;align-items:center"><b>Draft to Fire &amp; rescue</b><span class="pill p-gry">Dutch · needs Level 3</span></div>
+    <div class="msg">Lijn 380.901 is sinds 16:57 aan beide kanten geaard. U mag naderen en blussen.</div>
+    <div class="btns"><button class="btn pri">Approve</button><button class="btn">Edit</button><button class="btn rej">Reject</button><span class="dim" style="margin-left:auto;font-size:13px;align-self:center">Not sent automatically</span></div>
+  </div>
+
+  <div class="card">
+    <div style="display:flex;justify-content:space-between;margin-bottom:6px"><b>Checklist</b><span class="dim" style="font-size:13px">Conductor down on a road · approved list</span></div>
+    <ul class="steps">
+      <li><span class="ck d">✓</span>Line opened at both ends <span class="dim mono late">15:50</span></li>
+      <li><span class="ck d">✓</span>Location confirmed by patrol <span class="dim mono late">16:20</span></li>
+      <li><span class="ck d">✓</span>Line earthed <span class="pill p-red late">fire, police not told · 13 min late</span></li>
+      <li><span class="ck n"></span><b>Fire out / site safe</b> <span class="dim late">next</span></li>
+      <li><span class="ck w"></span><span class="dim">Conductor removed from the road</span></li>
+      <li><span class="ck w"></span><span class="dim">Road reopened</span></li>
+      <li><span class="ck w"></span><span class="dim">Repair planned and in handover</span></li>
+    </ul>
+  </div>
+</main>
+
+<aside class="side">
+  <div class="prop"><span>Severity</span><span class="pill p-red">● Critical</span></div>
+  <div class="prop"><span>Status</span><span class="pill p-amb">Responding</span></div>
+  <div class="prop"><span>Owner cell</span><span>CCI</span></div>
+  <div class="prop"><span>Opened</span><span class="mono">15:50</span></div>
+  <div class="prop"><span>Your role</span><span>Level 3 · Main room</span></div>
+
+  <h4>Who knows what</h4>
+  <div class="who"><span>Main crisis room</span><span class="pill p-grn">Up to date</span></div>
+  <div class="who"><span>CCI</span><span class="pill p-grn">Up to date</span></div>
+  <div class="who"><span>Police</span><span class="pill p-amb">Old value</span></div>
+  <div class="who"><span>Fire and rescue</span><span class="pill p-red">Wrong value</span></div>
+
+  <h4>Timeline</h4>
+  <div class="tl">
+    <div class="hot"><b class="mono">16:57</b> Line earthed at both ends<br><span class="dim" style="font-size:12px">Teams · CCI</span></div>
+    <div><b class="mono">16:20</b> Patrol confirms location<br><span class="dim" style="font-size:12px">Call · CCNO</span></div>
+    <div><b class="mono">16:10</b> Fire brigade waits for "earthed"<br><span class="dim" style="font-size:12px">Call · Fire &amp; rescue</span></div>
+    <div><b class="mono">15:50</b> Line trips, conductor on road<br><span class="dim" style="font-size:12px">Call · NCC</span></div>
+  </div>
+</aside>
+
+</div>
+</body>
+</html>

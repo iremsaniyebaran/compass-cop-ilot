@@ -19,7 +19,7 @@ from core.assets import Grid
 from core.checkpoints import library
 from core.context import Context
 from core.parties import canonical_cell, cells_for, elia_cells, field_region, party_kind
-from core.schema import Claim, ClaimKind, Incident, SourceClass, StepState
+from core.schema import Claim, ClaimKind, Incident, IncidentLocation, SourceClass, StepState
 from core.values import normalise, same_value
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -118,21 +118,55 @@ def _by(a: dict) -> str:
     return f"{a['actor_name']} ({a['actor_cell']})"
 
 
-def _in_app(approvals: list[dict] | None, at: datetime) -> tuple[dict[str, dict], dict[str, dict], list[dict]]:
-    """What people did in the app up to `at`: first confirmation per step, latest ETA per incident, opened incidents."""
+def _reported(a: dict) -> bool:
+    """A "done" from someone who may not confirm the step (api/main.py): a report for crisis management."""
+    try:
+        return bool(json.loads(a.get("payload") or "{}").get("report"))
+    except ValueError:
+        return False
+
+
+def _in_app(approvals: list[dict] | None, at: datetime) -> tuple[dict[str, dict], dict[str, dict], list[dict], dict[str, dict]]:
+    """What people did in the app up to `at`: first confirmation per step, latest ETA per incident, opened incidents,
+    and first report per step ("done" from someone who may not confirm it, waiting for crisis management)."""
     steps: dict[str, dict] = {}
     etas: dict[str, dict] = {}
     opened: list[dict] = []
+    reports: dict[str, dict] = {}
     for a in approvals or []:
         if datetime.fromisoformat(a["at"]) > at:
             continue
-        if a["kind"] == "confirm_step":
+        if a["kind"] == "confirm_step" and _reported(a):
+            reports.setdefault(a["target_id"], a)
+        elif a["kind"] == "confirm_step":
             steps.setdefault(a["target_id"], a)
         elif a["kind"] == "set_eta":
             etas[a["target_id"]] = a
         elif a["kind"] == "open_incident":
             opened.append(a)
-    return steps, etas, opened
+    return steps, etas, opened, reports
+
+
+def _location(grid: Grid | None, asset_id: str, opened: dict) -> IncidentLocation | None:
+    """Where an incident opened in the app is, without any outside service: the phone's GPS if it sent one,
+    else a known substation, else the first town or station name in the text the person wrote."""
+    try:
+        p = json.loads(opened.get("payload") or "{}")
+    except ValueError:
+        p = {}
+    if isinstance(p.get("lat"), (int, float)) and isinstance(p.get("lon"), (int, float)):
+        acc = p.get("accuracy")
+        label = f"GPS ±{round(acc)} m" if isinstance(acc, (int, float)) else "GPS"
+        return IncidentLocation(lon=float(p["lon"]), lat=float(p["lat"]), source="gps", label=label)
+    if grid is None:
+        return None
+    a = grid.assets.get(asset_id)
+    if a is not None and a.lon is not None and a.lat is not None:
+        return IncidentLocation(lon=a.lon, lat=a.lat, source="asset", label=a.name)
+    hit = grid.place(asset_id)
+    if hit is not None:
+        return IncidentLocation(lon=hit[1], lat=hit[2], source="place", label=hit[0])
+    return None
 
 
 def _clock(text: str, said_at: datetime) -> datetime | None:
@@ -154,7 +188,7 @@ def incidents(ctx: Context, at: datetime, grid: Grid | None = None, approvals: l
     incidents they opened, steps they confirmed (a field team on site, a cell) and the expected end they gave."""
     lib = library()
     rules = _config()["steps"]
-    confirmed, etas, opened = _in_app(approvals, at)
+    confirmed, etas, opened, reports = _in_app(approvals, at)
     found: list[tuple[str, str, Claim | None, dict | None]] = [(t, a, c, None) for t, a, c in _detected(ctx, grid, at)]
     ids = {f"{t}:{a}" for t, a, _, _ in found}
     for a in opened:                                     # opened in the app: "pylon down at Bastogne 14"
@@ -176,6 +210,10 @@ def incidents(ctx: Context, at: datetime, grid: Grid | None = None, approvals: l
             hit = next((c for c in cs if rule and _matches(c, rule)), None)
             by_hand = confirmed.get(f"{inc_id}:{step.id}")
             if hit is None and by_hand is None:
+                report = reports.get(f"{inc_id}:{step.id}")
+                if report is not None:          # said done, not confirmed yet: crisis management decides
+                    states.append(StepState(step_id=step.id, reported_by=_by(report),
+                                            reported_at=datetime.fromisoformat(report["at"])))
                 continue
             notified = {}
             if hit is not None:
@@ -210,6 +248,7 @@ def incidents(ctx: Context, at: datetime, grid: Grid | None = None, approvals: l
                     eta, eta_by, eta_at = when, ctx.sender_cell(c), c.recorded_at
         updated = max([opened_at] + [st.passed_at for st in states if st.passed_at] + ([eta_at] if eta_at else []))
         out.append(Incident(
+            location=_location(grid, asset_id, opened_by) if opened_by else None,
             id=inc_id, incident_type=itype, asset_ids=[asset_id], opened_at=opened_at,
             owner_cell=_owner(ctx, grid, asset_id, opening, checklist.steps, opened_by["actor_cell"] if opened_by else None),
             checklist=checklist, steps=states, opened_by=_by(opened_by) if opened_by else None,
