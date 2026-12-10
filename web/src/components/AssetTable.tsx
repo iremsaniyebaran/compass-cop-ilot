@@ -9,10 +9,12 @@ type Props = {
   names: Record<string, string>
   at: string
   selected: string | null
+  /** set when the asset was picked on the map: scroll its row to the middle and highlight it briefly */
+  focus?: { id: string | null; n: number }
   onSelect: (assetId: string) => void
 }
 
-export default function AssetTable({ assets, names, at, selected, onSelect }: Props) {
+export default function AssetTable({ assets, names, at, selected, focus, onSelect }: Props) {
   const rows = new Map<string, AssetState[]>()
   for (const a of assets) rows.set(a.asset_id, [...(rows.get(a.asset_id) ?? []), a])
   const selectedRef = useRef<HTMLTableRowElement | null>(null)
@@ -20,6 +22,14 @@ export default function AssetTable({ assets, names, at, selected, onSelect }: Pr
     // block body: scrollIntoView may return a Promise, which React would take for a clean-up function
     selectedRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
   }, [selected])
+  useEffect(() => {
+    const row = selectedRef.current
+    if (!focus?.id || !row) return
+    row.scrollIntoView({ block: 'center', behavior: 'smooth' })
+    row.classList.remove('flash')
+    void row.offsetWidth // restart the animation when the same row is picked again
+    row.classList.add('flash')
+  }, [focus])
 
   if (rows.size === 0) return <p className="empty">No assets reported yet.</p>
   return (

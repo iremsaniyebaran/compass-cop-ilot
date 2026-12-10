@@ -38,6 +38,8 @@ export default function Wall({ mock = false }: Props) {
   const [geo, setGeo] = useState<GeoJson>({ type: 'FeatureCollection', features: [] })
   const [error, setError] = useState<string | null>(null)
   const [selected, setSelected] = useState<string | null>(null)
+  const [mapFocus, setMapFocus] = useState<{ id: string | null; n: number }>({ id: null, n: 0 })
+  const [rowFocus, setRowFocus] = useState<{ id: string | null; n: number }>({ id: null, n: 0 })
   const [panel, setPanel] = useState<{ ids: string[]; title: string } | null>(null)
   const [editing, setEditing] = useState<Alert | null>(null)
   const [tick, setTick] = useState(0)
@@ -184,11 +186,25 @@ export default function Wall({ mock = false }: Props) {
     else listed.push([a])
   }
   const openSource = (ids: string[], title = 'Sources') => setPanel({ ids, title })
-  const selectAsset = (id: string) => {
-    setSelected(id)
+  const openAssetSources = (id: string) => {
     const facts = (snap?.assets ?? []).filter((a) => a.asset_id === id)
     const ids = [...new Set(facts.flatMap((f) => f.supporting_claim_ids).map((c) => c.replace(/\/c\d+$/, '')))]
     openSource(ids, `Sources: ${names[id] ?? id}`)
+  }
+  // map -> table: show the asset's row (Assets tab, scrolled to the middle, briefly highlighted)
+  const pickOnMap = (id: string) => {
+    setSelected(id)
+    setTab('assets')
+    setRowFocus((f) => ({ id, n: f.n + 1 }))
+  }
+  // table -> map: fly to the asset and centre it; a second click on the selected row opens its sources
+  const pickInTable = (id: string) => {
+    if (id === selected) {
+      openAssetSources(id)
+      return
+    }
+    setSelected(id)
+    setMapFocus((f) => ({ id, n: f.n + 1 }))
   }
 
   return (
@@ -235,7 +251,7 @@ export default function Wall({ mock = false }: Props) {
 
       <main className="wall-main">
         <div className={`wall-left ${tab === 'beliefs' ? 'grid-first' : ''}`}>
-          <GridMap geo={geo} status={status} selected={selected} onSelect={selectAsset} />
+          <GridMap geo={geo} status={status} selected={selected} focus={mapFocus} onSelect={pickOnMap} />
           <div className="panel table-panel">
             <div className="panel-tabs" role="tablist" aria-label="Table">
               <button type="button" role="tab" className="btn small" aria-selected={tab === 'assets'} aria-pressed={tab === 'assets'} onClick={() => setTab('assets')}>
@@ -248,7 +264,9 @@ export default function Wall({ mock = false }: Props) {
                 Incidents{snap ? ` ${snap.incidents.length}` : ''}
               </button>
             </div>
-            {snap && tab === 'assets' && <AssetTable assets={snap.assets} names={names} at={snap.at} selected={selected} onSelect={selectAsset} />}
+            {snap && tab === 'assets' && (
+              <AssetTable assets={snap.assets} names={names} at={snap.at} selected={selected} focus={rowFocus} onSelect={pickInTable} />
+            )}
             {snap && tab === 'beliefs' && (
               <BeliefGrid beliefs={snap.beliefs} names={names} approved={approvedGaps} onOpen={(ids, title) => openSource(ids, title)} />
             )}

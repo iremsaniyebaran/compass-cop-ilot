@@ -228,3 +228,8 @@
 /* one card for the same step or fact across parties (Do now order, alarm fatigue) */
 .alert-group .alert-group-sub { display: block; font-size: var(--fs-s); }
 .alert-group-items { display: grid; gap: var(--sp-2); margin-top: var(--sp-2); padding-left: var(--sp-3); border-left: 2px solid var(--line); }
+
+/* a row picked on the map: a short highlight so the eye finds it */
+@keyframes row-flash { 0% { background: color-mix(in srgb, var(--c-blue) 35%, transparent); } 100% { background: var(--surface-2); } }
+.table .row.flash { animation: row-flash 1.6s ease-out; }
+@media (prefers-reduced-motion: reduce) { .table .row.flash { animation: none; } }

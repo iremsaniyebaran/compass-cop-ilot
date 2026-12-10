@@ -21,6 +21,8 @@ type Props = {
   geo: GeoJson
   status: Record<string, string>
   selected: string | null
+  /** set when the asset was picked in the table: fly there and centre it (n changes on every pick) */
+  focus?: { id: string | null; n: number }
   onSelect: (assetId: string) => void
 }
 
@@ -50,7 +52,7 @@ async function pickStyle(): Promise<{ style: string | maplibregl.StyleSpecificat
   return { style: offline, labels: false }
 }
 
-export default function GridMap({ geo, status, selected, onSelect }: Props) {
+export default function GridMap({ geo, status, selected, focus, onSelect }: Props) {
   const source = useData()
   const box = useRef<HTMLDivElement | null>(null)
   const map = useRef<maplibregl.Map | null>(null)
@@ -102,6 +104,10 @@ export default function GridMap({ geo, status, selected, onSelect }: Props) {
         m.addLayer({ id: 'lines', type: 'line', source: 'assets', filter: isLine,
           layout: { 'line-cap': 'round', 'line-join': 'round' },
           paint: { 'line-color': color, 'line-width': width as unknown as number } })
+        // an invisible, wider line under the cursor: a 3-4 px line is hard to hit with a mouse or a finger
+        m.addLayer({ id: 'lines-hit', type: 'line', source: 'assets', filter: isLine,
+          layout: { 'line-cap': 'round', 'line-join': 'round' },
+          paint: { 'line-color': '#000000', 'line-width': 16, 'line-opacity': 0 } })
         m.addLayer({ id: 'points-unknown', type: 'circle', source: 'assets',
           filter: ['all', isPoint, ['==', ['get', 'status'], 'unknown']] as unknown as maplibregl.FilterSpecification,
           paint: { 'circle-color': css('--bg'), 'circle-radius': 4.5, 'circle-stroke-color': css('--c-grey'), 'circle-stroke-width': 2 } })
@@ -116,7 +122,7 @@ export default function GridMap({ geo, status, selected, onSelect }: Props) {
               'symbol-placement': 'point', 'text-optional': true },
             paint: { 'text-color': '#e6e9ef', 'text-halo-color': 'rgba(0,0,0,0.85)', 'text-halo-width': 1.5 } })
         }
-        for (const layer of ['lines', 'points', 'points-unknown']) {
+        for (const layer of ['lines-hit', 'points', 'points-unknown']) {
           m.on('click', layer, (e: maplibregl.MapMouseEvent & { features?: maplibregl.MapGeoJSONFeature[] }) => {
             const id = e.features?.[0]?.properties?.asset_id
             if (typeof id === 'string') pick.current(id)
@@ -177,6 +183,28 @@ export default function GridMap({ geo, status, selected, onSelect }: Props) {
     fitTo.current = b
     whenReady(() => map.current?.fitBounds(b, { padding: 40, maxZoom: 9, duration: 0 }))
   }, [geo])
+
+  // picked in the table: a smooth flight that centres the asset (a line fits the view, a station zooms in)
+  const geoNow = useRef(geo)
+  useEffect(() => {
+    geoNow.current = geo
+  }, [geo])
+  useEffect(() => {
+    if (!focus?.id) return
+    const f = geoNow.current.features.find((x) => x.properties.asset_id === focus.id)
+    if (!f) return
+    whenReady(() => {
+      const m = map.current
+      if (!m) return
+      if (f.geometry.type === 'Point') {
+        m.flyTo({ center: f.geometry.coordinates, zoom: Math.min(Math.max(m.getZoom(), 9.5), 11), speed: 0.9, curve: 1.4 })
+      } else {
+        const b = new maplibregl.LngLatBounds()
+        for (const c of f.geometry.coordinates) b.extend(c)
+        m.fitBounds(b, { padding: 70, maxZoom: 10.5, duration: 1400 })
+      }
+    })
+  }, [focus]) // only a new pick moves the map
 
   // selection ring
   useEffect(() => {
