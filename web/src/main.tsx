@@ -4,6 +4,7 @@ import { createBrowserRouter, RouterProvider } from 'react-router'
 import { registerSW } from 'virtual:pwa-register'
 import './styles/tokens.css'
 import CatchUpRoute from './routes/CatchUpRoute.tsx'
+import ReportRoute from './routes/ReportRoute.tsx'
 import RolePicker from './routes/RolePicker.tsx'
 import ScorecardRoute from './routes/ScorecardRoute.tsx'
 import { CellRoute, GuardedWall, PhoneRoute } from './routes/ViewRoutes.tsx'
@@ -15,6 +16,7 @@ const router = createBrowserRouter([
   { path: '/cell/:cellId', Component: CellRoute },
   { path: '/phone', Component: PhoneRoute },
   { path: '/catchup', Component: CatchUpRoute },
+  { path: '/report', Component: ReportRoute },
   { path: '/scorecard', Component: ScorecardRoute },
 ])
 

@@ -1,0 +1,23 @@
+/* Management report (use case 3). Shares .cu-* with the catch-up page; tokens only on screen, plain black on paper. */
+
+.cu-link { font-size: var(--fs-s); }
+.rep-headline { margin: 0; font-size: var(--fs-m); font-weight: 600; }
+.rep-grid { display: grid; gap: var(--sp-3); grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+.rep-grid .rep-actions, .rep-grid .rep-incidents { grid-column: 1 / -1; }
+.rep-summary { margin: 0 0 var(--sp-2); font-size: var(--fs-m); }
+.rep-text { font-weight: 500; }
+.rep-detail { flex-basis: 100%; font-size: var(--fs-xs); }
+.cu-line.green { border-left-color: var(--c-green); }
+
+@media (max-width: 900px) {
+  .rep-grid { grid-template-columns: 1fr; }
+}
+
+@media print {
+  .no-print, .drawer { display: none !important; }
+  body, .report { background: #fff !important; color: #000 !important; }
+  .report .panel { background: #fff; border: 1px solid #999; break-inside: avoid; }
+  .report .dim { color: #444 !important; }
+  .report .cu-top { border-bottom: 1px solid #999; }
+  .rep-grid { grid-template-columns: 1fr 1fr; }
+}

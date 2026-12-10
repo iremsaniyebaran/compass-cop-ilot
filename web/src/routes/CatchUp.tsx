@@ -62,6 +62,7 @@ export default function CatchUpPage({ mock = false }: Props) {
           COP-ilot
         </Link>
         <h1 className="cu-title">I just walked in</h1>
+        <Link className="cu-link" to="/report">Management report →</Link>
         <select aria-label="Scenario" value={scenario} onChange={(e) => {
           setScenario(e.target.value)
           setAt(null)

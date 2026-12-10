@@ -23,6 +23,7 @@ from fastapi.responses import JSONResponse, RedirectResponse
 from pydantic import BaseModel, Field
 
 from align.approvals import Actor, act_on_draft, needed_level
+from align.report import Report
 from api import auth, oidc, scope
 from api.service import NotReady, Service, scenarios
 from core import anchor, passkeys, seclog, textsafe, trust
@@ -220,6 +221,13 @@ def get_align(svc: Svc, session: Sess, scenario: str, at: datetime | None = None
     """Fewest messages (feature 19): '{gaps} gaps, {n} messages', each with a draft a person approves."""
     scope.needs_cell_level(session.actor)
     return svc.align(_known(scenario), at)
+
+
+@app.get("/api/report", response_model=Report)
+def get_report(svc: Svc, session: Sess, scenario: str, at: datetime | None = None) -> Report:
+    """Management report (use case 3): grid, customers, incidents, decisions at risk, said outside, who waits."""
+    scope.needs_cell_level(session.actor)
+    return svc.report(_known(scenario), at)
 
 
 @app.get("/api/catchup", response_model=CatchUp)

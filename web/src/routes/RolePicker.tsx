@@ -199,6 +199,7 @@ export default function RolePicker() {
       <nav className="roles-links">
         <Link to="/catchup">I just walked in →</Link>
         <Link to="/scorecard">Scorecard →</Link>
+        <Link to="/report">Management report →</Link>
       </nav>
       <p className="roles-api mono" role="status">
         <StatusDot
