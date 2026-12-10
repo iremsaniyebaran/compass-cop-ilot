@@ -266,3 +266,12 @@ def test_approval_rights_status_and_send_log(tmp_path):
         edited = act_on_draft(led, "G", internal, "edit_draft", cell, at(14, 35), "Edited text.")
         assert edited and with_status(internal, led, "G").text == "Edited text."
         assert len(led.approvals("G")) == 3                                      # append-only trail
+
+
+def test_location_draft_reads_as_a_fault_distance():
+    m = message("K/1", at(15, 52), "Robin North", "Foutlokalisatie 7,9 km van Testville.")
+    [truth] = extract(m, [claim("Testville", "location", "7.9", "Foutlokalisatie 7,9 km", unit="km")]).claims
+    nl = make("who_needs_to_know", "police", "nl", "380.141", truth, "CCNO")
+    en = make("stale_team", "CCC", "en", "380.141", truth, "CCNO", "5.2")
+    assert "fout op 380.141 gelokaliseerd op 7,9 km" in nl.text and "is 7" not in nl.text
+    assert "fault on 380.141 located at 7.9 km" in en.text and "(5.2)" in en.text

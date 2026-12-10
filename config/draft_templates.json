@@ -1,25 +1,25 @@
 {
-  "_comment": "Draft texts per alert kind and language. Filled only from confirmed facts. {asset} {value} {time} {by} {old} are filled in by align/drafts.py. A person approves, edits or rejects every draft; the system never sends. Values are translated with 'values'.",
+  "_comment": "Draft texts per alert kind and language. Filled only from confirmed facts. {asset} {value} {time} {by} {old} are filled in by align/drafts.py. A person approves, edits or rejects every draft; the system never sends. Values are translated with 'values'. 'facts' says how one fact reads in a sentence ({asset} + {value}); an attribute without its own entry uses '_default'. A location is a fault distance, not a state, so it gets its own sentence.",
   "templates": {
     "stale_team": {
-      "nl": "Update {time}: {asset} is {value} (bevestigd door {by}). De eerdere info ({old}) geldt niet meer. Graag bevestigen dat jullie dit gezien hebben.",
-      "fr": "Mise à jour {time} : {asset} est {value} (confirmé par {by}). L'information précédente ({old}) n'est plus valable. Merci de confirmer la bonne réception.",
-      "en": "Update {time}: {asset} is {value} (confirmed by {by}). The earlier information ({old}) no longer holds. Please confirm you have seen this."
+      "nl": "Update {time}: {fact} (bevestigd door {by}). De eerdere info ({old}) geldt niet meer. Graag bevestigen dat jullie dit gezien hebben.",
+      "fr": "Mise à jour {time} : {fact} (confirmé par {by}). L'information précédente ({old}) n'est plus valable. Merci de confirmer la bonne réception.",
+      "en": "Update {time}: {fact} (confirmed by {by}). The earlier information ({old}) no longer holds. Please confirm you have seen this."
     },
     "who_needs_to_know": {
-      "nl": "Ter info {time}: {asset} is {value} (bevestigd door {by}).",
-      "fr": "Pour information {time} : {asset} est {value} (confirmé par {by}).",
-      "en": "For your information {time}: {asset} is {value} (confirmed by {by})."
+      "nl": "Ter info {time}: {fact} (bevestigd door {by}).",
+      "fr": "Pour information {time} : {fact} (confirmé par {by}).",
+      "en": "For your information {time}: {fact} (confirmed by {by})."
     },
     "customer_callback": {
-      "nl": "Terugbelnotitie: {asset} is {value} sinds {time} (bevestigd door {by}). Eerder meegedeeld: {old}.",
-      "fr": "Note de rappel : {asset} est {value} depuis {time} (confirmé par {by}). Communiqué précédemment : {old}.",
-      "en": "Call-back note: {asset} is {value} since {time} (confirmed by {by}). Told earlier: {old}."
+      "nl": "Terugbelnotitie: {fact} sinds {time} (bevestigd door {by}). Eerder meegedeeld: {old}.",
+      "fr": "Note de rappel : {fact} depuis {time} (confirmé par {by}). Communiqué précédemment : {old}.",
+      "en": "Call-back note: {fact} since {time} (confirmed by {by}). Told earlier: {old}."
     },
     "external_mismatch": {
-      "nl": "Correctie: {asset} is {value} (bevestigd door {by} om {time}), niet {old}. Kunnen jullie dit aanpassen?",
-      "fr": "Correction : {asset} est {value} (confirmé par {by} à {time}), et non {old}. Pouvez-vous rectifier ?",
-      "en": "Correction: {asset} is {value} (confirmed by {by} at {time}), not {old}. Could you correct this?"
+      "nl": "Correctie: {fact} (bevestigd door {by} om {time}), niet {old}. Kunnen jullie dit aanpassen?",
+      "fr": "Correction : {fact} (confirmé par {by} à {time}), et non {old}. Pouvez-vous rectifier ?",
+      "en": "Correction: {fact} (confirmed by {by} at {time}), not {old}. Could you correct this?"
     },
     "align_update": {
       "nl": "Update {time}: {facts}. Graag bevestigen dat jullie dit gezien hebben.",
@@ -56,5 +56,14 @@
       "yes": {"nl": "geaard", "fr": "mis à la terre", "en": "earthed"},
       "no": {"nl": "niet geaard", "fr": "pas mis à la terre", "en": "not earthed"}
     }
+  },
+  "facts": {
+    "_default": {"nl": "{asset} is {value}", "fr": "{asset} est {value}", "en": "{asset} is {value}"},
+    "location": {
+      "nl": "fout op {asset} gelokaliseerd op {value}",
+      "fr": "défaut sur {asset} localisé à {value}",
+      "en": "fault on {asset} located at {value}"
+    },
+    "customers_off": {"nl": "{asset}: {value}", "fr": "{asset} : {value}", "en": "{asset}: {value}"}
   }
 }

@@ -17,7 +17,7 @@ from datetime import datetime
 
 from align.alerts import asset_name, region_cells
 from align.beliefs import beliefs, critical_facts
-from align.drafts import _config, say
+from align.drafts import _config, fact
 from align.language import detect, party_lang
 from core.assets import Grid
 from core.context import Context, _parties_config
@@ -123,7 +123,7 @@ def plan(ctx: Context, at: datetime, grid: Grid | None = None) -> tuple[int, lis
             t = truth.get((asset, attr))
             if c is None or t is None:
                 continue
-            lines.append(f"{asset_name(grid, asset)} {say(attr, t.value, None, lang)}")
+            lines.append(fact(attr, asset_name(grid, asset), t.value, c.unit if c.value == t.value else None, lang))
             claim_ids.append(c.id)
             times.append(t.as_of)
         templates = _config()["templates"]["align_update"]
