@@ -1,153 +1,192 @@
 # COP-ilot
 
 **Who knows what, and which decisions are now wrong.**
-Elia Group Grid Infrastructure Hackathon 2026 · Challenge 3: Crisis Response Intelligence · Team 18 Compass
 
-COP-ilot reads the exports a crisis room already produces (Teams, WhatsApp, Jabber, call notes, briefing transcripts, e-mail, the logging workbook, EECOMM snapshots, press, social, NCCN forms) in Dutch, French and English and:
+Elia Group Grid Infrastructure Hackathon 2026 · Challenge 3: Crisis Response Intelligence · Team 18 *Compass*
 
-1. builds **one sourced picture**: every fact linked to its message, time and sender role; confirmed / unconfirmed / open question; conflicts flagged;
-2. infers **who knows what** per crisis cell from the cells' own messages;
-3. flags **decisions at risk** (dispatches, press texts, promises to partners) when a fact they rely on changes, and suggests the **fewest messages** to realign everyone. A human approves every message.
+---
 
-We measure Elia's 7 metrics plus **decision-minutes on wrong information**.
+## The problem
 
-### Built for the questions a crisis room really asks
-- **Is this still up to date?** Every fact is *current*, *uncertain* (no word within its expected update interval) or *expired* (superseded, corrected, or past its ETA), with who can confirm it.
-- **Not only our own chat.** Authorities (NCCN, FOD Economie, the minister's cabinet, governors), partners (DSOs, neighbouring TSOs, fire, police), outside events (weather, cyber, sabotage) and the media each count differently. Authority requests become tracked obligations with deadlines; outside parties who are out of date or wrong get a suggested correction; media never changes the picture on its own.
-- **Which stage is the team at?** Recurring incidents (conductor on a road, iced substation, customer outage...) follow a checkpoint list; each step says who confirms it and who must be told. Field operators and admins create checkpoints; AI only proposes drafts, and a person decides.
-- **Is the channel alive?** Every channel and field phone sends an "I'm online" heartbeat every 5 minutes, so silence can be told apart from a dead channel.
-- **I just walked in.** One page explains the whole crisis: the situation now, the turning points and corrections, what is at risk, what is still open, and what has been said outside. Every line is sourced.
+In a grid crisis the facts change faster than people can tell each other. A line is earthed, but the fire
+brigade is still waiting. A press text goes out with yesterday's customer count. A DSO plans on an ETA that
+was corrected an hour ago. The information exists, but it is spread over Teams, WhatsApp, Jabber, phone calls,
+e-mail, the logging workbook, EECOMM and the press, in Dutch, French and English. Nobody has the whole picture.
 
-## Quick start
+## What COP-ilot does
 
-Needs Python 3.12 and Node 24.
+COP-ilot reads what the crisis room already writes and answers three questions:
 
-```bash
-python3.12 -m venv .venv
-.venv/Scripts/activate          # Windows; on macOS/Linux: source .venv/bin/activate
-pip install -e ".[dev]"
-cp .env.example .env            # ANTHROPIC_API_KEY (or `ant auth login`), or GEMINI_API_KEY + COPILOT_MODEL=gemini-...
-# unzip Elia's dataset into data/ (see data/README.md)
-pytest
-python -m core.pipeline S1 --offline     # ledger from the extraction cache (no API calls)
-uvicorn api.main:app --port 8000         # API
-cd web && npm ci && npm run dev          # web app on http://localhost:5173
+1. **What is true right now?** One shared picture. Every fact is linked to the message, time and sender it came
+   from, and is marked *confirmed*, *unconfirmed* or *open*. Conflicts are flagged, not hidden.
+2. **Who knows what?** For each crisis cell and outside partner, COP-ilot works out from their own messages which
+   facts they have, which are out of date, and which they never received.
+3. **Which decisions are now at risk?** When a fact changes, COP-ilot finds the dispatches, press texts and
+   promises that relied on it. It then proposes the **fewest messages** that bring everyone back in line,
+   written in the recipient's language.
+
+**A person approves every message.** COP-ilot never sends anything by itself, and the model never changes
+the picture on its own: it only extracts facts, and rules decide.
+
+## Results on Elia's scenarios
+
+All numbers come from real model extraction (Claude Haiku 5.5) and can be reproduced with the commands below.
+
+| | S1 Winter storm (development) | S2 Substation fire (blind) | S3 Cyber + sabotage (blind) |
+|---|---|---|---|
+| Messages read | 552 from 11 channels, 3 languages | 535 | 505 |
+| Findings | 43-item answer key (our own) | 41 | 31 |
+| Every alert traceable to its source | 100% (78/78 alerts, 820/820 claims) | 100% (41/41, 752/752) | not measured yet |
+| Model cost for the whole scenario | about $0.17 | about $0.19 | similar |
+
+**On S1** (where we have our own answer key):
+
+- **Decision-minutes on wrong information:** 689 without a tool, 407 if the team acts when the card appears.
+- **The fire brigade on the E40** waited 44 minutes for a line that was already earthed. COP-ilot shows it
+  5 minutes after the earthing, and it is first on the *Do now* list 8 minutes later.
+- **At 19:30, 17 knowledge gaps** between cells are closed by **4 messages**.
+- **Conflicts:** 3 of the 6 planted conflicts found. **False-alarm traps:** 3 of 11 still fire. We show both
+  numbers on the scorecard rather than hide them.
+
+S2 and S3 were run **once, blind, without changing code**. Elia holds the official answer keys, so their
+accuracy is for the jury to judge.
+
+## The screens
+
+| Screen | For whom | What it shows |
+|---|---|---|
+| **Wall** (`/wall`) | Crisis management, on the big screen | *Do now* list, alert cards, asset table, map, who-knows-what, replay slider, live input |
+| **Overview** (`/overview`) | Pitch and quick status | Four headline numbers, *Needs action* beside *Who knows what* |
+| **Simple view** (`/onizleme`) | Anyone, at a glance | The same alerts in plain language, one card at a time |
+| **Cell** (`/cell/:id`) | A crisis cell | Only that cell's alerts and drafts |
+| **Phone** (`/phone`) | Field operators | Their own assets and checkpoints; open an incident from the field |
+| **I just walked in** (`/catchup`) | Someone joining mid-crisis | The situation now, turning points, corrections, open questions, what was said outside |
+| **Report** (`/report`) | Handover and after-action | A sourced handover note |
+| **Scorecard** (`/scorecard`) | Jury and team | Elia's 7 metrics plus decision-minutes, per scenario |
+
+Every line on every screen opens the message it came from.
+
+## Built for the questions a crisis room really asks
+
+- **Is this still up to date?** Each fact is *current*, *uncertain* (no news within its expected update
+  interval) or *expired* (superseded, corrected, or past its ETA), with who can confirm it.
+- **Not only our own chat.** Authorities (NCCN, FOD Economie, governors), partners (DSOs, neighbouring TSOs,
+  fire, police) and the media count differently. Authority requests become tracked obligations with deadlines.
+  Media never changes the picture on its own.
+- **Which stage is the team at?** Recurring incidents (conductor on a road, iced substation, customer outage)
+  follow a checkpoint list. Each step says who confirms it and who must be told.
+- **Is the channel alive?** Every channel and field phone sends a heartbeat every 5 minutes, so silence can be
+  told apart from a dead channel.
+- **Something new from the field.** An incident a field operator opens on the phone lands at the top of the
+  crisis room's *Do now* list.
+
+## How it works
+
+```mermaid
+flowchart LR
+  subgraph Channels
+    T[Teams] & W[WhatsApp] & J[Jabber] & E[E-mail] & C[Calls] & L[Logging / EECOMM] & P[Press / social / forms]
+  end
+  Channels --> R["Readers<br/>one per channel<br/>(ingest/)"]
+  R --> M["Message<br/>one common format"]
+  M --> X["Model extraction<br/>facts, decisions, questions<br/>(cached)"]
+  X --> D[("Append-only ledger<br/>hash-chained")]
+  D --> A["Rules<br/>freshness, conflicts,<br/>who knows what,<br/>decisions at risk,<br/>fewest messages<br/>(align/)"]
+  A --> S["Screens<br/>REST + WebSocket"]
+  S -- "person approves" --> D
 ```
 
-## Run with Docker (one command)
+- **Every channel becomes the same `Message`** (who, role, cell, organisation, time, channel, text). After the
+  reader, nothing in the system cares where a message came from.
+- **The model only extracts.** Claude reads each message once and returns facts, decisions and questions as
+  structured data, each tied to a quote from the message. Results are cached, so a replay costs nothing.
+- **The ledger never forgets.** Messages, facts, decisions and approvals are only ever appended, and each row is
+  chained to the previous one by a hash. The picture at any past minute can be rebuilt exactly.
+- **Rules are plain code and config**, not prompts: update intervals per fact type, source classes per
+  organisation, checkpoint lists per incident type, all in `config/`.
+
+### From exports to a live crisis
+
+Today the readers read Elia's exported files. The same chain already runs live: `POST /api/messages/live`
+takes one message, extracts it, applies the trust rules and updates every screen. A live connector is a small
+bridge that turns a new mail in a CC mailbox, a Teams channel message (Microsoft Graph) or a forwarded WhatsApp
+message into a `Message` and hands it to that endpoint. The engine does not change. **Adding a channel means
+writing one reader**: `ingest/<channel>.py` with `read(path, scenario, root) -> list[Message]`.
+
+## Security and running on premises
+
+COP-ilot is designed to run inside Elia's network.
+
+- **No internet by default.** In Docker the API container has no route out. Model calls only go to an
+  allow-listed host, which can be Elia's own model server (`docs/on-prem.md`).
+- **Trust rules.** Unknown senders can only add weak information; they cannot change the picture on their own.
+  Text is cleaned of hidden characters, and phone numbers and e-mail addresses are pseudonymised before the
+  model sees them.
+- **Integrity.** Hash-chained ledger with signed anchors (Ed25519 + ML-DSA-65), optional encryption at rest
+  (SQLCipher), encrypted backups.
+- **Access.** Role levels (field / cell / crisis management), signed sessions, optional organisation sign-in
+  (OIDC + MFA) and passkey-signed approvals.
+- **Transport.** TLS 1.3 with the hybrid post-quantum key exchange X25519MLKEM768.
+
+Details: [`docs/security.md`](docs/security.md), [`docs/on-prem.md`](docs/on-prem.md),
+[`docs/network.md`](docs/network.md).
+
+## Run it
+
+Needs Python 3.12, Node 24 and Elia's dataset. **The dataset and the extraction cache are not in this repository**
+(the cache contains dataset text). Unzip the dataset into `data/` (see `data/README.md`).
+
+### Option A: Docker, one command
 
 ```bash
 DATASET_DIR=/path/to/1_dataset_for_teams docker compose up --build
-# open https://localhost:8443   (http://localhost:8080 redirects there)
 ```
 
-TLS 1.3 with the hybrid post-quantum key exchange X25519MLKEM768. Put a certificate in `certs/` (`tls.crt`,
-`tls.key`, e.g. from `mkcert localhost`) or accept the self-signed one nginx makes. Security: `docs/security.md`.
+Then open https://localhost:8443 (accept the self-signed certificate, or put your own in `certs/`).
+The container builds the picture from the dataset and the extraction cache in `cache/`. Without a cache, add
+`-f docker-compose.online.yml` and `COPILOT_EXTRACT=1` so it may call the model once.
 
-The API container builds the ledger for `COPILOT_SCENARIOS` (default `S1`) from the mounted dataset and the
-extraction cache, then serves the API; the web container serves the app and forwards `/api` and `/ws`. Nothing
-calls the model unless `COPILOT_EXTRACT=1`; the API container has no route to the internet unless you add
-`-f docker-compose.online.yml` (model calls, organisation sign-in). Details, data handling, backups and the
-replaceable model layer: [`docs/on-prem.md`](docs/on-prem.md).
-
-## Blind run of S2 and S3 (feature 20, once)
-
-Needs model access (`ant auth login`, a funded `ANTHROPIC_API_KEY`, or a billed `GEMINI_API_KEY` with `COPILOT_MODEL=gemini-...`). Use the same model as for S1. Run once, do not change code afterwards,
-report the result as it comes out:
+### Option B: local development
 
 ```bash
-python -m core.extract S2 --dry-run && python -m core.extract S3 --dry-run   # count and rough cost
-python -m core.pipeline S2 && python -m core.pipeline S3                     # extract + ledger + findings
+python3.12 -m venv .venv && source .venv/bin/activate     # Windows: .venv\Scripts\activate
+pip install -e ".[dev]"
+cp .env.example .env                                      # model access: `ant auth login` or ANTHROPIC_API_KEY
+python -m core.pipeline S1                                # extract (about $0.17) + build the ledger
+uvicorn api.main:app --port 8000
+cd web && npm ci && npm run dev                           # http://localhost:5173
 ```
 
-The scorecard (`/scorecard`) then fills the S2 and S3 columns; key-based measures stay "n/a (blind)".
+With a cache folder from the team in `cache/`, use `python -m core.pipeline S1 --offline` instead: no model calls.
 
-## For the team: working with Claude
+Open the app, pick a role (*Crisis management* sees everything; no password in demo mode), pick a scenario and
+drag the replay slider.
 
-Project memory lives in `memory-bank/` and `CLAUDE.md` (Turkish). Open the repo in VS Code, start Claude Code and write:
+### Reproduce the numbers
 
-> activeContext.md'ye göre sıradaki işe başla.
+```bash
+pytest                                                    # 231 tests
+python -m sim.evaluate S1 runs/S1/findings.json           # S1 against our answer key
+python -m core.ledger verify runs/S1/ledger.sqlite        # check the hash chain
+```
 
-Claude works on a `feat/NN-…` branch, asks before every push, opens a PR; CI must be green and a person merges. Roadmap with owners (A–E): `memory-bank/progress.md`.
-
-### Your to-do (Claude can't do these, feature 00)
-| When | Task |
-|---|---|
-| Start | Add teammates as collaborators (İrem) |
-| Start | Protect `main`: PR required, status check `ci` (if the plan allows it on a private repo; otherwise team rule) |
-| Start | Put your own Anthropic key in `.env` (or `ant auth login`); never paste it anywhere else |
-| Start | Unzip Elia's dataset into `data/` (see `data/README.md`) |
-| Start | Python 3.12, Node 24; `pip install -e ".[dev]"`; after feature 01 `cd web && npm install` |
-| Day 1 | Ask the mentor the questions in `docs/regulations.md` and verify S1-O05 and the checkpoint lists |
-| Feature 21 | Pitch, backup video, two timed rehearsals; someone outside the team tries the README on a clean machine |
-
-**Never** put API keys, the dataset or anything from it (`data/`, `cache/`, `runs/`) in the repo, a chat or a test.
-
-## Layout
+## Repository layout
 
 | Folder | What lives there |
 |---|---|
-| `core/` | `schema.py` (the contract), extraction, append-only ledger, rules, scores |
-| `ingest/` | one reader per channel; parse only |
-| `align/` | beliefs, decisions at risk, minimal message set, metrics |
-| `sim/` | our answer keys and evaluation runs |
-| `web/` | wall + phone UI |
-| `config/` | editable rules: `regions.json` (language, DSO, Elia cell per region), `sources.json` (organisation → source class), `freshness.json` (expected update interval per fact type), `checkpoints.json` (checkpoint library per incident type) |
+| `core/` | `schema.py` (the contract), extraction, append-only ledger, trust, security |
+| `ingest/` | one reader per channel, plus the scenario loader and roster |
+| `align/` | freshness, conflicts, beliefs (who knows what), decisions at risk, fewest messages, drafts, snapshot |
+| `api/` | FastAPI REST + WebSocket replay |
+| `web/` | React app: Wall, Overview, Phone, Cell, Catch-up, Report, Scorecard |
+| `config/` | editable rules: regions, source classes, update intervals, checkpoint lists, draft templates |
 | `prompts/` | model prompts as files |
-| `api/` | FastAPI REST + WebSocket replay (feature 01, 09) |
-| `docs/` | team-internal documents: project file, scope plan, regulation map |
-| `memory-bank/` | project memory for Claude (Turkish) |
-| `data/` | Elia dataset (gitignored) |
+| `sim/` | our S1 answer key and the evaluator |
+| `tests/` | 231 automated tests (CI runs Python, web and supply-chain checks on every PR) |
+| `docs/` | security, on-prem, network notes; team documents |
 
-## Evaluation on Elia's scenarios
+## Team
 
-`sim/answer_keys/S1.json` is our own answer key for Elia's S1 scenario (the official key is held by the jury): 6 conflicts, 5 outdated partners, 4 inconsistent outbound messages, 4 outside parties saying something wrong, 7 decisions at risk, 6 outside requests, 11 false-alarm traps, and a reference handover. Evidence is referenced by channel, time and file hint; no dataset text is copied.
-
-```bash
-python -m sim.evaluate S1 runs/S1_findings.json
-```
-
-prints found / missed / extra, precision and recall per category, which false-alarm traps fired, and the decision-minutes on wrong information without a tool (S1 baseline: 689). S1 is the golden scenario we develop on; S2 and S3 are blind and are run once.
-
-## Adding a new channel
-Write `ingest/<channel>.py` with a `read(path, scenario, root) -> list[Message]` function (see `ingest/teams.py`), add a fixture and a test in `tests/`. Nothing else changes.
-
-## Status
-
-| Feature | Done |
-|---|---|
-| Schema / contract | ✅ |
-| Skeleton: API health, web app, CI | ✅ |
-| Teams reader + roster resolution (role, cell, organisation, source class) | ✅ |
-| Freshness rules (current / uncertain / expired) | ✅ |
-| Source classes (authority / partner / world / public) | ✅ |
-| Incident checkpoints: library, stage, late notifications, permissions (AI drafts only) | ✅ |
-| Role levels (field / cell / admin): role picker, Cell and Phone views (feature 15) | ✅ |
-| Channel health from 5-minute heartbeats | ✅ |
-| Obligations + unanswered outside questions, late notifications, channel-down alerts (feature 08) | ✅ |
-| Snapshot API, source messages, map GeoJSON, actions, live messages, WebSocket replay (feature 09) | ✅ |
-| External mismatch + suggested correction, update needed (feature 12) | ✅ |
-| "I just walked in" page (feature 13) | ✅ |
-| Text readers (WhatsApp, Jabber, e-mail, call notes, transcripts) + scenario loader | ✅ |
-| Logging workbook + EECOMM readers (replay-safe: final statuses at their own time) | ✅ |
-| Other readers (press, social, forms, notes) | ✅ |
-| Claude extraction + cache (slim model schema, refusal fallback, offline replay from cache) | ✅ code · ⬜ run on S1 |
-| Asset resolution + append-only ledger + state at a moment | ✅ |
-| Scores, conflicts, corrections, stale teams, outgoing-text check (feature 06) | ✅ |
-| Alert cards, who needs to know, drafts in the recipient's language, approvals, send log (feature 07) | ✅ (template drafts; model polish needs API credit) |
-| Wall: Do now, table, map, alert cards, replay, live input (feature 10) | ✅ |
-| External message check (feature 12) | ✅ |
-| S1 answer key 1.0-rc (43 items, all 101 evidence refs checked) + evaluator + golden 14:21 example end to end (feature 16) | ✅ |
-| 7-metric scorecard (golden / blind) (feature 14) | ✅ |
-| Decisions at risk + decision-minutes without / with the tool (feature 17) | ✅ |
-| Who knows what (3 colours, 5 levels) · fewest messages (greedy set cover) (features 18, 19) | ✅ |
-| Installable app (PWA), offline last picture (feature 15) | ✅ (phone install to be tried) |
-| On-prem note, Docker Compose (feature 21) | ✅ |
-| Security phase 0: signed sessions, verified live input, hash-chained ledger, TLS 1.3 with ML-KEM, hardened containers | ✅ (Docker to be tried) |
-| Security phase 2, first half: signed chain anchors (Ed25519), network zones as code (IEC 62443), NIS2 incident runbook | ✅ code + tests (WORM store and network devices at Elia) |
-| Security phase 3: post-quantum transition - hybrid Ed25519 + ML-DSA-65 anchors and signed backups, post-quantum TLS to the model, crypto agility (`config/crypto.json`), CBOM | ✅ code + tests (SLH-DSA and ML-DSA passkeys wait for library/browser support) |
-| Security phase 2, second half: passkey-signed approvals (optional), ledger encrypted at rest (SQLCipher, optional), retention with chained tombstones | ✅ code + tests (retention period from the DPO; real devices to be tried) |
-| Security phase 1: organisation sign-in (OIDC + MFA, optional), who reads what, model egress control, prompt-injection test set, supply chain (locks, audit, SBOM), security log, encrypted backups | ✅ code + tests (real tenant and pen test at Elia) |
-| S2 + S3 blind run (feature 20) | ⬜ (needs model access) |
+Team 18 *Compass*, Elia Group Grid Infrastructure Hackathon, Brussels, December 2026.
 
 All data in this project is synthetic. The Elia dataset is not included in this repository.
