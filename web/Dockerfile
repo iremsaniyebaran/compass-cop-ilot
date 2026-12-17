@@ -10,7 +10,7 @@ COPY . .
 RUN npm run build
 
 # images pinned by digest (docs/security.md S1.5); Dependabot proposes updates
-FROM nginx:1.29-alpine@sha256:5616878291a2eed594aee8db4dade5878cf7edcb475e59193904b198d9b830de
+FROM nginx:1.31-alpine@sha256:25a0ee122bb000ec1286aa01f6dd34c8e01fb1a2c730e723398c513093cdc2c8
 # X25519MLKEM768 needs OpenSSL >= 3.5: stop the build here rather than serve without it.
 RUN apk add --no-cache openssl \
  && v="$(openssl version | awk '{print $2}')" && echo "OpenSSL $v" \
